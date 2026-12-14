@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Icônes de Casse-tête</title>
+<style>
+body{margin:0;padding:32px max(5vw,16px);font:16px/1.5 system-ui,sans-serif;background:#fff;color:#121816}
+h1{font-size:28px;margin:0 0 8px}
+p{color:#56635e;max-width:60ch}
+.l{display:flex;flex-wrap:wrap;gap:24px;margin-top:24px;align-items:flex-end}
+figure{margin:0;display:grid;gap:8px;justify-items:start}
+canvas{border-radius:22%;box-shadow:0 1px 3px rgba(0,0,0,.2);width:120px;height:120px}
+a{display:inline-block;padding:10px 16px;border-radius:12px;background:#1d6244;color:#fff;text-decoration:none;font-weight:600}
+</style>
+</head>
+<body>
+<h1>Icônes de Casse-tête</h1>
+<p>Ouvrez cette page dans Edge ou Chrome sur le PC, téléchargez les trois images et déposez-les à côté de <code>index.html</code>, sous ces noms exacts. Cette page n'a pas besoin d'être publiée.</p>
+<div class="l" id="l"></div>
+<script>
+const tailles=[['apple-touch-icon.png',180],['icon-192.png',192],['icon-512.png',512]];
+function dessine(s){
+  const cv=document.createElement('canvas');cv.width=cv.height=s;
+  const x=cv.getContext('2d'),k=s/180;
+  const gr=x.createLinearGradient(0,0,s,s);gr.addColorStop(0,'#246b4a');gr.addColorStop(1,'#272e5c');
+  x.fillStyle=gr;x.fillRect(0,0,s,s);
+  const tri=(c,p)=>{x.fillStyle=c;x.beginPath();x.moveTo(p[0]*k,p[1]*k);x.lineTo(p[2]*k,p[3]*k);x.lineTo(p[4]*k,p[5]*k);x.closePath();x.fill()};
+  tri('#e5733c',[90,38,28,140,90,140]);
+  tri('#c2552a',[90,38,152,140,90,140]);
+  tri('#6e2a12',[90,82,70,140,110,140]);
+  return cv;
+}
+const l=document.getElementById('l');
+for(const [nom,s] of tailles){
+  const cv=dessine(s),f=document.createElement('figure'),a=document.createElement('a');
+  a.href=cv.toDataURL('image/png');a.download=nom;a.textContent=nom+' ('+s+' px)';
+  f.append(cv,a);l.append(f);
+}
+</script>
+</body>
+</html>

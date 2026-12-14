@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Casse-tête</title>
+<meta name="description" content="Casse-tête logiques : Camping (Tentes) et Tectonic (Suguru, Kemaru), quatre niveaux de difficulté.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Casse-tête">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1211" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600&display=swap">
+<style>
+/* Version autonome (GitHub Pages) de Personnel/index.html.
+   Différences avec la version publiée sur claude.ai : document HTML complet, marges de sécurité
+   haut/bas de l'iPhone (.view), manifeste, icônes statiques, service worker, pas de lien avec claude.ai.
+   Toute évolution du jeu se reporte dans les deux fichiers. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1211);--ink:light-dark(#121816,#ecf1ee);--muted:light-dark(#56635e,#97a39d);
+--line:light-dark(#e1e7e3,#252e2a);--surf:light-dark(#f2f5f3,#161c1a);--surf2:light-dark(#e5ebe7,#222a27);
+--tile:light-dark(#edf2ee,#1a221e);--grass:light-dark(#d6e9d7,#183424);
+--leaf:light-dark(#2e8553,#4caf74);--leaf2:light-dark(#22683f,#388f5d);--trunk:light-dark(#8a5a3a,#a8774f);
+--tent:#e5733c;--tent2:#c2552a;--door:#6e2a12;
+--forest:light-dark(#1d6244,#2f8a5c);--forest-f:light-dark(#1d5c40,#153a29);
+--basalt:light-dark(#343d78,#5b66c2);--basalt-f:light-dark(#272e5c,#1b2045);
+--rline:light-dark(#20264a,#c5cbef);--gline:light-dark(#d3d8e6,#2a3047);
+--t0:light-dark(#ffffff,#141826);--t1:light-dark(#edf0fb,#1c2136);--t2:light-dark(#f7f0e5,#262019);--t3:light-dark(#e8f3ec,#15251c);--t4:light-dark(#f7eaf0,#271a22);
+--err:light-dark(#d03b31,#ff6e62);
+--acc:var(--forest);--acc-ink:light-dark(#1d6244,#6cc995)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.g-camping{--acc:var(--forest);--acc-ink:light-dark(#1d6244,#6cc995);--field:var(--forest-f)}
+.g-tect{--acc:var(--basalt);--acc-ink:light-dark(#3a44a0,#a1a9f2);--field:var(--basalt-f)}
+#app{height:100%;position:relative}
+.view{position:absolute;inset:0;top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);display:flex;flex-direction:column}
+.home{overflow-y:auto;-webkit-overflow-scrolling:touch}
+.gut{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1080px;margin:0 auto;width:100%;padding-block:28px 36px}
+.htop{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px}
+h1{font:600 clamp(40px,8vw,54px)/1.02 Outfit,system-ui,sans-serif;letter-spacing:-.025em;margin:0}
+.lead{margin:8px 0 0;color:var(--muted)}
+.tot{text-align:right;line-height:1.15}
+.tot b{display:block;font:600 34px/1 Outfit,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.tot span{font-size:13px;color:var(--muted)}
+.games{display:grid;gap:18px}
+@media(min-width:720px){.games{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.gcard{border-radius:24px;overflow:hidden;background:var(--surf);border:1px solid var(--line);display:flex;flex-direction:column}
+.gart{position:relative;height:clamp(168px,30vw,214px);background:radial-gradient(120% 100% at 15% 0%,color-mix(in srgb,#fff 13%,var(--field)),var(--field))}
+.gart svg{position:absolute;inset:0;width:100%;height:100%}
+.gbody{padding:18px 18px 20px;display:grid;gap:14px;flex:1;align-content:start}
+.gh{display:flex;align-items:center;gap:10px}
+h2{font:600 28px/1.05 Outfit,system-ui,sans-serif;letter-spacing:-.02em;margin:0}
+.alias{color:var(--muted);font-size:14px;flex:1}
+.rule{margin:0;color:var(--muted);font-size:15px}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--surf2);border-radius:14px;padding:4px;gap:2px}
+.seg button{height:40px;border-radius:10px;font-size:14px;font-weight:500;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.14)}
+.stat{font-size:14px;color:var(--muted);display:flex;gap:4px 16px;flex-wrap:wrap}
+.stat b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.btn{min-height:50px;border-radius:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px}
+.btn.pri{background:var(--acc);color:#fff}
+.btn.sec{background:var(--bg);border:1px solid var(--line)}
+.btn .ic{width:20px;height:20px}
+.foot{margin:24px 0 0;color:var(--muted);font-size:13px}
+.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ib{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:none}
+.ib:active,.tbtn:active,.mi:active{background:var(--surf2)}
+.gbar{display:grid;grid-template-columns:44px minmax(0,1fr) auto 44px;align-items:center;gap:8px;padding-block:10px 4px}
+.gt{font:600 20px/1.1 Outfit,system-ui,sans-serif;letter-spacing:-.01em}
+.gs{font-size:13px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.timer{font:500 17px Outfit,system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:6px 10px;border-radius:10px;background:var(--surf)}
+.stage{flex:1;min-height:0;position:relative;display:grid;place-items:center;padding:8px 16px}
+.tools{padding-block:8px 14px;display:grid;gap:10px;width:100%;max-width:640px;margin:0 auto}
+.trow{display:grid;gap:8px}
+.camp-tools{grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr))}
+.tect-tools{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tbtn{height:56px;border-radius:14px;background:var(--surf);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;font-weight:500}
+.tbtn[aria-pressed=true]{background:var(--acc);color:#fff}
+.seg.pen{grid-template-columns:1fr 1fr;height:56px}
+.seg.pen button{height:48px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:15px}
+.seg.pen svg{width:22px;height:22px}
+.pad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.pad button{height:58px;border-radius:14px;background:var(--surf);font:500 26px Outfit,system-ui,sans-serif;color:var(--acc-ink)}
+.pad button:active{background:var(--surf2)}
+.pad button:disabled{opacity:.28}
+.notes-on .pad button{font-size:19px;color:var(--muted);background:var(--bg);border:1.5px dashed var(--line)}
+#board{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.camp{display:grid;grid-template-columns:var(--hs) repeat(var(--n),var(--cs));grid-template-rows:var(--hs) repeat(var(--n),var(--cs));gap:var(--gap)}
+.camp .cell{background:var(--tile);border-radius:calc(var(--cs)*.18);display:grid;place-items:center}
+.camp .cell svg{width:80%;height:80%;pointer-events:none}
+.camp .grass{background:var(--grass)}
+.camp .grass i{width:16%;height:16%;border-radius:50%;background:var(--leaf);opacity:.6}
+.camp .tent.bad{background:color-mix(in srgb,var(--err) 24%,var(--tile))}
+.camp .tree.bad{box-shadow:inset 0 0 0 2px var(--err)}
+.cnt{display:grid;place-items:center;font:600 calc(var(--hs)*.58)/1 Outfit,system-ui,sans-serif;border-radius:8px;font-variant-numeric:tabular-nums}
+.cnt.done{color:var(--muted);opacity:.45}
+.cnt.bad{color:var(--err)}
+.tect{display:grid;grid-template-columns:repeat(var(--n),var(--cs));grid-auto-rows:var(--cs);gap:1px;background:var(--gline);position:relative;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2.6px var(--rline)}
+.tect .cell{position:relative;display:grid;place-items:center;font:500 calc(var(--cs)*.52)/1 Outfit,system-ui,sans-serif;color:var(--acc-ink)}
+.t0{background:var(--t0)}.t1{background:var(--t1)}.t2{background:var(--t2)}.t3{background:var(--t3)}.t4{background:var(--t4)}
+.tect .giv{color:var(--ink);font-weight:600}
+.tect .cell::before{content:"";position:absolute;inset:0;pointer-events:none}
+.tect .same-r::before{background:color-mix(in srgb,var(--acc-ink) 9%,transparent)}
+.tect .sel::before{background:color-mix(in srgb,var(--acc-ink) 20%,transparent);box-shadow:inset 0 0 0 2.5px var(--acc-ink)}
+.tect .bad{color:var(--err)}
+.tect .bad::before{background:color-mix(in srgb,var(--err) 15%,transparent)}
+.tect b{font-weight:inherit;position:relative}
+.notes{position:relative;width:100%;height:100%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);padding:8%;font:500 calc(var(--cs)*.22)/1 Inter,system-ui,sans-serif;color:var(--muted)}
+.notes i{font-style:normal;display:grid;place-items:center}
+.ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.flash{animation:flash .9s ease 2}
+@keyframes flash{50%{box-shadow:inset 0 0 0 3px var(--tent)}}
+.won .cell{animation:pop .6s cubic-bezier(.3,1.6,.5,1) both;animation-delay:calc(var(--d)*35ms)}
+@keyframes pop{40%{transform:scale(.84)}}
+.gen{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:15px;text-align:center}
+.spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--surf2);border-top-color:var(--acc);animation:spin .8s linear infinite;margin:0 auto 12px}
+@keyframes spin{to{transform:rotate(1turn)}}
+.shw{position:fixed;inset:0;background:rgba(8,12,10,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.sheet{background:var(--bg);width:100%;max-width:520px;max-height:90%;overflow-y:auto;border-radius:24px 24px 0 0;padding:24px max(20px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));display:grid;gap:14px;animation:up .25s ease}
+@media(min-width:600px){.shw{align-items:center}.sheet{border-radius:24px}}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+.sheet h3{font:600 26px/1.1 Outfit,system-ui,sans-serif;margin:0;letter-spacing:-.02em}
+.sheet p,.sheet li{color:var(--muted);margin:0}
+.sheet ul{margin:0;padding-left:20px;display:grid;gap:8px}
+.big{font:600 60px/1 Outfit,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:var(--acc-ink)}
+.lab{font-size:13px;margin:0 0 6px!important}
+.mi{min-height:52px;border-radius:14px;background:var(--surf);display:flex;align-items:center;gap:12px;padding:0 16px;font-weight:500;text-align:left}
+@media(prefers-reduced-motion:reduce){.won .cell,.flash,.sheet{animation:none}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-tree" viewBox="0 0 24 24"><rect x="10.9" y="14" width="2.2" height="8" rx="1.1" fill="var(--trunk)"/><path d="M12 1.8c3.5 0 6.3 2.7 6.3 6 0 .5 0 .9-.1 1.3 1.6.9 2.6 2.6 2.6 4.4 0 2.9-2.4 5.2-5.4 5.2H8.6c-3 0-5.4-2.3-5.4-5.2 0-1.8 1-3.5 2.6-4.4-.1-.4-.1-.8-.1-1.3 0-3.3 2.8-6 6.3-6z" fill="var(--leaf)"/><path d="M12 1.8c3.5 0 6.3 2.7 6.3 6 0 .5 0 .9-.1 1.3 1.6.9 2.6 2.6 2.6 4.4 0 2.9-2.4 5.2-5.4 5.2H12z" fill="var(--leaf2)"/><circle cx="9" cy="7.4" r="1.7" fill="#fff" fill-opacity=".22"/></symbol>
+<symbol id="i-tent" viewBox="0 0 24 24"><path d="M12 3.5 2.2 20H12z" fill="var(--tent)"/><path d="M12 3.5 21.8 20H12z" fill="var(--tent2)"/><path d="M12 10.5 8.6 20h6.8z" fill="var(--door)"/><path d="M1.6 20.7h20.8" stroke="var(--door)" stroke-width="1.2" stroke-linecap="round" opacity=".35"/></symbol>
+<symbol id="i-grass" viewBox="0 0 24 24"><rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="var(--grass)"/><circle cx="12" cy="12" r="2.6" fill="var(--leaf)"/></symbol>
+<symbol id="u-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="u-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></symbol>
+<symbol id="u-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+<symbol id="u-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21.5h4"/><path d="M12 2.5a6.5 6.5 0 0 0-3.8 11.8c.5.4.8 1 .8 1.7h6c0-.7.3-1.3.8-1.7A6.5 6.5 0 0 0 12 2.5z"/></symbol>
+<symbol id="u-pencil" viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
+<symbol id="u-erase" viewBox="0 0 24 24"><path d="M5 15.5 14.5 6a2 2 0 0 1 2.8 0l2.7 2.7a2 2 0 0 1 0 2.8L11.5 20H9.5z"/><path d="M9 11.5l5.5 5.5M12 20h8"/></symbol>
+<symbol id="u-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
+<symbol id="u-new" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></symbol>
+<symbol id="u-restart" viewBox="0 0 24 24"><path d="M4 13a8 8 0 1 0 2.3-5.7L4 9.5"/><path d="M4 4v5.5h5.5"/></symbol>
+<symbol id="u-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .9-1 1.6v.6"/><circle cx="12" cy="17" r=".7" fill="currentColor"/></symbol>
+</defs></svg>
+
+<div id="app">
+  <section id="home" class="view home">
+    <div class="wrap gut">
+      <header class="htop">
+        <div><h1>Casse-tête</h1><p class="lead">Deux jeux de logique, quatre niveaux chacun.</p></div>
+        <div class="tot" id="tot"></div>
+      </header>
+      <div class="games" id="games"></div>
+      <p class="foot" id="foot">Parties en cours et records restent enregistrés sur cet appareil.</p>
+    </div>
+  </section>
+  <section id="game" class="view game" hidden>
+    <header class="gbar gut">
+      <button class="ib" data-act="home" aria-label="Retour à l’accueil"><svg class="ic" aria-hidden="true"><use href="#u-back"/></svg></button>
+      <div><div class="gt" id="gtitle"></div><div class="gs" id="gsub"></div></div>
+      <div class="timer" id="timer" aria-label="Temps">0:00</div>
+      <button class="ib" data-act="menu" aria-label="Menu"><svg class="ic" aria-hidden="true"><use href="#u-more"/></svg></button>
+    </header>
+    <div class="stage" id="stage">
+      <div id="board"></div>
+      <div class="gen" id="gen" hidden><div><div class="spin"></div>Génération de la grille…</div></div>
+    </div>
+    <div class="tools gut" id="tools"></div>
+  </section>
+  <div class="shw" id="sheet" hidden></div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const app=$('#app'),home=$('#home'),game=$('#game'),board=$('#board'),stage=$('#stage'),tools=$('#tools'),shw=$('#sheet');
+const range=n=>Array.from({length:n},(_,i)=>i);
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;const t=a[i];a[i]=a[j];a[j]=t}return a};
+const pop=m=>{let k=0;while(m){m&=m-1;k++}return k};
+const pad2=x=>String(x).padStart(2,'0');
+const fmt=s=>{s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s/60)%60;return h?`${h}:${pad2(m)}:${pad2(s%60)}`:`${m}:${pad2(s%60)}`};
+const ic=id=>`<svg class="ic" aria-hidden="true"><use href="#${id}"/></svg>`;
+const pic=id=>`<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#${id}"/></svg>`;
+
+const DIFFS=[['facile','Facile'],['moyen','Moyen'],['difficile','Difficile'],['expert','Expert']];
+const DL=Object.fromEntries(DIFFS);
+const GAMES={
+  camping:{name:'Camping',alias:'Tentes',cls:'g-camping',rule:'Une tente à côté de chaque arbre. Les tentes ne se touchent jamais, même en diagonale.',size:{facile:6,moyen:8,difficile:10,expert:12}},
+  tectonic:{name:'Tectonic',alias:'Suguru, Kemaru',cls:'g-tect',rule:'Une zone de n cases contient les chiffres 1 à n. Deux chiffres égaux ne se touchent jamais, même en diagonale.',size:{facile:5,moyen:6,difficile:7,expert:8},keep:{facile:.5,moyen:.36,difficile:0,expert:0}}
+};
+const RULES={
+  camping:`<ul><li>Chaque arbre a sa tente, posée juste à côté : en haut, en bas, à gauche ou à droite.</li><li>Une tente appartient à un seul arbre, et chaque arbre à une seule tente.</li><li>Les tentes ne se touchent jamais, pas même en diagonale.</li><li>Les nombres au bord donnent le nombre de tentes de chaque ligne et de chaque colonne.</li></ul><p>Outil Herbe : marquez les cases sans tente, en glissant le doigt pour aller plus vite. Touchez un nombre pour couvrir d’herbe les cases vides de sa ligne ou de sa colonne.</p>`,
+  tectonic:`<ul><li>La grille est découpée en zones de 1 à 5 cases.</li><li>Une zone de n cases contient chacun des chiffres de 1 à n, une seule fois.</li><li>Deux cases voisines, même en diagonale, ne portent jamais le même chiffre.</li></ul><p>Mode Notes : notez les chiffres possibles d’une case. Un chiffre posé efface les notes devenues impossibles autour de lui et dans sa zone.</p>`
+};
+
+/* ---------- stockage ---------- */
+const STORE='casse-tete.v1';
+let db={pref:{},best:{},wins:{},cur:{}};
+function loadDb(){try{const t=localStorage.getItem(STORE);if(t){const d=JSON.parse(t);db={pref:d.pref||{},best:d.best||{},wins:d.wins||{},cur:d.cur||{}}}}catch(e){}}
+function saveDb(){try{localStorage.setItem(STORE,JSON.stringify(db))}catch(e){}}
+
+/* ---------- voisinages ---------- */
+const NBC={};
+function nb(n){
+  if(NBC[n])return NBC[n];
+  const o=[],a=[];
+  for(let c=0;c<n*n;c++){
+    const r=c/n|0,k=c%n,oo=[],aa=[];
+    for(let dr=-1;dr<=1;dr++)for(let dk=-1;dk<=1;dk++){
+      if(!dr&&!dk)continue;const rr=r+dr,kk=k+dk;
+      if(rr<0||rr>=n||kk<0||kk>=n)continue;
+      aa.push(rr*n+kk);if(!dr||!dk)oo.push(rr*n+kk);
+    }
+    o.push(oo);a.push(aa);
+  }
+  return NBC[n]={o,a};
+}
+
+/* ---------- Camping : génération et solveur ---------- */
+function tentsMatch(n,tree,tent){
+  const O=nb(n).o,trees=[];let nt=0;
+  for(let c=0;c<n*n;c++){if(tree[c])trees.push(c);if(tent[c])nt++}
+  if(trees.length!==nt)return false;
+  const owner=new Map();
+  const aug=(t,seen)=>{for(const x of O[t]){if(!tent[x]||seen.has(x))continue;seen.add(x);if(!owner.has(x)||aug(owner.get(x),seen)){owner.set(x,t);return true}}return false};
+  for(const t of trees)if(!aug(t,new Set()))return false;
+  return true;
+}
+function tentsCount(n,tree,rowT,colT,limit,maxNodes){
+  const {o:O,a:A}=nb(n),N=n*n,order=[];
+  for(let c=0;c<N;c++)if(!tree[c]&&O[c].some(x=>tree[x]))order.push(c);
+  const pos=new Int32Array(N).fill(-1);order.forEach((c,i)=>pos[c]=i);
+  const tent=new Uint8Array(N),rc=new Int32Array(n),cc=new Int32Array(n),rr=new Int32Array(n),cr=new Int32Array(n);
+  for(const c of order){rr[c/n|0]++;cr[c%n]++}
+  for(let i=0;i<n;i++)if(rr[i]<rowT[i]||cr[i]<colT[i])return{count:0,aborted:false};
+  let count=0,nodes=0,aborted=false;
+  const treeOk=(c,i)=>{for(const t of O[c]){if(!tree[t])continue;let ok=false;for(const x of O[t])if(tent[x]||pos[x]>i){ok=true;break}if(!ok)return false}return true};
+  const rec=i=>{
+    if(++nodes>maxNodes){aborted=true;return true}
+    if(i===order.length){
+      for(let k=0;k<n;k++)if(rc[k]!==rowT[k]||cc[k]!==colT[k])return false;
+      if(!tentsMatch(n,tree,tent))return false;
+      return ++count>=limit;
+    }
+    const c=order[i],r=c/n|0,k=c%n;let stop=false;
+    rr[r]--;cr[k]--;
+    if(rc[r]<rowT[r]&&cc[k]<colT[k]&&!A[c].some(x=>tent[x])){
+      tent[c]=1;rc[r]++;cc[k]++;stop=rec(i+1);tent[c]=0;rc[r]--;cc[k]--;
+    }
+    if(!stop&&rc[r]+rr[r]>=rowT[r]&&cc[k]+cr[k]>=colT[k]&&treeOk(c,i))stop=rec(i+1);
+    rr[r]++;cr[k]++;
+    return stop;
+  };
+  rec(0);
+  return{count,aborted};
+}
+function genTents(n){
+  const {o:O,a:A}=nb(n),N=n*n,target=Math.round(N*.19),t0=Date.now();
+  let fallback=null;
+  for(let at=0;at<400;at++){
+    const tree=new Uint8Array(N),tent=new Uint8Array(N);let k=0;
+    for(const c of shuffle(range(N))){if(k>=target)break;if(!A[c].some(x=>tent[x])){tent[c]=1;k++}}
+    let ok=true;
+    for(const t of shuffle(range(N).filter(c=>tent[c]))){
+      const op=O[t].filter(x=>!tent[x]&&!tree[x]);
+      if(!op.length){ok=false;break}
+      tree[op[Math.random()*op.length|0]]=1;
+    }
+    if(!ok)continue;
+    const rowT=range(n).map(r=>range(n).reduce((s,j)=>s+tent[r*n+j],0));
+    const colT=range(n).map(j=>range(n).reduce((s,r)=>s+tent[r*n+j],0));
+    const p={n,tree:Array.from(tree),rowT,colT,sol:Array.from(tent)};
+    const res=tentsCount(n,tree,rowT,colT,2,80000);
+    if(!res.aborted&&res.count===1)return p;
+    if(!fallback)fallback=p;
+    if(Date.now()-t0>2500)break;
+  }
+  return fallback;
+}
+
+/* ---------- Tectonic : génération et solveur ---------- */
+function partition(n){
+  const O=nb(n).o,N=n*n,reg=new Array(N).fill(-1),regs=[];
+  const w=[.02,.1,.2,.3,.38];
+  const pick=()=>{let x=Math.random();for(let i=0;i<5;i++){x-=w[i];if(x<=0)return i+1}return 5};
+  for(const c of shuffle(range(N))){
+    if(reg[c]>=0)continue;
+    const id=regs.length,cells=[c],sz=pick();reg[c]=id;
+    while(cells.length<sz){
+      const fr=[];for(const x of cells)for(const y of O[x])if(reg[y]<0&&!fr.includes(y))fr.push(y);
+      if(!fr.length)break;
+      const y=fr[Math.random()*fr.length|0];reg[y]=id;cells.push(y);
+    }
+    regs.push(cells);
+  }
+  for(let id=0;id<regs.length;id++){
+    if(regs[id].length!==1||Math.random()<.15)continue;
+    const c=regs[id][0];let b=-1;
+    for(const y of O[c]){const j=reg[y];if(j!==id&&regs[j].length<5&&(b<0||regs[j].length<regs[b].length))b=j}
+    if(b>=0){regs[b].push(c);reg[c]=b;regs[id]=[]}
+  }
+  const out=[],map=new Map();
+  regs.forEach((cells,id)=>{if(cells.length){map.set(id,out.length);out.push(cells)}});
+  for(let c=0;c<N;c++)reg[c]=map.get(reg[c]);
+  return{reg,regs:out};
+}
+function tectSolve(n,reg,regs,givens,limit,maxNodes,rand){
+  const A=nb(n).a,N=n*n,R=regs.length,v=Int8Array.from(givens);
+  const full=regs.map(r=>(1<<(r.length+1))-2),used=new Int32Array(R),cm=new Int32Array(N);
+  const none={count:0,sol:null,aborted:false};
+  for(let c=0;c<N;c++)if(v[c]){
+    const b=1<<v[c];
+    if(used[reg[c]]&b||v[c]>regs[reg[c]].length)return none;
+    used[reg[c]]|=b;
+    for(const x of A[c])if(v[x]===v[c])return none;
+  }
+  let count=0,nodes=0,sol=null,aborted=false;
+  const rec=()=>{
+    if(++nodes>maxNodes){aborted=true;return true}
+    let best=-1,bm=0,bc=9;
+    for(let c=0;c<N;c++){
+      if(v[c]){cm[c]=0;continue}
+      let m=full[reg[c]]&~used[reg[c]];
+      for(const x of A[c])if(v[x])m&=~(1<<v[x]);
+      if(!m)return false;
+      cm[c]=m;const k=pop(m);
+      if(k<bc){bc=k;best=c;bm=m}
+    }
+    if(best<0){count++;if(!sol)sol=Array.from(v);return count>=limit}
+    if(bc>1){
+      for(let r=0;r<R&&bc>1;r++){
+        const miss=full[r]&~used[r];if(!miss)continue;
+        for(let d=1;d<=5;d++){
+          if(!(miss&(1<<d)))continue;
+          let cnt=0,at=-1;
+          for(const c of regs[r])if(cm[c]&(1<<d)){cnt++;at=c;if(cnt>1)break}
+          if(!cnt)return false;
+          if(cnt===1){best=at;bm=1<<d;bc=1;break}
+        }
+      }
+    }
+    const ds=[];for(let d=1;d<=5;d++)if(bm&(1<<d))ds.push(d);
+    if(rand)shuffle(ds);
+    const r=reg[best];
+    for(const d of ds){v[best]=d;used[r]|=1<<d;const s=rec();v[best]=0;used[r]&=~(1<<d);if(s)return true}
+    return false;
+  };
+  rec();
+  return{count,sol,aborted};
+}
+function colorRegions(n,reg,regs){
+  const O=nb(n).o,col=new Array(regs.length).fill(-1);
+  const order=range(regs.length).sort((a,b)=>regs[b].length-regs[a].length);
+  for(const id of order){
+    const u=new Set();
+    for(const c of regs[id])for(const y of O[c]){const j=reg[y];if(j!==id&&col[j]>=0)u.add(col[j])}
+    let k=0;while(u.has(k))k++;col[id]=k%5;
+  }
+  return col;
+}
+function genTect(n,keep){
+  const N=n*n;
+  for(let at=0;at<300;at++){
+    const {reg,regs}=partition(n);
+    const f=tectSolve(n,reg,regs,new Array(N).fill(0),1,30000,true);
+    if(!f.sol)continue;
+    const sol=f.sol,g=sol.slice(),minKeep=Math.ceil(keep*N),t0=Date.now();
+    let given=N;
+    for(const c of shuffle(range(N))){
+      if(given<=minKeep||Date.now()-t0>2500)break;
+      const v=g[c];g[c]=0;
+      const r=tectSolve(n,reg,regs,g,2,30000,false);
+      if(r.count===1&&!r.aborted)given--;else g[c]=v;
+    }
+    return{n,reg,regs,col:colorRegions(n,reg,regs),sol,giv:g};
+  }
+  return null;
+}
+
+/* ---------- état de partie ---------- */
+let S=null,view='home',tStart=0,busy=false,CS=40,flashC=-1,drag=null,sheetOk=null;
+const curEl=()=>S?S.el+(tStart?(Date.now()-tStart)/1000:0):0;
+function pause(){if(S&&tStart){S.el+=(Date.now()-tStart)/1000;tStart=0}}
+function resume(){if(S&&!S.done&&view==='game'&&!busy&&!tStart&&!document.hidden)tStart=Date.now()}
+function save(){if(!S)return;if(tStart){const now=Date.now();S.el+=(now-tStart)/1000;tStart=now}if(!S.done)db.cur[S.g]=S;saveDb()}
+function tick(){if(view==='game'&&S)$('#timer').textContent=fmt(curEl())}
+function pushHist(g){S.hist.push(g);if(S.hist.length>400)S.hist.shift()}
+const hasProgress=st=>st.m.some(Boolean)||(st.notes||[]).some(Boolean);
+
+function newGame(g,diff){
+  closeSheet();pause();
+  S=null;busy=true;showGame(g);
+  board.className='';board.innerHTML='';tools.innerHTML='';
+  $('#gtitle').textContent=GAMES[g].name;$('#gsub').textContent=DL[diff]+' · génération…';$('#timer').textContent='0:00';
+  $('#gen').hidden=false;
+  setTimeout(()=>{
+    const G=GAMES[g],n=G.size[diff];
+    let p=null;for(let i=0;i<3&&!p;i++)p=g==='camping'?genTents(n):genTect(n,G.keep[diff]);
+    busy=false;$('#gen').hidden=true;
+    if(!p){$('#gsub').textContent='Échec de la génération, réessayez.';return}
+    const N=n*n;
+    S={g,diff,p,m:new Array(N).fill(0),notes:new Array(N).fill(0),el:0,hints:0,hist:[],done:false,pen:1,notesMode:false,sel:g==='tectonic'?p.giv.findIndex(v=>!v):-1};
+    db.cur[g]=S;saveDb();
+    enterGame();
+  },60);
+}
+function openGame(st){closeSheet();S=st;showGame(st.g);enterGame()}
+function showGame(g){view='game';app.className=GAMES[g].cls;home.hidden=true;game.hidden=false}
+function enterGame(){$('#gtitle').textContent=GAMES[S.g].name;renderTools();fit();resume();tick()}
+function goHome(){pause();save();view='home';game.hidden=true;home.hidden=false;app.className='';renderHome()}
+function askNew(g,d){
+  const cur=db.cur[g];
+  if(cur&&!cur.done&&hasProgress(cur))confirmSheet('Abandonner la grille en cours ?',`La partie de ${GAMES[g].name} en niveau ${DL[cur.diff].toLowerCase()} sera remplacée.`,'Nouvelle grille',()=>newGame(g,d),GAMES[g].cls);
+  else newGame(g,d);
+}
+function restart(){
+  const N=S.p.n*S.p.n;
+  Object.assign(S,{m:new Array(N).fill(0),notes:new Array(N).fill(0),hist:[],el:0,hints:0,done:false});
+  tStart=0;db.cur[S.g]=S;resume();renderTools();render();save();
+}
+
+/* ---------- mise en page du plateau ---------- */
+function fit(){
+  if(!S||view!=='game')return;
+  const n=S.p.n,W=stage.clientWidth-32,H=stage.clientHeight-16;
+  if(S.g==='camping'){
+    const gap=n>9?2:3;
+    CS=Math.max(14,Math.min(64,Math.floor(Math.min((W-gap*n)/(n+.7),(H-gap*n)/(n+.7)))));
+    board.style.cssText=`--n:${n};--cs:${CS}px;--hs:${Math.max(18,Math.round(CS*.7))}px;--gap:${gap}px`;
+  }else{
+    CS=Math.max(20,Math.min(76,Math.floor((Math.min(W,H)-(n-1))/n)));
+    board.style.cssText=`--n:${n};--cs:${CS}px`;
+  }
+  render();
+}
+const ro=new ResizeObserver(()=>fit());ro.observe(stage);
+function render(){if(!S)return;if(S.g==='camping')renderCamp();else{renderTect();renderTools()}}
+
+/* ---------- Camping : affichage et jeu ---------- */
+function campState(){
+  const {n,tree,rowT,colT}=S.p,m=S.m,{o:O,a:A}=nb(n);
+  const bad=new Set(),badTree=new Set();let tents=0;
+  for(let c=0;c<n*n;c++){
+    if(m[c]===1){tents++;if(A[c].some(x=>m[x]===1)||!O[c].some(x=>tree[x]))bad.add(c)}
+    if(tree[c]&&!O[c].some(x=>!tree[x]&&m[x]!==2))badTree.add(c);
+  }
+  const ls=(cells,T)=>{let t=0,u=0;for(const c of cells){if(tree[c])continue;if(m[c]===1)t++;else if(m[c]===0)u++}return t>T||t+u<T?'bad':t===T?'done':''};
+  const row=range(n).map(i=>ls(range(n).map(k=>i*n+k),rowT[i]));
+  const col=range(n).map(i=>ls(range(n).map(r=>r*n+i),colT[i]));
+  return{bad,badTree,row,col,tents,total:rowT.reduce((a,b)=>a+b,0)};
+}
+function renderCamp(){
+  const {n,tree,rowT,colT}=S.p,m=S.m,st=campState();
+  let h='<div></div>';
+  for(let k=0;k<n;k++)h+=`<button class="cnt ${st.col[k]}" data-col="${k}" aria-label="Colonne ${k+1}, ${colT[k]} tentes">${colT[k]}</button>`;
+  for(let r=0;r<n;r++){
+    h+=`<button class="cnt ${st.row[r]}" data-row="${r}" aria-label="Ligne ${r+1}, ${rowT[r]} tentes">${rowT[r]}</button>`;
+    for(let k=0;k<n;k++){
+      const c=r*n+k;let cl='cell',inner='';
+      if(tree[c]){cl+=' tree'+(st.badTree.has(c)?' bad':'');inner=pic('i-tree')}
+      else if(m[c]===1){cl+=' tent'+(st.bad.has(c)?' bad':'');inner=pic('i-tent')}
+      else if(m[c]===2){cl+=' grass';inner='<i></i>'}
+      if(c===flashC)cl+=' flash';
+      h+=`<div class="${cl}" data-i="${c}" style="--d:${r+k}">${inner}</div>`;
+    }
+  }
+  board.className='camp'+(S.done?' won':'');board.innerHTML=h;flashC=-1;
+  $('#gsub').textContent=`${DL[S.diff]} · ${st.tents}/${st.total} tentes`;
+}
+function campApply(c,first){
+  if(S.p.tree[c]||drag.seen.has(c))return;
+  drag.seen.add(c);
+  const cur=S.m[c];
+  if(!first){if(drag.val===1)return;if(drag.val===0&&cur!==drag.from)return;if(drag.val===2&&cur!==0)return}
+  if(cur===drag.val)return;
+  drag.group.push([c,cur]);S.m[c]=drag.val;render();
+}
+function fillLine(type,i){
+  const n=S.p.n,cells=range(n).map(j=>type==='r'?i*n+j:j*n+i).filter(c=>!S.p.tree[c]);
+  let grp=[];
+  for(const c of cells)if(S.m[c]===0){grp.push([c,0]);S.m[c]=2}
+  if(!grp.length)for(const c of cells)if(S.m[c]===2){grp.push([c,2]);S.m[c]=0}
+  if(grp.length){pushHist(grp);render();save();checkWin()}
+}
+function campWon(){
+  const st=campState();
+  if(st.bad.size||st.row.some(x=>x!=='done')||st.col.some(x=>x!=='done'))return false;
+  return tentsMatch(S.p.n,S.p.tree,S.m.map(v=>v===1));
+}
+
+/* ---------- Tectonic : affichage et jeu ---------- */
+const tectVals=()=>S.p.giv.map((v,c)=>v||S.m[c]);
+function tectBad(vals){
+  const {n,reg,regs}=S.p,A=nb(n).a,bad=new Set();
+  for(let c=0;c<n*n;c++){
+    const v=vals[c];if(!v)continue;
+    if(v>regs[reg[c]].length)bad.add(c);
+    for(const x of A[c])if(vals[x]===v)bad.add(c);
+    for(const x of regs[reg[c]])if(x!==c&&vals[x]===v)bad.add(c);
+  }
+  return bad;
+}
+function renderTect(){
+  const {n,reg,giv,col}=S.p,N=n*n,vals=tectVals(),bad=tectBad(vals);
+  const sel=S.sel>=0&&!S.done?S.sel:-1,sr=sel>=0?reg[sel]:-1;
+  let h='',filled=0;
+  for(let c=0;c<N;c++){
+    const r=c/n|0,k=c%n;let cl='cell t'+col[reg[c]],inner='';
+    if(giv[c])cl+=' giv';
+    if(c===sel)cl+=' sel';else if(reg[c]===sr)cl+=' same-r';
+    if(bad.has(c))cl+=' bad';
+    if(c===flashC)cl+=' flash';
+    if(vals[c]){filled++;inner=`<b>${vals[c]}</b>`}
+    else if(S.notes[c])inner='<span class="notes">'+[1,2,3,4,5].map(d=>`<i>${S.notes[c]&(1<<d)?d:''}</i>`).join('')+'</span>';
+    h+=`<div class="${cl}" data-i="${c}" style="--d:${r+k}">${inner}</div>`;
+  }
+  const st=CS+1,W=n*CS+n-1;let d='';
+  for(let c=0;c<N;c++){
+    const r=c/n|0,k=c%n;
+    if(k<n-1&&reg[c]!==reg[c+1]){const x=(k+1)*st-.5;d+=`M${x} ${r*st-1}V${(r+1)*st}`}
+    if(r<n-1&&reg[c]!==reg[c+n]){const y=(r+1)*st-.5;d+=`M${k*st-1} ${y}H${(k+1)*st}`}
+  }
+  h+=`<svg class="ov" viewBox="0 0 ${W} ${W}" aria-hidden="true"><path d="${d}" stroke="var(--rline)" stroke-width="2.6" stroke-linecap="square" fill="none"/></svg>`;
+  board.className='tect'+(S.done?' won':'');board.innerHTML=h;flashC=-1;
+  $('#gsub').textContent=`${DL[S.diff]} · ${filled}/${N} cases`;
+}
+function tectSet(d){
+  if(!S||S.done||S.g!=='tectonic')return;
+  const c=S.sel;if(c==null||c<0||S.p.giv[c])return;
+  const {reg,regs,n}=S.p;if(d>regs[reg[c]].length)return;
+  const grp=[[c,S.m[c],S.notes[c]]];
+  if(S.notesMode&&d){if(S.m[c])return;S.notes[c]^=1<<d}
+  else{
+    const nv=d&&S.m[c]===d?0:d;
+    if(nv===S.m[c]&&!S.notes[c])return;
+    S.m[c]=nv;S.notes[c]=0;
+    if(nv)for(const x of new Set([...nb(n).a[c],...regs[reg[c]]]))if(x!==c&&S.notes[x]&(1<<nv)){grp.push([x,S.m[x],S.notes[x]]);S.notes[x]&=~(1<<nv)}
+  }
+  pushHist(grp);render();save();checkWin();
+}
+function tectWon(){const v=tectVals();return v.every(Boolean)&&!tectBad(v).size}
+
+/* ---------- commun ---------- */
+function undo(){
+  if(!S||S.done)return;
+  const grp=S.hist.pop();if(!grp)return;
+  for(let i=grp.length-1;i>=0;i--){const [c,pm,pn]=grp[i];S.m[c]=pm;if(pn!==undefined)S.notes[c]=pn}
+  render();save();
+}
+function hint(){
+  if(!S||S.done)return;
+  const {sol}=S.p,N=sol.length;let c=-1;
+  if(S.g==='camping'){
+    const tree=S.p.tree;
+    const wrong=range(N).filter(i=>!tree[i]&&((S.m[i]===1&&!sol[i])||(S.m[i]===2&&sol[i])));
+    const pk=wrong.length?wrong:range(N).filter(i=>sol[i]&&S.m[i]!==1);
+    if(!pk.length)return;
+    c=pk[Math.random()*pk.length|0];
+    pushHist([[c,S.m[c]]]);S.m[c]=sol[c]?1:2;
+  }else{
+    const giv=S.p.giv,s=S.sel;
+    if(s>=0&&!giv[s]&&S.m[s]!==sol[s])c=s;
+    else{
+      const wrong=range(N).filter(i=>!giv[i]&&S.m[i]&&S.m[i]!==sol[i]),empty=range(N).filter(i=>!giv[i]&&!S.m[i]);
+      const pk=wrong.length?wrong:empty;if(!pk.length)return;
+      c=pk[Math.random()*pk.length|0];
+    }
+    const {n,reg,regs}=S.p,v=sol[c],grp=[[c,S.m[c],S.notes[c]]];
+    S.m[c]=v;S.notes[c]=0;
+    for(const x of new Set([...nb(n).a[c],...regs[reg[c]]]))if(x!==c&&S.notes[x]&(1<<v)){grp.push([x,S.m[x],S.notes[x]]);S.notes[x]&=~(1<<v)}
+    pushHist(grp);S.sel=c;
+  }
+  S.hints++;flashC=c;render();save();checkWin();
+}
+function checkWin(){
+  if(!S||S.done||!(S.g==='camping'?campWon():tectWon()))return;
+  pause();S.done=true;
+  if(S.g==='camping')S.m=S.m.map((v,c)=>S.p.tree[c]?0:v===1?1:2);
+  const key=S.g+'-'+S.diff,t=Math.floor(S.el),prev=db.best[key];let rec=false;
+  db.wins[key]=(db.wins[key]||0)+1;
+  if(!S.hints&&(!prev||t<prev)){db.best[key]=t;rec=true}
+  delete db.cur[S.g];saveDb();
+  render();renderTools();tick();
+  setTimeout(()=>{if(S&&S.done&&view==='game')winSheet(t,rec,prev)},800);
+}
+function renderTools(){
+  if(!S)return;
+  if(S.done){tools.innerHTML=`<button class="btn pri" data-act="sheet-new">${ic('u-new')}Nouvelle grille</button>`;return}
+  if(S.g==='camping'){
+    tools.innerHTML=`<div class="trow camp-tools">
+      <div class="seg pen" role="group" aria-label="Outil">
+        <button data-act="pen" data-v="1" aria-pressed="${S.pen!==2}">${pic('i-tent')}Tente</button>
+        <button data-act="pen" data-v="2" aria-pressed="${S.pen===2}">${pic('i-grass')}Herbe</button>
+      </div>
+      <button class="tbtn" data-act="undo">${ic('u-undo')}<span>Annuler</span></button>
+      <button class="tbtn" data-act="hint">${ic('u-bulb')}<span>Indice</span></button></div>`;
+  }else{
+    const c=S.sel,size=c>=0?S.p.regs[S.p.reg[c]].length:5,locked=c<0||S.p.giv[c];
+    tools.innerHTML=`<div class="pad">${[1,2,3,4,5].map(d=>`<button data-act="digit" data-v="${d}" ${d>size||locked?'disabled':''}>${d}</button>`).join('')}</div>
+      <div class="trow tect-tools">
+        <button class="tbtn" data-act="notes" aria-pressed="${!!S.notesMode}">${ic('u-pencil')}<span>Notes</span></button>
+        <button class="tbtn" data-act="erase">${ic('u-erase')}<span>Effacer</span></button>
+        <button class="tbtn" data-act="undo">${ic('u-undo')}<span>Annuler</span></button>
+        <button class="tbtn" data-act="hint">${ic('u-bulb')}<span>Indice</span></button></div>`;
+  }
+  tools.classList.toggle('notes-on',S.g==='tectonic'&&!!S.notesMode);
+}
+
+/* ---------- feuilles ---------- */
+function openSheet(html,cls=''){shw.innerHTML=`<div class="sheet ${cls}" role="dialog" aria-modal="true">${html}</div>`;shw.hidden=false}
+function closeSheet(){shw.hidden=true;shw.innerHTML='';sheetOk=null}
+function confirmSheet(title,text,ok,fn,cls){openSheet(`<h3>${title}</h3><p>${text}</p><div class="acts"><button class="btn pri" data-act="ok">${ok}</button><button class="btn sec" data-act="close">Annuler</button></div>`,cls);sheetOk=fn}
+function rulesSheet(g){openSheet(`<h3>Règles : ${GAMES[g].name}</h3>${RULES[g]}<button class="btn pri" data-act="close">Compris</button>`,GAMES[g].cls)}
+function menuSheet(){
+  const g=S.g,d=db.pref[g]||S.diff;
+  openSheet(`<h3>${GAMES[g].name}</h3>
+    <div><p class="lab">Difficulté de la prochaine grille</p><div class="seg">${DIFFS.map(([k,l])=>`<button data-act="mdiff" data-d="${k}" aria-pressed="${k===d}">${l}</button>`).join('')}</div></div>
+    <button class="mi" data-act="sheet-new">${ic('u-new')}Nouvelle grille</button>
+    <button class="mi" data-act="sheet-restart">${ic('u-restart')}Recommencer cette grille</button>
+    <button class="mi" data-act="sheet-rules">${ic('u-help')}Règles du jeu</button>
+    <button class="btn sec" data-act="close">Fermer</button>`);
+}
+function winSheet(t,rec,prev){
+  const key=S.g+'-'+S.diff,lvl=DL[S.diff].toLowerCase();let msg;
+  if(S.hints)msg=`Résolue avec ${S.hints} indice${S.hints>1?'s':''} : ce temps ne compte pas pour le record.`;
+  else if(rec)msg=prev?`Nouveau record en niveau ${lvl}. L’ancien était de ${fmt(prev)}.`:`Premier record en niveau ${lvl}.`;
+  else msg=`Record en niveau ${lvl} : ${fmt(db.best[key])}.`;
+  openSheet(`<h3>Grille résolue</h3><div class="big">${fmt(t)}</div><p>${msg}</p><div class="acts"><button class="btn pri" data-act="sheet-new">Nouvelle grille</button><button class="btn sec" data-act="sheet-home">Accueil</button></div>`);
+}
+
+/* ---------- accueil ---------- */
+let PREV={};
+function prevCamping(){
+  const n=6,p=genTents(n);if(!p)return'';
+  const cs=38,st=43,shown=new Set(shuffle(range(n*n).filter(c=>p.sol[c])).slice(0,4));let s='';
+  for(let c=0;c<n*n;c++){
+    const r=c/n|0,k=c%n,x=k*st,y=r*st,grass=!p.tree[c]&&!p.sol[c]&&(r+2*k)%3===0;
+    s+=`<rect x="${x}" y="${y}" width="${cs}" height="${cs}" rx="8" fill="#fff" fill-opacity="${grass?.2:.08}"/>`;
+    if(p.tree[c])s+=`<use href="#i-tree" x="${x+4}" y="${y+4}" width="${cs-8}" height="${cs-8}"/>`;
+    else if(shown.has(c))s+=`<use href="#i-tent" x="${x+4}" y="${y+4}" width="${cs-8}" height="${cs-8}"/>`;
+  }
+  for(let k=0;k<n;k++)s+=`<text x="${k*st+cs/2}" y="-12" text-anchor="middle">${p.colT[k]}</text>`;
+  for(let r=0;r<n;r++)s+=`<text x="-16" y="${r*st+cs/2+6}" text-anchor="middle">${p.rowT[r]}</text>`;
+  return `<svg viewBox="0 0 480 220" preserveAspectRatio="xMidYMid slice" style="--leaf:#86d6a2;--leaf2:#5fbb80;--trunk:#d3a06e" aria-hidden="true"><g transform="translate(150 46) rotate(-7)" font-family="Outfit,system-ui,sans-serif" font-weight="600" font-size="17" fill="#fff" fill-opacity=".8">${s}</g></svg>`;
+}
+function prevTect(){
+  const p=genTect(5,.55);if(!p)return'';
+  const {n,reg,col,sol,giv}=p,cs=44,W=n*cs,op=[.05,.11,.17,.23,.29];let s='',d='',g='';
+  for(let c=0;c<n*n;c++){
+    const r=c/n|0,k=c%n,x=k*cs,y=r*cs;
+    s+=`<rect x="${x}" y="${y}" width="${cs}" height="${cs}" fill="#fff" fill-opacity="${op[col[reg[c]]]}"/>`;
+    if(giv[c]||(c*7)%5<2)s+=`<text x="${x+cs/2}" y="${y+cs/2+9}" text-anchor="middle" fill-opacity="${giv[c]?1:.55}">${sol[c]}</text>`;
+    if(k<n-1&&reg[c]!==reg[c+1])d+=`M${x+cs} ${y}V${y+cs}`;
+    if(r<n-1&&reg[c]!==reg[c+n])d+=`M${x} ${y+cs}H${x+cs}`;
+  }
+  for(let i=1;i<n;i++)g+=`M${i*cs} 0V${W}M0 ${i*cs}H${W}`;
+  return `<svg viewBox="0 0 480 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g transform="translate(160 30) rotate(5)" fill="#fff" font-family="Outfit,system-ui,sans-serif" font-weight="600" font-size="24">${s}<path d="${g}" stroke="#fff" stroke-opacity=".18" fill="none"/><path d="${d}" stroke="#fff" stroke-width="3" stroke-linecap="square" fill="none"/><rect width="${W}" height="${W}" rx="6" stroke="#fff" stroke-width="3" fill="none"/></g></svg>`;
+}
+function renderHome(){
+  const tot=Object.values(db.wins).reduce((a,b)=>a+b,0);
+  $('#tot').innerHTML=tot?`<b>${tot}</b><span>${tot>1?'grilles résolues':'grille résolue'}</span>`:'';
+  $('#games').innerHTML=Object.entries(GAMES).map(([g,G])=>{
+    const d=db.pref[g]||'moyen',key=g+'-'+d,cur=db.cur[g],best=db.best[key],wins=db.wins[key]||0;
+    const resume=cur&&!cur.done?`<button class="btn sec" data-act="resume" data-g="${g}">Reprendre · ${DL[cur.diff]} ${fmt(cur.el)}</button>`:'';
+    return `<article class="gcard ${G.cls}">
+      <div class="gart">${PREV[g]||''}</div>
+      <div class="gbody">
+        <div class="gh"><h2>${G.name}</h2><span class="alias">${G.alias}</span><button class="ib" data-act="rules" data-g="${g}" aria-label="Règles de ${G.name}">${ic('u-help')}</button></div>
+        <p class="rule">${G.rule}</p>
+        <div class="seg" role="group" aria-label="Difficulté">${DIFFS.map(([k,l])=>`<button data-act="diff" data-g="${g}" data-d="${k}" aria-pressed="${k===d}">${l}</button>`).join('')}</div>
+        <div class="stat"><span>Grille <b>${G.size[d]} × ${G.size[d]}</b></span><span>Record <b>${best?fmt(best):'aucun'}</b></span><span><b>${wins}</b> ${wins>1?'grilles résolues':'grille résolue'}</span></div>
+        <div class="acts"><button class="btn pri" data-act="play" data-g="${g}">${ic('u-play')}Nouvelle grille</button>${resume}</div>
+      </div></article>`;
+  }).join('');
+}
+
+/* ---------- événements ---------- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const a=b.dataset.act,g=b.dataset.g;
+  switch(a){
+    case 'diff':db.pref[g]=b.dataset.d;saveDb();renderHome();break;
+    case 'play':askNew(g,db.pref[g]||'moyen');break;
+    case 'resume':if(db.cur[g])openGame(db.cur[g]);break;
+    case 'rules':rulesSheet(g);break;
+    case 'home':closeSheet();goHome();break;
+    case 'menu':if(S)menuSheet();break;
+    case 'mdiff':db.pref[S.g]=b.dataset.d;saveDb();menuSheet();break;
+    case 'close':closeSheet();break;
+    case 'ok':{const f=sheetOk;closeSheet();if(f)f();break}
+    case 'pen':S.pen=+b.dataset.v;renderTools();save();break;
+    case 'undo':undo();break;
+    case 'hint':hint();break;
+    case 'notes':S.notesMode=!S.notesMode;renderTools();break;
+    case 'erase':tectSet(0);break;
+    case 'digit':tectSet(+b.dataset.v);break;
+    case 'sheet-new':closeSheet();askNew(S.g,db.pref[S.g]||S.diff);break;
+    case 'sheet-restart':closeSheet();restart();break;
+    case 'sheet-rules':rulesSheet(S.g);break;
+    case 'sheet-home':closeSheet();goHome();break;
+  }
+});
+shw.addEventListener('click',e=>{if(e.target===shw)closeSheet()});
+board.addEventListener('pointerdown',e=>{
+  if(!S||S.done||busy||!shw.hidden)return;
+  const t=e.target.closest('[data-i],[data-row],[data-col]');if(!t||!board.contains(t))return;
+  e.preventDefault();
+  if(S.g==='camping'){
+    if(t.dataset.row!==undefined)return fillLine('r',+t.dataset.row);
+    if(t.dataset.col!==undefined)return fillLine('c',+t.dataset.col);
+    const c=+t.dataset.i;if(S.p.tree[c])return;
+    const pen=S.pen===2?2:1;
+    drag={val:S.m[c]===pen?0:pen,from:pen,group:[],seen:new Set()};
+    campApply(c,true);
+    try{board.setPointerCapture(e.pointerId)}catch(_){}
+  }else{S.sel=+t.dataset.i;render();save()}
+});
+board.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  const el=document.elementFromPoint(e.clientX,e.clientY),t=el&&el.closest('[data-i]');
+  if(t&&board.contains(t))campApply(+t.dataset.i,false);
+});
+const endDrag=()=>{if(!drag)return;const g=drag.group;drag=null;if(g.length){pushHist(g);save();checkWin()}};
+board.addEventListener('pointerup',endDrag);board.addEventListener('pointercancel',endDrag);window.addEventListener('pointerup',endDrag);
+document.addEventListener('keydown',e=>{
+  if(view!=='game'||!S||!shw.hidden)return;
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){undo();e.preventDefault();return}
+  if(S.g!=='tectonic')return;
+  const n=S.p.n;
+  if(/^[1-5]$/.test(e.key))tectSet(+e.key);
+  else if(e.key==='Backspace'||e.key==='Delete'||e.key==='0')tectSet(0);
+  else if(e.key==='n'){S.notesMode=!S.notesMode;renderTools()}
+  else if(e.key.startsWith('Arrow')){
+    const c=S.sel>=0?S.sel:0,r=c/n|0,k=c%n,d={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];
+    if(!d)return;
+    S.sel=Math.min(n-1,Math.max(0,r+d[0]))*n+Math.min(n-1,Math.max(0,k+d[1]));render();e.preventDefault();
+  }
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();save()}else resume()});
+window.addEventListener('pagehide',()=>{pause();save()});
+setInterval(tick,500);
+
+/* ---------- démarrage ---------- */
+loadDb();
+if(/iP(hone|ad|od)/.test(navigator.userAgent)&&!navigator.standalone)
+  $('#foot').textContent+=' Pour l’installer : bouton Partager de Safari, puis « Sur l’écran d’accueil ».';
+try{PREV={camping:prevCamping(),tectonic:prevTect()}}catch(e){PREV={}}
+renderHome();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
