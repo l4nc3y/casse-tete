@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Casse-tête</title>
-<meta name="description" content="Casse-tête logiques : Camping (Tentes) et Tectonic (Suguru, Kemaru), quatre niveaux de difficulté.">
+<meta name="description" content="Casse-tête logiques : Camping (Tentes), Tectonic (Suguru, Kemaru), Sudoku, Binairo (Takuzu), Bataille d’étoiles (Star Battle) et Bataille navale (Bimaru), quatre niveaux de difficulté.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Casse-tête">
@@ -30,10 +30,17 @@
 --tent:#e5733c;--tent2:#c2552a;--door:#6e2a12;
 --forest:light-dark(#1d6244,#2f8a5c);--forest-f:light-dark(#1d5c40,#153a29);
 --basalt:light-dark(#343d78,#5b66c2);--basalt-f:light-dark(#272e5c,#1b2045);
+--brick:light-dark(#8c2f39,#b04955);--brick-f:light-dark(#6a222a,#3a1418);
+--ochre:light-dark(#93600f,#9c6a17);--ochre-f:light-dark(#6a450b,#36260a);
+--plum:light-dark(#6a3d7c,#8d5aa1);--plum-f:light-dark(#4a2a58,#2a1733);
+--sea:light-dark(#0f6474,#24879a);--sea-f:light-dark(#0c4a56,#0a2b32);--sea-l:light-dark(#d3e8ee,#11323a);
+--gold:light-dark(#e3a41c,#f2bf47);--gold2:light-dark(#b98212,#c99526);
 --rline:light-dark(#20264a,#c5cbef);--gline:light-dark(#d3d8e6,#2a3047);
 --t0:light-dark(#ffffff,#141826);--t1:light-dark(#edf0fb,#1c2136);--t2:light-dark(#f7f0e5,#262019);--t3:light-dark(#e8f3ec,#15251c);--t4:light-dark(#f7eaf0,#271a22);
 --err:light-dark(#d03b31,#ff6e62);
 --acc:var(--forest);--acc-ink:light-dark(#1d6244,#6cc995)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
@@ -42,6 +49,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .g-camping{--acc:var(--forest);--acc-ink:light-dark(#1d6244,#6cc995);--field:var(--forest-f)}
 .g-tect{--acc:var(--basalt);--acc-ink:light-dark(#3a44a0,#a1a9f2);--field:var(--basalt-f)}
+.g-sudoku{--acc:var(--brick);--acc-ink:light-dark(#9b2f3b,#f29ba3);--field:var(--brick-f);--rline:light-dark(#3a2226,#e9d4d7);--gline:light-dark(#e8dfe0,#362a2c)}
+.g-bin{--acc:var(--ochre);--acc-ink:light-dark(#87540c,#e8b762);--field:var(--ochre-f)}
+.g-stars{--acc:var(--plum);--acc-ink:light-dark(#6a3d7c,#d2a6e3);--field:var(--plum-f);--rline:light-dark(#2b1834,#dccbe4);--gline:light-dark(#ded6e3,#2f2737)}
+.g-nav{--acc:var(--sea);--acc-ink:light-dark(#0f6474,#72c9d9);--field:var(--sea-f)}
 #app{height:100%;position:relative}
 .view{position:absolute;inset:0;top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);display:flex;flex-direction:column}
 .home{overflow-y:auto;-webkit-overflow-scrolling:touch}
@@ -78,7 +89,7 @@ h2{font:600 28px/1.05 Outfit,system-ui,sans-serif;letter-spacing:-.02em;margin:0
 .ib{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:none}
 .ib:active,.tbtn:active,.mi:active{background:var(--surf2)}
 .gbar{display:grid;grid-template-columns:44px minmax(0,1fr) auto 44px;align-items:center;gap:8px;padding-block:10px 4px}
-.gt{font:600 20px/1.1 Outfit,system-ui,sans-serif;letter-spacing:-.01em}
+.gt{font:600 20px/1.1 Outfit,system-ui,sans-serif;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gs{font-size:13px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .timer{font:500 17px Outfit,system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:6px 10px;border-radius:10px;background:var(--surf)}
 .stage{flex:1;min-height:0;position:relative;display:grid;place-items:center;padding:8px 16px}
@@ -86,16 +97,27 @@ h2{font:600 28px/1.05 Outfit,system-ui,sans-serif;letter-spacing:-.02em;margin:0
 .trow{display:grid;gap:8px}
 .camp-tools{grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr))}
 .tect-tools{grid-template-columns:repeat(4,minmax(0,1fr))}
+.bin-tools{grid-template-columns:repeat(2,minmax(0,1fr))}
 .tbtn{height:56px;border-radius:14px;background:var(--surf);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;font-weight:500}
 .tbtn[aria-pressed=true]{background:var(--acc);color:#fff}
 .seg.pen{grid-template-columns:1fr 1fr;height:56px}
 .seg.pen button{height:48px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:15px}
 .seg.pen svg{width:22px;height:22px}
-.pad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.pad{display:grid;grid-template-columns:repeat(var(--k,5),minmax(0,1fr));gap:8px}
 .pad button{height:58px;border-radius:14px;background:var(--surf);font:500 26px Outfit,system-ui,sans-serif;color:var(--acc-ink)}
+.pad.p9{gap:5px}
+.pad.p9 button{height:52px;border-radius:12px;font-size:23px}
 .pad button:active{background:var(--surf2)}
 .pad button:disabled{opacity:.28}
+.pad button.full{opacity:.4}
 .notes-on .pad button{font-size:19px;color:var(--muted);background:var(--bg);border:1.5px dashed var(--line)}
+.fleet{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px}
+.fleet span{display:flex;gap:2px}
+.fleet i{width:12px;height:12px;border-radius:3px;background:var(--acc)}
+.fleet i:first-child{border-radius:6px 3px 3px 6px}
+.fleet i:last-child{border-radius:3px 6px 6px 3px}
+.fleet i:only-child{border-radius:50%}
+.fleet .got{opacity:.25}
 #board{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .camp{display:grid;grid-template-columns:var(--hs) repeat(var(--n),var(--cs));grid-template-rows:var(--hs) repeat(var(--n),var(--cs));gap:var(--gap)}
 .camp .cell{background:var(--tile);border-radius:calc(var(--cs)*.18);display:grid;place-items:center}
@@ -104,12 +126,21 @@ h2{font:600 28px/1.05 Outfit,system-ui,sans-serif;letter-spacing:-.02em;margin:0
 .camp .grass i{width:16%;height:16%;border-radius:50%;background:var(--leaf);opacity:.6}
 .camp .tent.bad{background:color-mix(in srgb,var(--err) 24%,var(--tile))}
 .camp .tree.bad{box-shadow:inset 0 0 0 2px var(--err)}
+.navale .cell svg{width:100%;height:100%}
+.navale .water,.navale .wgiv{background:var(--sea-l)}
+.navale .water i{width:16%;height:16%;border-radius:50%;background:var(--acc);opacity:.5}
+.navale .ship svg{fill:var(--acc)}
+.navale .sgiv svg{fill:var(--ink)}
+.navale .bad{background:color-mix(in srgb,var(--err) 24%,var(--tile))}
 .cnt{display:grid;place-items:center;font:600 calc(var(--hs)*.58)/1 Outfit,system-ui,sans-serif;border-radius:8px;font-variant-numeric:tabular-nums}
 .cnt.done{color:var(--muted);opacity:.45}
 .cnt.bad{color:var(--err)}
 .tect{display:grid;grid-template-columns:repeat(var(--n),var(--cs));grid-auto-rows:var(--cs);gap:1px;background:var(--gline);position:relative;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2.6px var(--rline)}
 .tect .cell{position:relative;display:grid;place-items:center;font:500 calc(var(--cs)*.52)/1 Outfit,system-ui,sans-serif;color:var(--acc-ink)}
+.sudo .cell{font-size:calc(var(--cs)*.58)}
 .t0{background:var(--t0)}.t1{background:var(--t1)}.t2{background:var(--t2)}.t3{background:var(--t3)}.t4{background:var(--t4)}
+.g-sudoku .t0{background:light-dark(#ffffff,#151213)}
+.g-sudoku .t1{background:light-dark(#fbf3f3,#1f1719)}
 .tect .giv{color:var(--ink);font-weight:600}
 .tect .cell::before{content:"";position:absolute;inset:0;pointer-events:none}
 .tect .same-r::before{background:color-mix(in srgb,var(--acc-ink) 9%,transparent)}
@@ -117,8 +148,20 @@ h2{font:600 28px/1.05 Outfit,system-ui,sans-serif;letter-spacing:-.02em;margin:0
 .tect .bad{color:var(--err)}
 .tect .bad::before{background:color-mix(in srgb,var(--err) 15%,transparent)}
 .tect b{font-weight:inherit;position:relative}
+.tect .cell>svg{position:relative;width:72%;height:72%;pointer-events:none}
+.etoiles .dot i{position:relative;width:16%;height:16%;border-radius:50%;background:var(--muted);opacity:.7}
 .notes{position:relative;width:100%;height:100%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);padding:8%;font:500 calc(var(--cs)*.22)/1 Inter,system-ui,sans-serif;color:var(--muted)}
+.notes.n9{grid-template-rows:repeat(3,1fr);padding:5%;font-size:calc(var(--cs)*.24)}
 .notes i{font-style:normal;display:grid;place-items:center}
+.bin{display:grid;grid-template-columns:repeat(var(--n),var(--cs));grid-auto-rows:var(--cs);gap:var(--gap)}
+.bin .cell{background:var(--tile);border-radius:calc(var(--cs)*.2);display:grid;place-items:center}
+.bin .giv{background:var(--surf2)}
+.bin .cell i{width:62%;height:62%;border-radius:50%;pointer-events:none}
+.bin .v1 i{background:var(--acc)}
+.bin .v2 i{box-shadow:inset 0 0 0 calc(var(--cs)*.075) var(--acc)}
+.bin .giv.v1 i{background:var(--ink)}
+.bin .giv.v2 i{box-shadow:inset 0 0 0 calc(var(--cs)*.075) var(--ink)}
+.bin .bad{background:color-mix(in srgb,var(--err) 22%,var(--tile))}
 .ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .flash{animation:flash .9s ease 2}
 @keyframes flash{50%{box-shadow:inset 0 0 0 3px var(--tent)}}
@@ -146,6 +189,11 @@ h2{font:600 28px/1.05 Outfit,system-ui,sans-serif;letter-spacing:-.02em;margin:0
 <symbol id="i-tree" viewBox="0 0 24 24"><rect x="10.9" y="14" width="2.2" height="8" rx="1.1" fill="var(--trunk)"/><path d="M12 1.8c3.5 0 6.3 2.7 6.3 6 0 .5 0 .9-.1 1.3 1.6.9 2.6 2.6 2.6 4.4 0 2.9-2.4 5.2-5.4 5.2H8.6c-3 0-5.4-2.3-5.4-5.2 0-1.8 1-3.5 2.6-4.4-.1-.4-.1-.8-.1-1.3 0-3.3 2.8-6 6.3-6z" fill="var(--leaf)"/><path d="M12 1.8c3.5 0 6.3 2.7 6.3 6 0 .5 0 .9-.1 1.3 1.6.9 2.6 2.6 2.6 4.4 0 2.9-2.4 5.2-5.4 5.2H12z" fill="var(--leaf2)"/><circle cx="9" cy="7.4" r="1.7" fill="#fff" fill-opacity=".22"/></symbol>
 <symbol id="i-tent" viewBox="0 0 24 24"><path d="M12 3.5 2.2 20H12z" fill="var(--tent)"/><path d="M12 3.5 21.8 20H12z" fill="var(--tent2)"/><path d="M12 10.5 8.6 20h6.8z" fill="var(--door)"/><path d="M1.6 20.7h20.8" stroke="var(--door)" stroke-width="1.2" stroke-linecap="round" opacity=".35"/></symbol>
 <symbol id="i-grass" viewBox="0 0 24 24"><rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="var(--grass)"/><circle cx="12" cy="12" r="2.6" fill="var(--leaf)"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.9l-5.7 3.2 1.4-6.4-4.9-4.4 6.5-.7z" fill="var(--gold)" stroke="var(--gold2)" stroke-width=".8" stroke-linejoin="round"/></symbol>
+<symbol id="i-dot" viewBox="0 0 24 24"><rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="var(--tile)"/><circle cx="12" cy="12" r="2.6" fill="var(--muted)"/></symbol>
+<symbol id="i-ship" viewBox="0 0 24 24"><rect x="2" y="8" width="20" height="8" rx="4" fill="currentColor"/></symbol>
+<symbol id="i-water" viewBox="0 0 24 24"><rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="var(--sea-l)"/><path d="M6 10.5c2-1.5 4-1.5 6 0s4 1.5 6 0M6 14.5c2-1.5 4-1.5 6 0s4 1.5 6 0" stroke="var(--sea)" stroke-width="1.6" fill="none" stroke-linecap="round"/></symbol>
+<symbol id="i-wave" viewBox="0 0 24 24"><path d="M5 10c2.3-1.8 4.7-1.8 7 0s4.7 1.8 7 0M5 14.5c2.3-1.8 4.7-1.8 7 0s4.7 1.8 7 0" stroke="var(--acc)" stroke-width="1.8" fill="none" stroke-linecap="round"/></symbol>
 <symbol id="u-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
 <symbol id="u-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></symbol>
 <symbol id="u-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
@@ -162,7 +210,7 @@ h2{font:600 28px/1.05 Outfit,system-ui,sans-serif;letter-spacing:-.02em;margin:0
   <section id="home" class="view home">
     <div class="wrap gut">
       <header class="htop">
-        <div><h1>Casse-tête</h1><p class="lead">Deux jeux de logique, quatre niveaux chacun.</p></div>
+        <div><h1>Casse-tête</h1><p class="lead">Six jeux de logique, quatre niveaux chacun.</p></div>
         <div class="tot" id="tot"></div>
       </header>
       <div class="games" id="games"></div>
@@ -199,13 +247,40 @@ const pic=id=>`<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#${id}"/><
 
 const DIFFS=[['facile','Facile'],['moyen','Moyen'],['difficile','Difficile'],['expert','Expert']];
 const DL=Object.fromEntries(DIFFS);
+const per=f=>Object.fromEntries(DIFFS.map(([k])=>[k,f(k)]));
+/* Bataille navale : taille et flotte par niveau ; extra = part de cases révélées en plus du minimum */
+const NAV={
+  facile:{n:6,fleet:[3,2,2,1,1,1],extra:.1},
+  moyen:{n:8,fleet:[4,3,2,2,1,1,1],extra:.05},
+  difficile:{n:10,fleet:[4,3,3,2,2,2,1,1,1,1],extra:.02},
+  expert:{n:12,fleet:[5,4,3,3,2,2,2,1,1,1,1],extra:0}
+};
+/* Bataille d'étoiles : [taille, étoiles par ligne, colonne et zone] */
+const STARS={facile:[6,1],moyen:[8,1],difficile:[9,2],expert:[10,2]};
 const GAMES={
-  camping:{name:'Camping',alias:'Tentes',cls:'g-camping',rule:'Une tente à côté de chaque arbre. Les tentes ne se touchent jamais, même en diagonale.',size:{facile:6,moyen:8,difficile:10,expert:12}},
-  tectonic:{name:'Tectonic',alias:'Suguru, Kemaru',cls:'g-tect',rule:'Une zone de n cases contient les chiffres 1 à n. Deux chiffres égaux ne se touchent jamais, même en diagonale.',size:{facile:5,moyen:6,difficile:7,expert:8},keep:{facile:.5,moyen:.36,difficile:0,expert:0}}
+  camping:{name:'Camping',alias:'Tentes',cls:'g-camping',kind:'mark',counters:true,pens:[['i-tent','Tente'],['i-grass','Herbe']],
+    rule:'Une tente à côté de chaque arbre. Les tentes ne se touchent jamais, même en diagonale.',size:{facile:6,moyen:8,difficile:10,expert:12}},
+  tectonic:{name:'Tectonic',alias:'Suguru, Kemaru',cls:'g-tect',kind:'digit',max:5,
+    rule:'Une zone de n cases contient les chiffres 1 à n. Deux chiffres égaux ne se touchent jamais, même en diagonale.',size:{facile:5,moyen:6,difficile:7,expert:8},keep:{facile:.5,moyen:.36,difficile:0,expert:0}},
+  sudoku:{name:'Sudoku',alias:'Classique',cls:'g-sudoku',kind:'digit',max:9,
+    rule:'Les chiffres de 1 à 9, une seule fois par ligne, par colonne et par bloc de 3 × 3.',size:per(()=>9),
+    clues:{facile:[38,true],moyen:[30,true],difficile:[26,false],expert:[0,false]}},
+  binairo:{name:'Binairo',alias:'Takuzu',cls:'g-bin',kind:'cycle',
+    rule:'Autant de ronds pleins que de ronds vides dans chaque ligne et chaque colonne, jamais trois identiques à la suite.',size:{facile:6,moyen:8,difficile:10,expert:12}},
+  etoiles:{name:'Bataille d’étoiles',alias:'Star Battle',cls:'g-stars',kind:'mark',pens:[['i-star','Étoile'],['i-dot','Point']],
+    rule:'Autant d’étoiles dans chaque ligne, chaque colonne et chaque zone. Elles ne se touchent jamais, même en diagonale.',
+    size:per(d=>STARS[d][0]),stars:per(d=>STARS[d][1]),label:d=>`${STARS[d][0]} × ${STARS[d][0]} · ${STARS[d][1]} étoile${STARS[d][1]>1?'s':''}`},
+  navale:{name:'Bataille navale',alias:'Bimaru',cls:'g-nav',kind:'mark',counters:true,pens:[['i-ship','Navire'],['i-water','Eau']],
+    rule:'Retrouvez la flotte cachée. Les nombres au bord comptent les cases de navire de chaque ligne et de chaque colonne.',
+    size:per(d=>NAV[d].n),label:d=>`${NAV[d].n} × ${NAV[d].n} · ${NAV[d].fleet.length} navires`}
 };
 const RULES={
   camping:`<ul><li>Chaque arbre a sa tente, posée juste à côté : en haut, en bas, à gauche ou à droite.</li><li>Une tente appartient à un seul arbre, et chaque arbre à une seule tente.</li><li>Les tentes ne se touchent jamais, pas même en diagonale.</li><li>Les nombres au bord donnent le nombre de tentes de chaque ligne et de chaque colonne.</li></ul><p>Outil Herbe : marquez les cases sans tente, en glissant le doigt pour aller plus vite. Touchez un nombre pour couvrir d’herbe les cases vides de sa ligne ou de sa colonne.</p>`,
-  tectonic:`<ul><li>La grille est découpée en zones de 1 à 5 cases.</li><li>Une zone de n cases contient chacun des chiffres de 1 à n, une seule fois.</li><li>Deux cases voisines, même en diagonale, ne portent jamais le même chiffre.</li></ul><p>Mode Notes : notez les chiffres possibles d’une case. Un chiffre posé efface les notes devenues impossibles autour de lui et dans sa zone.</p>`
+  tectonic:`<ul><li>La grille est découpée en zones de 1 à 5 cases.</li><li>Une zone de n cases contient chacun des chiffres de 1 à n, une seule fois.</li><li>Deux cases voisines, même en diagonale, ne portent jamais le même chiffre.</li></ul><p>Mode Notes : notez les chiffres possibles d’une case. Un chiffre posé efface les notes devenues impossibles autour de lui et dans sa zone.</p>`,
+  sudoku:`<ul><li>La grille de 9 × 9 est divisée en neuf blocs de 3 × 3.</li><li>Chaque ligne, chaque colonne et chaque bloc contient les chiffres de 1 à 9, une seule fois.</li></ul><p>Mode Notes : notez les chiffres possibles d’une case. Un chiffre posé efface les notes devenues impossibles dans sa ligne, sa colonne et son bloc. Sur le pavé, un chiffre déjà posé neuf fois pâlit.</p>`,
+  binairo:`<ul><li>Remplissez la grille de ronds pleins et de ronds vides.</li><li>Chaque ligne et chaque colonne contient autant de ronds pleins que de ronds vides.</li><li>Jamais plus de deux ronds identiques côte à côte, en ligne comme en colonne.</li><li>Deux lignes ne sont jamais identiques, deux colonnes non plus.</li></ul><p>Touchez une case pour y poser un rond plein, une deuxième fois pour un rond vide, une troisième fois pour la vider. Les ronds foncés sur fond gris sont donnés.</p>`,
+  etoiles:`<ul><li>La grille est découpée en autant de zones qu’elle a de lignes.</li><li>Chaque ligne, chaque colonne et chaque zone contient le même nombre d’étoiles : une en facile et en moyen, deux en difficile et en expert.</li><li>Deux étoiles ne se touchent jamais, pas même en diagonale.</li></ul><p>Outil Point : marquez les cases sans étoile, en glissant le doigt pour aller plus vite.</p>`,
+  navale:`<ul><li>La flotte à retrouver est dessinée sous la grille.</li><li>Les navires sont droits, horizontaux ou verticaux, et ne se touchent jamais, pas même en diagonale.</li><li>Les nombres au bord donnent le nombre de cases occupées par un navire dans chaque ligne et chaque colonne.</li><li>Certaines cases sont révélées : de l’eau, ou un morceau de navire dont la forme dit s’il s’agit d’un bout, d’un milieu ou d’un navire d’une case.</li></ul><p>Outil Eau : marquez les cases vides, en glissant le doigt pour aller plus vite. Touchez un nombre pour remplir d’eau les cases restantes de sa ligne ou de sa colonne. Un navire terminé, bordé d’eau à ses deux bouts, pâlit dans la flotte.</p>`
 };
 
 /* ---------- stockage ---------- */
@@ -214,7 +289,7 @@ let db={pref:{},best:{},wins:{},cur:{}};
 function loadDb(){try{const t=localStorage.getItem(STORE);if(t){const d=JSON.parse(t);db={pref:d.pref||{},best:d.best||{},wins:d.wins||{},cur:d.cur||{}}}}catch(e){}}
 function saveDb(){try{localStorage.setItem(STORE,JSON.stringify(db))}catch(e){}}
 
-/* ---------- voisinages ---------- */
+/* ---------- voisinages et zones ---------- */
 const NBC={};
 function nb(n){
   if(NBC[n])return NBC[n];
@@ -229,6 +304,24 @@ function nb(n){
     o.push(oo);a.push(aa);
   }
   return NBC[n]={o,a};
+}
+function regsOf(reg){const regs=[];reg.forEach((r,c)=>{(regs[r]||(regs[r]=[])).push(c)});return regs}
+function colorRegions(n,reg,regs){
+  const O=nb(n).o,col=new Array(regs.length).fill(-1);
+  const order=range(regs.length).sort((a,b)=>regs[b].length-regs[a].length);
+  for(const id of order){
+    const u=new Set();
+    for(const c of regs[id])for(const y of O[c]){const j=reg[y];if(j!==id&&col[j]>=0)u.add(col[j])}
+    let k=0;while(u.has(k))k++;col[id]=k%5;
+  }
+  return col;
+}
+function regConnected(n,reg,R){
+  const O=nb(n).o,cells=[];reg.forEach((x,c)=>{if(x===R)cells.push(c)});
+  if(!cells.length)return false;
+  const seen=new Set([cells[0]]),q=[cells[0]];
+  for(let i=0;i<q.length;i++)for(const y of O[q[i]])if(reg[y]===R&&!seen.has(y)){seen.add(y);q.push(y)}
+  return seen.size===cells.length;
 }
 
 /* ---------- Camping : génération et solveur ---------- */
@@ -363,16 +456,6 @@ function tectSolve(n,reg,regs,givens,limit,maxNodes,rand){
   rec();
   return{count,sol,aborted};
 }
-function colorRegions(n,reg,regs){
-  const O=nb(n).o,col=new Array(regs.length).fill(-1);
-  const order=range(regs.length).sort((a,b)=>regs[b].length-regs[a].length);
-  for(const id of order){
-    const u=new Set();
-    for(const c of regs[id])for(const y of O[c]){const j=reg[y];if(j!==id&&col[j]>=0)u.add(col[j])}
-    let k=0;while(u.has(k))k++;col[id]=k%5;
-  }
-  return col;
-}
 function genTect(n,keep){
   const N=n*n;
   for(let at=0;at<300;at++){
@@ -392,6 +475,341 @@ function genTect(n,keep){
   return null;
 }
 
+/* ---------- Sudoku : génération et solveur ---------- */
+const BOX9=range(81).map(c=>(c/27|0)*3+((c%9)/3|0));
+const UNITS9=[...range(9).map(r=>range(9).map(k=>r*9+k)),...range(9).map(k=>range(9).map(r=>r*9+k)),...range(9).map(b=>range(81).filter(c=>BOX9[c]===b))];
+const PEER9=range(81).map(c=>[...new Set(UNITS9.filter(u=>u.includes(c)).flat())].filter(x=>x!==c));
+function sudoSolve(g,limit,maxNodes,rand){
+  const v=Int8Array.from(g),R=new Int32Array(9),C=new Int32Array(9),B=new Int32Array(9);
+  for(let c=0;c<81;c++)if(v[c]){
+    const b=1<<v[c],r=c/9|0,k=c%9,x=BOX9[c];
+    if((R[r]|C[k]|B[x])&b)return{count:0,sol:null,aborted:false};
+    R[r]|=b;C[k]|=b;B[x]|=b;
+  }
+  let count=0,nodes=0,sol=null,aborted=false;
+  const rec=()=>{
+    if(++nodes>maxNodes){aborted=true;return true}
+    let best=-1,bm=0,bc=10;
+    for(let c=0;c<81;c++){
+      if(v[c])continue;
+      const m=0x3fe&~(R[c/9|0]|C[c%9]|B[BOX9[c]]);
+      if(!m)return false;
+      const k=pop(m);
+      if(k<bc){bc=k;best=c;bm=m;if(k===1)break}
+    }
+    if(best<0){count++;if(!sol)sol=Array.from(v);return count>=limit}
+    const ds=[];for(let d=1;d<=9;d++)if(bm&(1<<d))ds.push(d);
+    if(rand)shuffle(ds);
+    const r=best/9|0,k=best%9,x=BOX9[best];
+    for(const d of ds){
+      const b=1<<d;v[best]=d;R[r]|=b;C[k]|=b;B[x]|=b;
+      const s=rec();
+      v[best]=0;R[r]&=~b;C[k]&=~b;B[x]&=~b;
+      if(s)return true;
+    }
+    return false;
+  };
+  rec();
+  return{count,sol,aborted};
+}
+/* vrai si la grille se résout avec les seuls « singletons » (case à un seul candidat, chiffre à une seule place) */
+function sudoSingles(g){
+  const v=Array.from(g),cand=new Int32Array(81);
+  for(;;){
+    let prog=false,empty=0;
+    for(let c=0;c<81;c++){
+      if(v[c])continue;
+      let m=0x3fe;for(const x of PEER9[c])if(v[x])m&=~(1<<v[x]);
+      if(!m)return false;
+      empty++;cand[c]=m;
+      if(!(m&(m-1))){v[c]=31-Math.clz32(m);prog=true}
+    }
+    if(!empty)return true;
+    if(prog)continue;
+    for(const u of UNITS9)for(let d=1;d<=9;d++){
+      let cnt=0,at=-1;
+      for(const c of u){if(v[c]===d){cnt=-1;break}if(!v[c]&&cand[c]&(1<<d)){cnt++;at=c}}
+      if(cnt===1){v[at]=d;prog=true}
+    }
+    if(!prog)return false;
+  }
+}
+function genSudoku(diff){
+  const [target,logic]=GAMES.sudoku.clues[diff];
+  for(let at=0;at<10;at++){
+    const f=sudoSolve(new Array(81).fill(0),1,200000,true);if(!f.sol)continue;
+    const sol=f.sol,g=sol.slice(),t0=Date.now();let given=81;
+    for(const c of shuffle(range(81))){
+      if(given<=target||Date.now()-t0>3000)break;
+      const v=g[c];g[c]=0;
+      let ok;
+      if(logic)ok=sudoSingles(g);
+      else{const r=sudoSolve(g,2,60000,false);ok=r.count===1&&!r.aborted}
+      if(ok)given--;else g[c]=v;
+    }
+    return{n:9,reg:BOX9.slice(),col:BOX9.map(b=>b%2),sol,giv:g};
+  }
+  return null;
+}
+function sudoBad(vals){const bad=new Set();for(let c=0;c<81;c++){const v=vals[c];if(v&&PEER9[c].some(x=>vals[x]===v))bad.add(c)}return bad}
+
+/* ---------- Binairo : génération et solveur (1 = rond plein, 2 = rond vide) ---------- */
+const BLC={};
+function binLines(n){if(BLC[n])return BLC[n];return BLC[n]=[...range(n).map(r=>range(n).map(k=>r*n+k)),...range(n).map(k=>range(n).map(r=>r*n+k))]}
+function binProp(n,v,lines){
+  const h=n/2;
+  for(let ch=true;ch;){
+    ch=false;
+    for(const L of lines){
+      for(let i=0;i+2<n;i++){
+        const a=v[L[i]],b=v[L[i+1]],c=v[L[i+2]];
+        if(a&&a===b&&b===c)return false;
+        if(a&&a===b&&!c){v[L[i+2]]=3-a;ch=true}
+        else if(b&&b===c&&!a){v[L[i]]=3-b;ch=true}
+        else if(a&&a===c&&!b){v[L[i+1]]=3-a;ch=true}
+      }
+      let c1=0,c2=0;for(const x of L){if(v[x]===1)c1++;else if(v[x]===2)c2++}
+      if(c1>h||c2>h)return false;
+      if(c1+c2<n&&(c1===h||c2===h)){const f=c1===h?2:1;for(const x of L)if(!v[x])v[x]=f;ch=true}
+    }
+  }
+  for(let s=0;s<2;s++){
+    const seen=new Set();
+    for(let i=0;i<n;i++){
+      let key='';for(const x of lines[s*n+i]){if(!v[x]){key=null;break}key+=v[x]}
+      if(key===null)continue;
+      if(seen.has(key))return false;
+      seen.add(key);
+    }
+  }
+  return true;
+}
+function binSolve(n,g,limit,maxNodes,rand){
+  const lines=binLines(n);let count=0,nodes=0,sol=null,aborted=false;
+  const rec=v=>{
+    if(++nodes>maxNodes){aborted=true;return true}
+    if(!binProp(n,v,lines))return false;
+    const c=v.indexOf(0);
+    if(c<0){count++;if(!sol)sol=Array.from(v);return count>=limit}
+    for(const x of rand&&Math.random()<.5?[2,1]:[1,2]){const w=v.slice();w[c]=x;if(rec(w))return true}
+    return false;
+  };
+  rec(Int8Array.from(g));
+  return{count,sol,aborted};
+}
+function binLogic(n,g){const v=Int8Array.from(g);return binProp(n,v,binLines(n))&&v.indexOf(0)<0}
+function genBin(n,diff){
+  const N=n*n,logic=diff!=='expert',minKeep=Math.ceil((diff==='facile'?.4:0)*N);
+  for(let at=0;at<30;at++){
+    const f=binSolve(n,new Array(N).fill(0),1,50000,true);if(!f.sol)continue;
+    const sol=f.sol,g=sol.slice(),t0=Date.now();let given=N;
+    for(const c of shuffle(range(N))){
+      if(given<=minKeep||Date.now()-t0>2500)break;
+      const v=g[c];g[c]=0;
+      let ok;
+      if(logic)ok=binLogic(n,g);
+      else{const r=binSolve(n,g,2,20000,false);ok=r.count===1&&!r.aborted}
+      if(ok)given--;else g[c]=v;
+    }
+    return{n,sol,giv:g};
+  }
+  return null;
+}
+
+/* ---------- Bataille d'étoiles : génération et solveur ---------- */
+const SMC={};
+function starMasks(n,k){const key=n+'-'+k;if(SMC[key])return SMC[key];const o=[];for(let m=0;m<1<<n;m++)if(!(m&(m>>1))&&pop(m)===k)o.push(m);return SMC[key]=o}
+function rowsToCells(n,rows){return range(n*n).map(c=>rows[c/n|0]>>(c%n)&1)}
+/* ligne par ligne : k étoiles par ligne, colonne et zone (zones ignorées si reg est nul) */
+function starsSolve(n,k,reg,limit,maxNodes,rand){
+  const masks=starMasks(n,k),cc=new Int8Array(n),rc=new Int8Array(n),rows=new Int32Array(n),sols=[];
+  const rem=new Int16Array((n+1)*n);
+  if(reg)for(let r=n-1;r>=0;r--){for(let R=0;R<n;R++)rem[r*n+R]=rem[(r+1)*n+R];for(let j=0;j<n;j++)rem[r*n+reg[r*n+j]]++}
+  let nodes=0,aborted=false;
+  const rec=(r,prev)=>{
+    if(++nodes>maxNodes){aborted=true;return true}
+    if(r===n){sols.push(Array.from(rows));return sols.length>=limit}
+    const block=prev|(prev<<1)|(prev>>1),cap=(n-r)>>1;
+    for(const m of rand?shuffle(masks.slice()):masks){
+      if(m&block)continue;
+      let ok=true,j=0;
+      for(;j<n;j++)if(m>>j&1){
+        const R=reg?reg[r*n+j]:0;
+        if(cc[j]>=k||(reg&&rc[R]>=k)){ok=false;break}
+        cc[j]++;if(reg)rc[R]++;
+      }
+      if(ok){
+        for(let i=0;i<n&&ok;i++)if(cc[i]+cap<k)ok=false;
+        if(ok&&reg)for(let R=0;R<n&&ok;R++)if(k-rc[R]>rem[(r+1)*n+R])ok=false;
+        if(ok){rows[r]=m;if(rec(r+1,m))return true}
+      }
+      for(let i=0;i<j;i++)if(m>>i&1){cc[i]--;if(reg)rc[reg[r*n+i]]--}
+    }
+    return false;
+  };
+  rec(0,0);
+  return{sols,aborted};
+}
+/* zones bâties autour de la solution : une étoile (k = 1) ou une paire d'étoiles reliée par un chemin (k = 2) par zone */
+function starsRegions(n,k,sol){
+  const O=nb(n).o,N=n*n,reg=new Array(N).fill(-1),stars=shuffle(range(N).filter(c=>sol[c])),groups=[];
+  if(k===1)stars.forEach(s=>groups.push([s]));
+  else{
+    const left=new Set(stars);
+    for(const s of stars){
+      if(!left.has(s))continue;
+      left.delete(s);
+      let best=-1,bd=1e9;
+      for(const t of left){const d=Math.abs((s/n|0)-(t/n|0))+Math.abs(s%n-t%n)+Math.random()*1.5;if(d<bd){bd=d;best=t}}
+      if(best<0)return null;
+      left.delete(best);groups.push([s,best]);
+    }
+  }
+  groups.forEach((g,id)=>g.forEach(c=>reg[c]=id));
+  for(let id=0;id<groups.length;id++){
+    const g=groups[id];if(g.length<2)continue;
+    const [a,b]=g,prev=new Int32Array(N).fill(-1),q=[a];prev[a]=a;let found=false;
+    for(let i=0;i<q.length&&!found;i++){
+      const x=q[i];
+      for(const y of shuffle(O[x].slice())){
+        if(prev[y]>=0)continue;
+        if(y===b){prev[y]=x;found=true;break}
+        if(reg[y]!==-1)continue;
+        prev[y]=x;q.push(y);
+      }
+    }
+    if(!found)return null;
+    for(let y=prev[b];y!==a;y=prev[y])reg[y]=id;
+  }
+  let free=reg.filter(x=>x<0).length;
+  while(free>0){
+    const fr=[];
+    for(let c=0;c<N;c++)if(reg[c]<0)for(const y of O[c])if(reg[y]>=0)fr.push([c,reg[y]]);
+    if(!fr.length)return null;
+    const [c,id]=fr[Math.random()*fr.length|0];reg[c]=id;free--;
+  }
+  return reg;
+}
+function genStars(diff){
+  const n=GAMES.etoiles.size[diff],k=GAMES.etoiles.stars[diff],N=n*n,t0=Date.now();
+  const build=(reg,sol)=>({n,k,reg:reg.slice(),col:colorRegions(n,reg,regsOf(reg)),sol});
+  let fallback=null;
+  for(let at=0;at<300;at++){
+    const f=starsSolve(n,k,null,1,20000,true);if(!f.sols.length)continue;
+    const sol=rowsToCells(n,f.sols[0]),reg=starsRegions(n,k,sol);if(!reg)continue;
+    /* solution unique recherchée : tant qu'une autre solution existe, une case où elle place une étoile change de zone */
+    for(let it=0;it<400;it++){
+      const r=starsSolve(n,k,reg,2,120000,false);
+      if(!fallback)fallback=build(reg,sol);
+      if(r.aborted)break;
+      if(r.sols.length===1)return build(reg,sol);
+      const alt=r.sols.map(x=>rowsToCells(n,x)).find(s=>s.some((v,c)=>v!==sol[c]));
+      if(!alt)break;
+      let moved=false;
+      for(const c of shuffle(range(N).filter(c=>alt[c]&&!sol[c]))){
+        const R=reg[c],others=shuffle(nb(n).o[c].map(y=>reg[y]).filter(x=>x!==R));
+        if(!others.length)continue;
+        reg[c]=-2;
+        if(!regConnected(n,reg,R)){reg[c]=R;continue}
+        reg[c]=others[0];moved=true;break;
+      }
+      if(!moved||Date.now()-t0>3500)break;
+    }
+    if(Date.now()-t0>3500)break;
+  }
+  return fallback;
+}
+
+/* ---------- Bataille navale : génération et solveur ---------- */
+const PO=1,PL=2,PR=3,PT=4,PB=5,PM=6,WAT=7; /* morceaux : seul, bout gauche, bout droit, bout haut, bout bas, milieu ; eau */
+const SHP={0:'<rect x="5" y="5" width="14" height="14" rx="4.5"/>',1:'<circle cx="12" cy="12" r="8.5"/>',2:'<path d="M24 3.5H12a8.5 8.5 0 0 0 0 17H24z"/>',3:'<path d="M0 3.5H12a8.5 8.5 0 0 1 0 17H0z"/>',4:'<path d="M3.5 24V12a8.5 8.5 0 0 1 17 0V24z"/>',5:'<path d="M3.5 0V12a8.5 8.5 0 0 0 17 0V0z"/>',6:'<rect x="3.5" y="3.5" width="17" height="17" rx="2"/>'};
+const shipSvg=x=>`<svg viewBox="0 0 24 24" aria-hidden="true">${SHP[x]}</svg>`;
+const NPC={};
+function navPlac(n,s){
+  const key=n+'-'+s;if(NPC[key])return NPC[key];
+  const A=nb(n).a,o=[];
+  for(let r=0;r<n;r++)for(let k=0;k<n;k++){
+    if(s===1){o.push({cells:[r*n+k],pc:[PO]});continue}
+    if(k+s<=n)o.push({cells:range(s).map(i=>r*n+k+i),pc:range(s).map(i=>i===0?PL:i===s-1?PR:PM)});
+    if(r+s<=n)o.push({cells:range(s).map(i=>(r+i)*n+k),pc:range(s).map(i=>i===0?PT:i===s-1?PB:PM)});
+  }
+  for(const p of o){const own=new Set(p.cells),halo=new Set();for(const c of p.cells)for(const y of A[c])if(!own.has(y))halo.add(y);p.halo=[...halo]}
+  return NPC[key]=o;
+}
+function navRandom(n,fleet){
+  const N=n*n,blk=new Uint8Array(N),sol=new Uint8Array(N),pc=new Uint8Array(N);
+  for(const s of fleet.slice().sort((a,b)=>b-a)){
+    const ok=navPlac(n,s).filter(p=>p.cells.every(c=>!blk[c]));
+    if(!ok.length)return null;
+    const p=ok[Math.random()*ok.length|0];
+    p.cells.forEach((c,i)=>{sol[c]=1;pc[c]=p.pc[i];blk[c]=1});p.halo.forEach(y=>blk[y]=1);
+  }
+  return{sol:Array.from(sol),pc:Array.from(pc)};
+}
+function navSolve(n,fleet,rowT,colT,giv,limit,maxNodes){
+  const N=n*n,occ=new Uint8Array(N),blk=new Int16Array(N),ru=new Int16Array(n),cu=new Int16Array(n);
+  const ships=fleet.slice().sort((a,b)=>b-a),L=ships.length,gShip=range(N).filter(c=>giv[c]&&giv[c]!==WAT),sols=[];
+  let nodes=0,aborted=false;
+  const fits=p=>{
+    for(let i=0;i<p.cells.length;i++){const c=p.cells[i],g=giv[c];if(blk[c]||g===WAT||(g&&g!==p.pc[i]))return false}
+    for(const y of p.halo){const g=giv[y];if(g&&g!==WAT)return false}
+    return true;
+  };
+  const put=(p,d)=>{for(const c of p.cells){occ[c]+=d;ru[c/n|0]+=d;cu[c%n]+=d;blk[c]+=d}for(const y of p.halo)blk[y]+=d};
+  const feasible=()=>{
+    for(const c of gShip)if(!occ[c]&&blk[c])return false;
+    for(let r=0;r<n;r++){const d=rowT[r]-ru[r];if(!d)continue;let f=0;for(let k=0;k<n;k++){const c=r*n+k;if(!blk[c]&&cu[k]<colT[k]&&giv[c]!==WAT)f++}if(f<d)return false}
+    for(let k=0;k<n;k++){const d=colT[k]-cu[k];if(!d)continue;let f=0;for(let r=0;r<n;r++){const c=r*n+k;if(!blk[c]&&ru[r]<rowT[r]&&giv[c]!==WAT)f++}if(f<d)return false}
+    return true;
+  };
+  const rec=(i,from)=>{
+    if(++nodes>maxNodes){aborted=true;return true}
+    if(i===L){
+      for(const c of gShip)if(!occ[c])return false;
+      sols.push(Array.from(occ));return sols.length>=limit;
+    }
+    const s=ships[i],P=navPlac(n,s);
+    for(let j=from;j<P.length;j++){
+      const p=P[j];if(!fits(p))continue;
+      put(p,1);
+      let ok=true;
+      for(const c of p.cells){const r=c/n|0,k=c%n;if(ru[r]>rowT[r]||cu[k]>colT[k]){ok=false;break}}
+      if(ok&&feasible()&&rec(i+1,i+1<L&&ships[i+1]===s?j+1:0))return true;
+      put(p,-1);
+    }
+    return false;
+  };
+  rec(0,0);
+  return{count:sols.length,sols,aborted};
+}
+function genNav(diff){
+  const {n,fleet,extra}=NAV[diff],N=n*n,t0=Date.now();let fallback=null;
+  for(let at=0;at<200;at++){
+    const pl=navRandom(n,fleet);if(!pl)continue;
+    const {sol,pc}=pl,giv=new Array(N).fill(0),reveal=c=>{giv[c]=sol[c]?pc[c]:WAT};
+    const rowT=range(n).map(r=>range(n).reduce((a,k)=>a+sol[r*n+k],0)),colT=range(n).map(k=>range(n).reduce((a,r)=>a+sol[r*n+k],0));
+    /* on révèle une case qui départage la solution d'une autre, jusqu'à la solution unique */
+    let uniq=false;
+    for(let it=0;it<60;it++){
+      const r=navSolve(n,fleet,rowT,colT,giv,2,150000);
+      if(!r.aborted&&r.count===1){uniq=true;break}
+      const alt=r.aborted?null:r.sols.find(s=>s.some((v,c)=>v!==sol[c]));
+      let pool=alt?range(N).filter(c=>!giv[c]&&alt[c]!==sol[c]):range(N).filter(c=>!giv[c]&&sol[c]);
+      if(!pool.length)pool=range(N).filter(c=>!giv[c]);
+      if(!pool.length)break;
+      reveal(pool[Math.random()*pool.length|0]);
+      if(Date.now()-t0>4000)break;
+    }
+    let x=Math.round(N*extra);
+    for(const c of shuffle(range(N).filter(c=>!giv[c]))){if(x<=0)break;reveal(c);x--}
+    const p={n,fleet:fleet.slice(),rowT,colT,giv,sol};
+    if(uniq)return p;
+    if(!fallback)fallback=p;
+    if(Date.now()-t0>4000)break;
+  }
+  return fallback;
+}
+
 /* ---------- état de partie ---------- */
 let S=null,view='home',tStart=0,busy=false,CS=40,flashC=-1,drag=null,sheetOk=null;
 const curEl=()=>S?S.el+(tStart?(Date.now()-tStart)/1000:0):0;
@@ -409,12 +827,12 @@ function newGame(g,diff){
   $('#gtitle').textContent=GAMES[g].name;$('#gsub').textContent=DL[diff]+' · génération…';$('#timer').textContent='0:00';
   $('#gen').hidden=false;
   setTimeout(()=>{
-    const G=GAMES[g],n=G.size[diff];
-    let p=null;for(let i=0;i<3&&!p;i++)p=g==='camping'?genTents(n):genTect(n,G.keep[diff]);
+    const G=GAMES[g];
+    let p=null;for(let i=0;i<3&&!p;i++){try{p=G.gen(diff)}catch(e){p=null}}
     busy=false;$('#gen').hidden=true;
     if(!p){$('#gsub').textContent='Échec de la génération, réessayez.';return}
-    const N=n*n;
-    S={g,diff,p,m:new Array(N).fill(0),notes:new Array(N).fill(0),el:0,hints:0,hist:[],done:false,pen:1,notesMode:false,sel:g==='tectonic'?p.giv.findIndex(v=>!v):-1};
+    const N=p.n*p.n;
+    S={g,diff,p,m:new Array(N).fill(0),notes:new Array(N).fill(0),el:0,hints:0,hist:[],done:false,pen:1,notesMode:false,sel:G.kind==='digit'?p.giv.findIndex(v=>!v):-1};
     db.cur[g]=S;saveDb();
     enterGame();
   },60);
@@ -437,11 +855,15 @@ function restart(){
 /* ---------- mise en page du plateau ---------- */
 function fit(){
   if(!S||view!=='game')return;
-  const n=S.p.n,W=stage.clientWidth-32,H=stage.clientHeight-16;
-  if(S.g==='camping'){
+  const G=GAMES[S.g],n=S.p.n,W=stage.clientWidth-32,H=stage.clientHeight-16;
+  if(G.counters){
     const gap=n>9?2:3;
     CS=Math.max(14,Math.min(64,Math.floor(Math.min((W-gap*n)/(n+.7),(H-gap*n)/(n+.7)))));
     board.style.cssText=`--n:${n};--cs:${CS}px;--hs:${Math.max(18,Math.round(CS*.7))}px;--gap:${gap}px`;
+  }else if(G.kind==='cycle'){
+    const gap=n>9?2:3;
+    CS=Math.max(18,Math.min(64,Math.floor((Math.min(W,H)-gap*(n-1))/n)));
+    board.style.cssText=`--n:${n};--cs:${CS}px;--gap:${gap}px`;
   }else{
     CS=Math.max(20,Math.min(76,Math.floor((Math.min(W,H)-(n-1))/n)));
     board.style.cssText=`--n:${n};--cs:${CS}px`;
@@ -449,9 +871,44 @@ function fit(){
   render();
 }
 const ro=new ResizeObserver(()=>fit());ro.observe(stage);
-function render(){if(!S)return;if(S.g==='camping')renderCamp();else{renderTect();renderTools()}}
+function render(){if(!S)return;const G=GAMES[S.g];G.render();if(G.kind==='digit')renderTools()}
+function regSvg(n,reg){
+  const st=CS+1,W=n*CS+n-1;let d='';
+  for(let c=0;c<n*n;c++){
+    const r=c/n|0,k=c%n;
+    if(k<n-1&&reg[c]!==reg[c+1]){const x=(k+1)*st-.5;d+=`M${x} ${r*st-1}V${(r+1)*st}`}
+    if(r<n-1&&reg[c]!==reg[c+n]){const y=(r+1)*st-.5;d+=`M${k*st-1} ${y}H${(k+1)*st}`}
+  }
+  return `<svg class="ov" viewBox="0 0 ${W} ${W}" aria-hidden="true"><path d="${d}" stroke="var(--rline)" stroke-width="2.6" stroke-linecap="square" fill="none"/></svg>`;
+}
 
-/* ---------- Camping : affichage et jeu ---------- */
+/* ---------- jeux à marques (Camping, Bataille d'étoiles, Bataille navale) ---------- */
+function markApply(c,first){
+  if(GAMES[S.g].locked(c)||drag.seen.has(c))return;
+  drag.seen.add(c);
+  const cur=S.m[c];
+  if(!first){if(drag.val===1)return;if(drag.val===0&&cur!==drag.from)return;if(drag.val===2&&cur!==0)return}
+  if(cur===drag.val)return;
+  drag.group.push([c,cur]);S.m[c]=drag.val;render();
+}
+function fillLine(type,i){
+  const G=GAMES[S.g],n=S.p.n,cells=range(n).map(j=>type==='r'?i*n+j:j*n+i).filter(c=>!G.locked(c));
+  let grp=[];
+  for(const c of cells)if(S.m[c]===0){grp.push([c,0]);S.m[c]=2}
+  if(!grp.length)for(const c of cells)if(S.m[c]===2){grp.push([c,2]);S.m[c]=0}
+  if(grp.length){pushHist(grp);render();save();checkWin()}
+}
+function markHint(){
+  const G=GAMES[S.g],sol=S.p.sol,N=sol.length,free=range(N).filter(i=>!G.locked(i));
+  const wrong=free.filter(i=>(S.m[i]===1&&!sol[i])||(S.m[i]===2&&sol[i]));
+  const pk=wrong.length?wrong:free.filter(i=>sol[i]&&S.m[i]!==1);
+  if(!pk.length)return -1;
+  const c=pk[Math.random()*pk.length|0];
+  pushHist([[c,S.m[c]]]);S.m[c]=sol[c]?1:2;
+  return c;
+}
+
+/* ---------- Camping : affichage ---------- */
 function campState(){
   const {n,tree,rowT,colT}=S.p,m=S.m,{o:O,a:A}=nb(n);
   const bad=new Set(),badTree=new Set();let tents=0;
@@ -482,29 +939,117 @@ function renderCamp(){
   board.className='camp'+(S.done?' won':'');board.innerHTML=h;flashC=-1;
   $('#gsub').textContent=`${DL[S.diff]} · ${st.tents}/${st.total} tentes`;
 }
-function campApply(c,first){
-  if(S.p.tree[c]||drag.seen.has(c))return;
-  drag.seen.add(c);
-  const cur=S.m[c];
-  if(!first){if(drag.val===1)return;if(drag.val===0&&cur!==drag.from)return;if(drag.val===2&&cur!==0)return}
-  if(cur===drag.val)return;
-  drag.group.push([c,cur]);S.m[c]=drag.val;render();
-}
-function fillLine(type,i){
-  const n=S.p.n,cells=range(n).map(j=>type==='r'?i*n+j:j*n+i).filter(c=>!S.p.tree[c]);
-  let grp=[];
-  for(const c of cells)if(S.m[c]===0){grp.push([c,0]);S.m[c]=2}
-  if(!grp.length)for(const c of cells)if(S.m[c]===2){grp.push([c,2]);S.m[c]=0}
-  if(grp.length){pushHist(grp);render();save();checkWin()}
-}
 function campWon(){
   const st=campState();
   if(st.bad.size||st.row.some(x=>x!=='done')||st.col.some(x=>x!=='done'))return false;
   return tentsMatch(S.p.n,S.p.tree,S.m.map(v=>v===1));
 }
 
-/* ---------- Tectonic : affichage et jeu ---------- */
-const tectVals=()=>S.p.giv.map((v,c)=>v||S.m[c]);
+/* ---------- Bataille d'étoiles : affichage ---------- */
+function starsState(){
+  const {n,k,reg}=S.p,m=S.m,A=nb(n).a,rows=new Array(n).fill(0),cols=new Array(n).fill(0),regs=new Array(n).fill(0),bad=new Set();let count=0;
+  for(let c=0;c<n*n;c++)if(m[c]===1){count++;rows[c/n|0]++;cols[c%n]++;regs[reg[c]]++}
+  for(let c=0;c<n*n;c++)if(m[c]===1&&(A[c].some(x=>m[x]===1)||rows[c/n|0]>k||cols[c%n]>k||regs[reg[c]]>k))bad.add(c);
+  return{bad,count,rows,cols,regs};
+}
+function starsWon(){const k=S.p.k,st=starsState();return !st.bad.size&&[...st.rows,...st.cols,...st.regs].every(x=>x===k)}
+function renderStars(){
+  const {n,k,reg,col}=S.p,N=n*n,m=S.m,st=starsState();let h='';
+  for(let c=0;c<N;c++){
+    const r=c/n|0,kk=c%n;let cl='cell t'+col[reg[c]],inner='';
+    if(m[c]===1){cl+=' star';inner=pic('i-star')}
+    else if(m[c]===2){cl+=' dot';inner='<i></i>'}
+    if(st.bad.has(c))cl+=' bad';
+    if(c===flashC)cl+=' flash';
+    h+=`<div class="${cl}" data-i="${c}" style="--d:${r+kk}">${inner}</div>`;
+  }
+  h+=regSvg(n,reg);
+  board.className='tect etoiles'+(S.done?' won':'');board.innerHTML=h;flashC=-1;
+  $('#gsub').textContent=`${DL[S.diff]} · ${k} ★ par zone · ${st.count}/${k*n}`;
+}
+
+/* ---------- Bataille navale : affichage ---------- */
+function navState(){
+  const {n,giv,rowT,colT,fleet}=S.p,m=S.m,N=n*n,{o:O,a:A}=nb(n);
+  const ship=c=>m[c]===1||(giv[c]>0&&giv[c]!==WAT);
+  const water=c=>m[c]===2||giv[c]===WAT;
+  const bad=new Set(),found={},sizes=[],seen=new Uint8Array(N),max=Math.max(...fleet);let cells=0;
+  for(let c=0;c<N;c++){
+    if(!ship(c))continue;
+    cells++;
+    for(const x of A[c])if(!O[c].includes(x)&&ship(x)){bad.add(c);break}
+  }
+  const shut=(r,k)=>r<0||r>=n||k<0||k>=n||water(r*n+k);
+  for(let c=0;c<N;c++){
+    if(!ship(c)||seen[c])continue;
+    const comp=[c];seen[c]=1;
+    for(let i=0;i<comp.length;i++)for(const y of O[comp[i]])if(ship(y)&&!seen[y]){seen[y]=1;comp.push(y)}
+    comp.sort((a,b)=>a-b);
+    const L=comp.length,r0=comp[0]/n|0,k0=comp[0]%n,hz=comp.every(x=>(x/n|0)===r0),vt=comp.every(x=>x%n===k0);
+    sizes.push(L);
+    if(!(hz||vt)||L>max){comp.forEach(x=>bad.add(x));continue}
+    const e=comp[L-1],r1=e/n|0,k1=e%n;
+    let closed;
+    if(L===1)closed=shut(r0-1,k0)&&shut(r0+1,k0)&&shut(r0,k0-1)&&shut(r0,k0+1);
+    else if(hz)closed=shut(r0,k0-1)&&shut(r0,k1+1);
+    else closed=shut(r0-1,k0)&&shut(r1+1,k0);
+    if(closed)found[L]=(found[L]||0)+1;
+  }
+  const ls=(cs,T)=>{let t=0,u=0;for(const c of cs){if(ship(c))t++;else if(!water(c))u++}return t>T||t+u<T?'bad':t===T?'done':''};
+  const row=range(n).map(i=>ls(range(n).map(k=>i*n+k),rowT[i]));
+  const col=range(n).map(i=>ls(range(n).map(r=>r*n+i),colT[i]));
+  return{ship,water,bad,found,sizes,cells,total:rowT.reduce((a,b)=>a+b,0),row,col};
+}
+/* forme d'un morceau d'après ses voisins : S navire, W eau ou bord, U inconnu ; 0 = forme indéterminée */
+function navShape(c,ship,isW){
+  const n=S.p.n,r=c/n|0,k=c%n;
+  const st=(rr,kk)=>rr<0||rr>=n||kk<0||kk>=n?'W':ship(rr*n+kk)?'S':isW(rr*n+kk)?'W':'U';
+  const u=st(r-1,k),d=st(r+1,k),l=st(r,k-1),rt=st(r,k+1);
+  if(u==='W'&&d==='W'&&l==='W'&&rt==='W')return PO;
+  if((l==='S'&&rt==='S')||(u==='S'&&d==='S'))return PM;
+  if(rt==='S'&&l==='W')return PL;
+  if(l==='S'&&rt==='W')return PR;
+  if(d==='S'&&u==='W')return PT;
+  if(u==='S'&&d==='W')return PB;
+  return 0;
+}
+function fleetInner(st){
+  const left={...st.found};
+  return S.p.fleet.slice().sort((a,b)=>b-a).map(s=>{const got=left[s]>0;if(got)left[s]--;return `<span class="${got?'got':''}">${'<i></i>'.repeat(s)}</span>`}).join('');
+}
+function renderNav(){
+  const {n,giv,rowT,colT}=S.p,m=S.m,st=navState();
+  let h='<div></div>';
+  for(let k=0;k<n;k++)h+=`<button class="cnt ${st.col[k]}" data-col="${k}" aria-label="Colonne ${k+1}, ${colT[k]} cases de navire">${colT[k]}</button>`;
+  for(let r=0;r<n;r++){
+    h+=`<button class="cnt ${st.row[r]}" data-row="${r}" aria-label="Ligne ${r+1}, ${rowT[r]} cases de navire">${rowT[r]}</button>`;
+    for(let k=0;k<n;k++){
+      const c=r*n+k;let cl='cell',inner='';
+      if(giv[c]===WAT){cl+=' wgiv';inner=pic('i-wave')}
+      else if(giv[c]){cl+=' sgiv';inner=shipSvg(giv[c])}
+      else if(m[c]===1){cl+=' ship';inner=shipSvg(navShape(c,st.ship,st.water))}
+      else if(m[c]===2){cl+=' water';inner='<i></i>'}
+      if(st.bad.has(c))cl+=' bad';
+      if(c===flashC)cl+=' flash';
+      h+=`<div class="${cl}" data-i="${c}" style="--d:${r+k}">${inner}</div>`;
+    }
+  }
+  board.className='camp navale'+(S.done?' won':'');board.innerHTML=h;flashC=-1;
+  $('#gsub').textContent=`${DL[S.diff]} · ${st.cells}/${st.total} cases de navire`;
+  const fl=$('#fleet');if(fl)fl.innerHTML=fleetInner(st);
+}
+function navWon(){
+  const st=navState();
+  if(st.bad.size||st.row.some(x=>x!=='done')||st.col.some(x=>x!=='done'))return false;
+  const a=st.sizes.slice().sort((x,y)=>y-x),b=S.p.fleet.slice().sort((x,y)=>y-x);
+  if(a.length!==b.length||a.some((x,i)=>x!==b[i]))return false;
+  const giv=S.p.giv,notShip=c=>!st.ship(c);
+  for(let c=0;c<giv.length;c++)if(giv[c]&&giv[c]!==WAT&&navShape(c,st.ship,notShip)!==giv[c])return false;
+  return true;
+}
+
+/* ---------- jeux à chiffres (Tectonic, Sudoku) ---------- */
+const digVals=()=>S.p.giv.map((v,c)=>v||S.m[c]);
 function tectBad(vals){
   const {n,reg,regs}=S.p,A=nb(n).a,bad=new Set();
   for(let c=0;c<n*n;c++){
@@ -515,45 +1060,102 @@ function tectBad(vals){
   }
   return bad;
 }
-function renderTect(){
-  const {n,reg,giv,col}=S.p,N=n*n,vals=tectVals(),bad=tectBad(vals);
-  const sel=S.sel>=0&&!S.done?S.sel:-1,sr=sel>=0?reg[sel]:-1;
+function renderDigits(){
+  const G=GAMES[S.g],{n,reg,giv,col}=S.p,N=n*n,vals=digVals(),bad=G.bad(vals),nine=G.max===9;
+  const sel=S.sel>=0&&!S.done?S.sel:-1,zone=sel>=0?G.zone(sel):null;
   let h='',filled=0;
   for(let c=0;c<N;c++){
     const r=c/n|0,k=c%n;let cl='cell t'+col[reg[c]],inner='';
     if(giv[c])cl+=' giv';
-    if(c===sel)cl+=' sel';else if(reg[c]===sr)cl+=' same-r';
+    if(c===sel)cl+=' sel';else if(zone&&zone.has(c))cl+=' same-r';
     if(bad.has(c))cl+=' bad';
     if(c===flashC)cl+=' flash';
     if(vals[c]){filled++;inner=`<b>${vals[c]}</b>`}
-    else if(S.notes[c])inner='<span class="notes">'+[1,2,3,4,5].map(d=>`<i>${S.notes[c]&(1<<d)?d:''}</i>`).join('')+'</span>';
+    else if(S.notes[c])inner=`<span class="notes${nine?' n9':''}">`+range(G.max).map(i=>`<i>${S.notes[c]&(1<<(i+1))?i+1:''}</i>`).join('')+'</span>';
     h+=`<div class="${cl}" data-i="${c}" style="--d:${r+k}">${inner}</div>`;
   }
-  const st=CS+1,W=n*CS+n-1;let d='';
-  for(let c=0;c<N;c++){
-    const r=c/n|0,k=c%n;
-    if(k<n-1&&reg[c]!==reg[c+1]){const x=(k+1)*st-.5;d+=`M${x} ${r*st-1}V${(r+1)*st}`}
-    if(r<n-1&&reg[c]!==reg[c+n]){const y=(r+1)*st-.5;d+=`M${k*st-1} ${y}H${(k+1)*st}`}
-  }
-  h+=`<svg class="ov" viewBox="0 0 ${W} ${W}" aria-hidden="true"><path d="${d}" stroke="var(--rline)" stroke-width="2.6" stroke-linecap="square" fill="none"/></svg>`;
-  board.className='tect'+(S.done?' won':'');board.innerHTML=h;flashC=-1;
+  h+=regSvg(n,reg);
+  board.className='tect'+(nine?' sudo':'')+(S.done?' won':'');board.innerHTML=h;flashC=-1;
   $('#gsub').textContent=`${DL[S.diff]} · ${filled}/${N} cases`;
 }
-function tectSet(d){
-  if(!S||S.done||S.g!=='tectonic')return;
-  const c=S.sel;if(c==null||c<0||S.p.giv[c])return;
-  const {reg,regs,n}=S.p;if(d>regs[reg[c]].length)return;
+function digitSet(d){
+  if(!S||S.done||GAMES[S.g].kind!=='digit')return;
+  const G=GAMES[S.g],c=S.sel;if(c==null||c<0||S.p.giv[c])return;
+  if(d>G.cellMax(c))return;
   const grp=[[c,S.m[c],S.notes[c]]];
   if(S.notesMode&&d){if(S.m[c])return;S.notes[c]^=1<<d}
   else{
     const nv=d&&S.m[c]===d?0:d;
     if(nv===S.m[c]&&!S.notes[c])return;
     S.m[c]=nv;S.notes[c]=0;
-    if(nv)for(const x of new Set([...nb(n).a[c],...regs[reg[c]]]))if(x!==c&&S.notes[x]&(1<<nv)){grp.push([x,S.m[x],S.notes[x]]);S.notes[x]&=~(1<<nv)}
+    if(nv)for(const x of G.peers(c))if(x!==c&&S.notes[x]&(1<<nv)){grp.push([x,S.m[x],S.notes[x]]);S.notes[x]&=~(1<<nv)}
   }
   pushHist(grp);render();save();checkWin();
 }
-function tectWon(){const v=tectVals();return v.every(Boolean)&&!tectBad(v).size}
+function digitWon(){const v=digVals();return v.every(Boolean)&&!GAMES[S.g].bad(v).size}
+function digitHint(){
+  const G=GAMES[S.g],{sol,giv}=S.p,N=sol.length,s=S.sel;let c=-1;
+  if(s>=0&&!giv[s]&&S.m[s]!==sol[s])c=s;
+  else{
+    const wrong=range(N).filter(i=>!giv[i]&&S.m[i]&&S.m[i]!==sol[i]),empty=range(N).filter(i=>!giv[i]&&!S.m[i]);
+    const pk=wrong.length?wrong:empty;if(!pk.length)return -1;
+    c=pk[Math.random()*pk.length|0];
+  }
+  const v=sol[c],grp=[[c,S.m[c],S.notes[c]]];
+  S.m[c]=v;S.notes[c]=0;
+  for(const x of G.peers(c))if(x!==c&&S.notes[x]&(1<<v)){grp.push([x,S.m[x],S.notes[x]]);S.notes[x]&=~(1<<v)}
+  pushHist(grp);S.sel=c;
+  return c;
+}
+
+/* ---------- Binairo : affichage et jeu ---------- */
+function binBad(){
+  const {n,giv}=S.p,v=range(n*n).map(c=>giv[c]||S.m[c]),bad=new Set(),h=n/2,lines=binLines(n);
+  for(const L of lines){
+    for(let i=0;i+2<n;i++){const a=v[L[i]];if(a&&a===v[L[i+1]]&&a===v[L[i+2]]){bad.add(L[i]);bad.add(L[i+1]);bad.add(L[i+2])}}
+    for(const x of [1,2]){const cs=L.filter(c=>v[c]===x);if(cs.length>h)cs.forEach(c=>bad.add(c))}
+  }
+  for(let s=0;s<2;s++){
+    const full=lines.slice(s*n,s*n+n).filter(L=>L.every(c=>v[c])),key=L=>L.map(c=>v[c]).join('');
+    for(let i=0;i<full.length;i++)for(let j=i+1;j<full.length;j++)if(key(full[i])===key(full[j])){full[i].forEach(c=>bad.add(c));full[j].forEach(c=>bad.add(c))}
+  }
+  return{bad,v};
+}
+function renderBin(){
+  const {n,giv}=S.p,{bad,v}=binBad();let h='',filled=0;
+  for(let c=0;c<n*n;c++){
+    const r=c/n|0,k=c%n;let cl='cell';
+    if(giv[c])cl+=' giv';
+    if(v[c]){cl+=' v'+v[c];filled++}
+    if(bad.has(c))cl+=' bad';
+    if(c===flashC)cl+=' flash';
+    h+=`<div class="${cl}" data-i="${c}" style="--d:${r+k}">${v[c]?'<i></i>':''}</div>`;
+  }
+  board.className='bin'+(S.done?' won':'');board.innerHTML=h;flashC=-1;
+  $('#gsub').textContent=`${DL[S.diff]} · ${filled}/${n*n} cases`;
+}
+function binWon(){const {bad,v}=binBad();return v.every(Boolean)&&!bad.size}
+function binHint(){
+  const {sol,giv}=S.p,N=sol.length;
+  const wrong=range(N).filter(i=>!giv[i]&&S.m[i]&&S.m[i]!==sol[i]),empty=range(N).filter(i=>!giv[i]&&!S.m[i]);
+  const pk=wrong.length?wrong:empty;if(!pk.length)return -1;
+  const c=pk[Math.random()*pk.length|0];
+  pushHist([[c,S.m[c]]]);S.m[c]=sol[c];
+  return c;
+}
+
+/* ---------- branchement des jeux ---------- */
+Object.assign(GAMES.camping,{gen:d=>genTents(GAMES.camping.size[d]),locked:c=>!!S.p.tree[c],render:renderCamp,won:campWon,hint:markHint,
+  finish:()=>{S.m=S.m.map((v,c)=>S.p.tree[c]?0:v===1?1:2)}});
+Object.assign(GAMES.tectonic,{gen:d=>genTect(GAMES.tectonic.size[d],GAMES.tectonic.keep[d]),render:renderDigits,won:digitWon,hint:digitHint,bad:tectBad,
+  cellMax:c=>S.p.regs[S.p.reg[c]].length,peers:c=>new Set([...nb(S.p.n).a[c],...S.p.regs[S.p.reg[c]]]),zone:c=>new Set(S.p.regs[S.p.reg[c]])});
+Object.assign(GAMES.sudoku,{gen:genSudoku,render:renderDigits,won:digitWon,hint:digitHint,bad:sudoBad,
+  cellMax:()=>9,peers:c=>PEER9[c],zone:c=>new Set(PEER9[c])});
+Object.assign(GAMES.binairo,{gen:d=>genBin(GAMES.binairo.size[d],d),render:renderBin,won:binWon,hint:binHint});
+Object.assign(GAMES.etoiles,{gen:genStars,locked:()=>false,render:renderStars,won:starsWon,hint:markHint,
+  finish:()=>{S.m=S.m.map(v=>v===1?1:0)}});
+Object.assign(GAMES.navale,{gen:genNav,locked:c=>!!S.p.giv[c],render:renderNav,won:navWon,hint:markHint,
+  finish:()=>{S.m=S.m.map((v,c)=>S.p.giv[c]?0:v===1?1:2)}});
 
 /* ---------- commun ---------- */
 function undo(){
@@ -564,33 +1166,14 @@ function undo(){
 }
 function hint(){
   if(!S||S.done)return;
-  const {sol}=S.p,N=sol.length;let c=-1;
-  if(S.g==='camping'){
-    const tree=S.p.tree;
-    const wrong=range(N).filter(i=>!tree[i]&&((S.m[i]===1&&!sol[i])||(S.m[i]===2&&sol[i])));
-    const pk=wrong.length?wrong:range(N).filter(i=>sol[i]&&S.m[i]!==1);
-    if(!pk.length)return;
-    c=pk[Math.random()*pk.length|0];
-    pushHist([[c,S.m[c]]]);S.m[c]=sol[c]?1:2;
-  }else{
-    const giv=S.p.giv,s=S.sel;
-    if(s>=0&&!giv[s]&&S.m[s]!==sol[s])c=s;
-    else{
-      const wrong=range(N).filter(i=>!giv[i]&&S.m[i]&&S.m[i]!==sol[i]),empty=range(N).filter(i=>!giv[i]&&!S.m[i]);
-      const pk=wrong.length?wrong:empty;if(!pk.length)return;
-      c=pk[Math.random()*pk.length|0];
-    }
-    const {n,reg,regs}=S.p,v=sol[c],grp=[[c,S.m[c],S.notes[c]]];
-    S.m[c]=v;S.notes[c]=0;
-    for(const x of new Set([...nb(n).a[c],...regs[reg[c]]]))if(x!==c&&S.notes[x]&(1<<v)){grp.push([x,S.m[x],S.notes[x]]);S.notes[x]&=~(1<<v)}
-    pushHist(grp);S.sel=c;
-  }
+  const c=GAMES[S.g].hint();if(c<0)return;
   S.hints++;flashC=c;render();save();checkWin();
 }
 function checkWin(){
-  if(!S||S.done||!(S.g==='camping'?campWon():tectWon()))return;
+  if(!S||S.done)return;
+  const G=GAMES[S.g];if(!G.won())return;
   pause();S.done=true;
-  if(S.g==='camping')S.m=S.m.map((v,c)=>S.p.tree[c]?0:v===1?1:2);
+  if(G.finish)G.finish();
   const key=S.g+'-'+S.diff,t=Math.floor(S.el),prev=db.best[key];let rec=false;
   db.wins[key]=(db.wins[key]||0)+1;
   if(!S.hints&&(!prev||t<prev)){db.best[key]=t;rec=true}
@@ -600,25 +1183,29 @@ function checkWin(){
 }
 function renderTools(){
   if(!S)return;
+  const G=GAMES[S.g];
+  tools.classList.toggle('notes-on',G.kind==='digit'&&!!S.notesMode&&!S.done);
   if(S.done){tools.innerHTML=`<button class="btn pri" data-act="sheet-new">${ic('u-new')}Nouvelle grille</button>`;return}
-  if(S.g==='camping'){
-    tools.innerHTML=`<div class="trow camp-tools">
+  const ub=`<button class="tbtn" data-act="undo">${ic('u-undo')}<span>Annuler</span></button>`;
+  const hb=`<button class="tbtn" data-act="hint">${ic('u-bulb')}<span>Indice</span></button>`;
+  if(G.kind==='mark'){
+    const [a,b]=G.pens;
+    tools.innerHTML=(S.g==='navale'?'<div class="fleet" id="fleet" aria-label="Flotte"></div>':'')+`<div class="trow camp-tools">
       <div class="seg pen" role="group" aria-label="Outil">
-        <button data-act="pen" data-v="1" aria-pressed="${S.pen!==2}">${pic('i-tent')}Tente</button>
-        <button data-act="pen" data-v="2" aria-pressed="${S.pen===2}">${pic('i-grass')}Herbe</button>
-      </div>
-      <button class="tbtn" data-act="undo">${ic('u-undo')}<span>Annuler</span></button>
-      <button class="tbtn" data-act="hint">${ic('u-bulb')}<span>Indice</span></button></div>`;
+        <button data-act="pen" data-v="1" aria-pressed="${S.pen!==2}">${pic(a[0])}${a[1]}</button>
+        <button data-act="pen" data-v="2" aria-pressed="${S.pen===2}">${pic(b[0])}${b[1]}</button>
+      </div>${ub}${hb}</div>`;
+    if(S.g==='navale')$('#fleet').innerHTML=fleetInner(navState());
+  }else if(G.kind==='cycle'){
+    tools.innerHTML=`<div class="trow bin-tools">${ub}${hb}</div>`;
   }else{
-    const c=S.sel,size=c>=0?S.p.regs[S.p.reg[c]].length:5,locked=c<0||S.p.giv[c];
-    tools.innerHTML=`<div class="pad">${[1,2,3,4,5].map(d=>`<button data-act="digit" data-v="${d}" ${d>size||locked?'disabled':''}>${d}</button>`).join('')}</div>
+    const c=S.sel,size=c>=0?G.cellMax(c):G.max,locked=c<0||S.p.giv[c],cnt=new Array(G.max+1).fill(0);
+    digVals().forEach(v=>{if(v)cnt[v]++});
+    tools.innerHTML=`<div class="pad${G.max>5?' p9':''}" style="--k:${G.max}">${range(G.max).map(i=>i+1).map(d=>`<button data-act="digit" data-v="${d}"${G.max===9&&cnt[d]>=9?' class="full"':''} ${d>size||locked?'disabled':''}>${d}</button>`).join('')}</div>
       <div class="trow tect-tools">
         <button class="tbtn" data-act="notes" aria-pressed="${!!S.notesMode}">${ic('u-pencil')}<span>Notes</span></button>
-        <button class="tbtn" data-act="erase">${ic('u-erase')}<span>Effacer</span></button>
-        <button class="tbtn" data-act="undo">${ic('u-undo')}<span>Annuler</span></button>
-        <button class="tbtn" data-act="hint">${ic('u-bulb')}<span>Indice</span></button></div>`;
+        <button class="tbtn" data-act="erase">${ic('u-erase')}<span>Effacer</span></button>${ub}${hb}</div>`;
   }
-  tools.classList.toggle('notes-on',S.g==='tectonic'&&!!S.notesMode);
 }
 
 /* ---------- feuilles ---------- */
@@ -645,6 +1232,7 @@ function winSheet(t,rec,prev){
 
 /* ---------- accueil ---------- */
 let PREV={};
+const ART=(tr,body,style='')=>`<svg viewBox="0 0 480 220" preserveAspectRatio="xMidYMid slice"${style?` style="${style}"`:''} aria-hidden="true"><g transform="${tr}">${body}</g></svg>`;
 function prevCamping(){
   const n=6,p=genTents(n);if(!p)return'';
   const cs=38,st=43,shown=new Set(shuffle(range(n*n).filter(c=>p.sol[c])).slice(0,4));let s='';
@@ -671,19 +1259,66 @@ function prevTect(){
   for(let i=1;i<n;i++)g+=`M${i*cs} 0V${W}M0 ${i*cs}H${W}`;
   return `<svg viewBox="0 0 480 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g transform="translate(160 30) rotate(5)" fill="#fff" font-family="Outfit,system-ui,sans-serif" font-weight="600" font-size="24">${s}<path d="${g}" stroke="#fff" stroke-opacity=".18" fill="none"/><path d="${d}" stroke="#fff" stroke-width="3" stroke-linecap="square" fill="none"/><rect width="${W}" height="${W}" rx="6" stroke="#fff" stroke-width="3" fill="none"/></g></svg>`;
 }
+function prevSudoku(){
+  const f=sudoSolve(new Array(81).fill(0),1,50000,true);if(!f.sol)return'';
+  const cs=30,W=270;let s='',g='',G='';
+  for(let c=0;c<81;c++){const r=c/9|0,k=c%9;if(Math.random()<.5)s+=`<text x="${k*cs+cs/2}" y="${r*cs+cs/2+6.5}" text-anchor="middle" fill-opacity="${Math.random()<.65?1:.5}">${f.sol[c]}</text>`}
+  for(let i=1;i<9;i++){const p=`M${i*cs} 0V${W}M0 ${i*cs}H${W}`;if(i%3)g+=p;else G+=p}
+  return ART('translate(112 22) rotate(-6)',`<rect width="${W}" height="${W}" fill="#fff" fill-opacity=".07"/><g fill="#fff" font-family="Outfit,system-ui,sans-serif" font-weight="600" font-size="18">${s}</g><path d="${g}" stroke="#fff" stroke-opacity=".2" fill="none"/><path d="${G}" stroke="#fff" stroke-width="2.5" fill="none"/><rect width="${W}" height="${W}" rx="5" stroke="#fff" stroke-width="3" fill="none"/>`);
+}
+function prevBin(){
+  const n=8,f=binSolve(n,new Array(n*n).fill(0),1,20000,true);if(!f.sol)return'';
+  const cs=34;let s='';
+  for(let c=0;c<n*n;c++){
+    const x=(c%n)*cs,y=(c/n|0)*cs,cx=x+cs/2,cy=y+cs/2;
+    s+=`<rect x="${x+2}" y="${y+2}" width="${cs-4}" height="${cs-4}" rx="8" fill="#fff" fill-opacity=".08"/>`;
+    if(Math.random()<.62)s+=f.sol[c]===1?`<circle cx="${cx}" cy="${cy}" r="10.5" fill="#fff" fill-opacity=".92"/>`:`<circle cx="${cx}" cy="${cy}" r="9" fill="none" stroke="#fff" stroke-width="3" stroke-opacity=".92"/>`;
+  }
+  return ART('translate(108 16) rotate(5)',s);
+}
+function prevStars(){
+  const n=6,f=starsSolve(n,1,null,1,20000,true);if(!f.sols.length)return'';
+  const sol=rowsToCells(n,f.sols[0]),reg=starsRegions(n,1,sol);if(!reg)return'';
+  const col=colorRegions(n,reg,regsOf(reg)),cs=42,W=n*cs,op=[.05,.11,.17,.23,.29];let s='',d='',g='';
+  for(let c=0;c<n*n;c++){
+    const r=c/n|0,k=c%n,x=k*cs,y=r*cs;
+    s+=`<rect x="${x}" y="${y}" width="${cs}" height="${cs}" fill="#fff" fill-opacity="${op[col[reg[c]]]}"/>`;
+    if(sol[c]&&c%4)s+=`<use href="#i-star" x="${x+7}" y="${y+7}" width="${cs-14}" height="${cs-14}"/>`;
+    else if(!sol[c]&&(c*5)%7===0)s+=`<circle cx="${x+cs/2}" cy="${y+cs/2}" r="3" fill="#fff" fill-opacity=".5"/>`;
+    if(k<n-1&&reg[c]!==reg[c+1])d+=`M${x+cs} ${y}V${y+cs}`;
+    if(r<n-1&&reg[c]!==reg[c+n])d+=`M${x} ${y+cs}H${x+cs}`;
+  }
+  for(let i=1;i<n;i++)g+=`M${i*cs} 0V${W}M0 ${i*cs}H${W}`;
+  return ART('translate(160 26) rotate(-5)',`${s}<path d="${g}" stroke="#fff" stroke-opacity=".18" fill="none"/><path d="${d}" stroke="#fff" stroke-width="3" stroke-linecap="square" fill="none"/><rect width="${W}" height="${W}" rx="6" stroke="#fff" stroke-width="3" fill="none"/>`,'--gold:#f6c453;--gold2:#d9a12a');
+}
+function prevNav(){
+  const n=7,pl=navRandom(n,[3,2,2,1,1]);if(!pl)return'';
+  const cs=32,st=37;let s='';
+  for(let c=0;c<n*n;c++){
+    const r=c/n|0,k=c%n,x=k*st,y=r*st;
+    s+=`<rect x="${x}" y="${y}" width="${cs}" height="${cs}" rx="7" fill="#fff" fill-opacity="${pl.sol[c]||(r+2*k)%4?.08:.16}"/>`;
+    if(pl.sol[c]&&(c*3)%5)s+=`<svg x="${x}" y="${y}" width="${cs}" height="${cs}" viewBox="0 0 24 24" fill="#fff" fill-opacity=".9">${SHP[pl.pc[c]]}</svg>`;
+  }
+  for(let k=0;k<n;k++)s+=`<text x="${k*st+cs/2}" y="-12" text-anchor="middle">${range(n).reduce((a,r)=>a+pl.sol[r*n+k],0)}</text>`;
+  for(let r=0;r<n;r++)s+=`<text x="-16" y="${r*st+cs/2+6}" text-anchor="middle">${range(n).reduce((a,k)=>a+pl.sol[r*n+k],0)}</text>`;
+  return `<svg viewBox="0 0 480 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g transform="translate(150 44) rotate(6)" font-family="Outfit,system-ui,sans-serif" font-weight="600" font-size="17" fill="#fff" fill-opacity=".8">${s}</g></svg>`;
+}
+const PREVF={camping:prevCamping,tectonic:prevTect,sudoku:prevSudoku,binairo:prevBin,etoiles:prevStars,navale:prevNav};
+function buildPrev(){PREV={};for(const g in PREVF){try{PREV[g]=PREVF[g]()}catch(e){PREV[g]=''}}}
 function renderHome(){
   const tot=Object.values(db.wins).reduce((a,b)=>a+b,0);
   $('#tot').innerHTML=tot?`<b>${tot}</b><span>${tot>1?'grilles résolues':'grille résolue'}</span>`:'';
   $('#games').innerHTML=Object.entries(GAMES).map(([g,G])=>{
     const d=db.pref[g]||'moyen',key=g+'-'+d,cur=db.cur[g],best=db.best[key],wins=db.wins[key]||0;
     const resume=cur&&!cur.done?`<button class="btn sec" data-act="resume" data-g="${g}">Reprendre · ${DL[cur.diff]} ${fmt(cur.el)}</button>`:'';
+    const size=G.label?G.label(d):`${G.size[d]} × ${G.size[d]}`;
     return `<article class="gcard ${G.cls}">
       <div class="gart">${PREV[g]||''}</div>
       <div class="gbody">
         <div class="gh"><h2>${G.name}</h2><span class="alias">${G.alias}</span><button class="ib" data-act="rules" data-g="${g}" aria-label="Règles de ${G.name}">${ic('u-help')}</button></div>
         <p class="rule">${G.rule}</p>
         <div class="seg" role="group" aria-label="Difficulté">${DIFFS.map(([k,l])=>`<button data-act="diff" data-g="${g}" data-d="${k}" aria-pressed="${k===d}">${l}</button>`).join('')}</div>
-        <div class="stat"><span>Grille <b>${G.size[d]} × ${G.size[d]}</b></span><span>Record <b>${best?fmt(best):'aucun'}</b></span><span><b>${wins}</b> ${wins>1?'grilles résolues':'grille résolue'}</span></div>
+        <div class="stat"><span>Grille <b>${size}</b></span><span>Record <b>${best?fmt(best):'aucun'}</b></span><span><b>${wins}</b> ${wins>1?'grilles résolues':'grille résolue'}</span></div>
         <div class="acts"><button class="btn pri" data-act="play" data-g="${g}">${ic('u-play')}Nouvelle grille</button>${resume}</div>
       </div></article>`;
   }).join('');
@@ -707,8 +1342,8 @@ document.addEventListener('click',e=>{
     case 'undo':undo();break;
     case 'hint':hint();break;
     case 'notes':S.notesMode=!S.notesMode;renderTools();break;
-    case 'erase':tectSet(0);break;
-    case 'digit':tectSet(+b.dataset.v);break;
+    case 'erase':digitSet(0);break;
+    case 'digit':digitSet(+b.dataset.v);break;
     case 'sheet-new':closeSheet();askNew(S.g,db.pref[S.g]||S.diff);break;
     case 'sheet-restart':closeSheet();restart();break;
     case 'sheet-rules':rulesSheet(S.g);break;
@@ -720,35 +1355,39 @@ board.addEventListener('pointerdown',e=>{
   if(!S||S.done||busy||!shw.hidden)return;
   const t=e.target.closest('[data-i],[data-row],[data-col]');if(!t||!board.contains(t))return;
   e.preventDefault();
-  if(S.g==='camping'){
+  const G=GAMES[S.g];
+  if(G.kind==='mark'){
     if(t.dataset.row!==undefined)return fillLine('r',+t.dataset.row);
     if(t.dataset.col!==undefined)return fillLine('c',+t.dataset.col);
-    const c=+t.dataset.i;if(S.p.tree[c])return;
+    const c=+t.dataset.i;if(G.locked(c))return;
     const pen=S.pen===2?2:1;
     drag={val:S.m[c]===pen?0:pen,from:pen,group:[],seen:new Set()};
-    campApply(c,true);
+    markApply(c,true);
     try{board.setPointerCapture(e.pointerId)}catch(_){}
+  }else if(G.kind==='cycle'){
+    const c=+t.dataset.i;if(S.p.giv[c])return;
+    pushHist([[c,S.m[c]]]);S.m[c]=(S.m[c]+1)%3;render();save();checkWin();
   }else{S.sel=+t.dataset.i;render();save()}
 });
 board.addEventListener('pointermove',e=>{
   if(!drag)return;
   const el=document.elementFromPoint(e.clientX,e.clientY),t=el&&el.closest('[data-i]');
-  if(t&&board.contains(t))campApply(+t.dataset.i,false);
+  if(t&&board.contains(t))markApply(+t.dataset.i,false);
 });
 const endDrag=()=>{if(!drag)return;const g=drag.group;drag=null;if(g.length){pushHist(g);save();checkWin()}};
 board.addEventListener('pointerup',endDrag);board.addEventListener('pointercancel',endDrag);window.addEventListener('pointerup',endDrag);
 document.addEventListener('keydown',e=>{
   if(view!=='game'||!S||!shw.hidden)return;
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){undo();e.preventDefault();return}
-  if(S.g!=='tectonic')return;
-  const n=S.p.n;
-  if(/^[1-5]$/.test(e.key))tectSet(+e.key);
-  else if(e.key==='Backspace'||e.key==='Delete'||e.key==='0')tectSet(0);
+  const G=GAMES[S.g];if(G.kind!=='digit')return;
+  const n=S.p.n,d=e.key.length===1?+e.key:NaN;
+  if(d>=1&&d<=G.max)digitSet(d);
+  else if(e.key==='Backspace'||e.key==='Delete'||e.key==='0')digitSet(0);
   else if(e.key==='n'){S.notesMode=!S.notesMode;renderTools()}
   else if(e.key.startsWith('Arrow')){
-    const c=S.sel>=0?S.sel:0,r=c/n|0,k=c%n,d={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];
-    if(!d)return;
-    S.sel=Math.min(n-1,Math.max(0,r+d[0]))*n+Math.min(n-1,Math.max(0,k+d[1]));render();e.preventDefault();
+    const c=S.sel>=0?S.sel:0,r=c/n|0,k=c%n,dd={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];
+    if(!dd)return;
+    S.sel=Math.min(n-1,Math.max(0,r+dd[0]))*n+Math.min(n-1,Math.max(0,k+dd[1]));render();e.preventDefault();
   }
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();save()}else resume()});
@@ -759,7 +1398,7 @@ setInterval(tick,500);
 loadDb();
 if(/iP(hone|ad|od)/.test(navigator.userAgent)&&!navigator.standalone)
   $('#foot').textContent+=' Pour l’installer : bouton Partager de Safari, puis « Sur l’écran d’accueil ».';
-try{PREV={camping:prevCamping(),tectonic:prevTect()}}catch(e){PREV={}}
+buildPrev();
 renderHome();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }

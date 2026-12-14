@@ -1,6 +1,6 @@
 // Service worker de Casse-tête : réseau d'abord, cache en secours (jeu jouable hors ligne).
 // Une mise à jour publiée sur GitHub Pages est prise dès que le téléphone a du réseau.
-const CACHE = 'casse-tete-v1';
+const CACHE = 'casse-tete-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

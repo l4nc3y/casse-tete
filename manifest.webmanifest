@@ -1,7 +1,7 @@
 {
   "name": "Casse-tête",
   "short_name": "Casse-tête",
-  "description": "Casse-tête logiques : Camping (Tentes) et Tectonic (Suguru, Kemaru), quatre niveaux de difficulté.",
+  "description": "Casse-tête logiques : Camping, Tectonic, Sudoku, Binairo, Bataille d’étoiles et Bataille navale, quatre niveaux de difficulté.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
