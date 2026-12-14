@@ -1,0 +1,235 @@
+/* Casse-tête : Reversi (famille duel). Plateau 8 × 8, case i = rangée*8 + colonne.
+   Le joueur a les pions foncés (1) et commence, l'ordinateur les clairs (2).
+   État : S.st = {b:[64], turn (1, 2, ou 0 en fin de partie), pass (camp qui vient de passer), last, who, fl (pions retournés), n (coups), over} */
+(()=>{
+let CT;
+const HUM=1,CPU=2,STOP={};
+const LV={facile:'Facile',moyen:'Moyen',difficile:'Difficile',expert:'Expert'};
+const DR=[-1,-1,-1,0,0,1,1,1],DC=[-1,0,1,-1,1,-1,0,1];
+/* table de positions : coins précieux, cases voisines des coins dangereuses */
+const W=[
+ 100,-20, 10,  5,  5, 10,-20,100,
+ -20,-50, -2, -2, -2, -2,-50,-20,
+  10, -2,  1,  1,  1,  1, -2, 10,
+   5, -2,  1,  0,  0,  1, -2,  5,
+   5, -2,  1,  0,  0,  1, -2,  5,
+  10, -2,  1,  1,  1,  1, -2, 10,
+ -20,-50, -2, -2, -2, -2,-50,-20,
+ 100,-20, 10,  5,  5, 10,-20,100];
+const CORN=[0,7,56,63],NEAR=[[1,8,9],[6,15,14],[48,57,49],[55,62,54]];
+let nodes=0,deadline=0,timer=0,shownS=null,shownN=-1;
+
+const inb=(r,c)=>r>=0&&r<8&&c>=0&&c<8;
+function flipsOf(b,i,p){
+  const o=3-p,r0=i>>3,c0=i&7,out=[];
+  for(let d=0;d<8;d++){
+    const dr=DR[d],dc=DC[d];let r=r0+dr,c=c0+dc,n=0;
+    while(inb(r,c)&&b[r*8+c]===o){r+=dr;c+=dc;n++}
+    if(n&&inb(r,c)&&b[r*8+c]===p)for(let k=1;k<=n;k++)out.push((r0+dr*k)*8+c0+dc*k);
+  }
+  return out;
+}
+function canPlay(b,i,p){
+  if(b[i])return false;
+  const o=3-p,r0=i>>3,c0=i&7;
+  for(let d=0;d<8;d++){
+    const dr=DR[d],dc=DC[d];let r=r0+dr,c=c0+dc,n=0;
+    while(inb(r,c)&&b[r*8+c]===o){r+=dr;c+=dc;n++}
+    if(n&&inb(r,c)&&b[r*8+c]===p)return true;
+  }
+  return false;
+}
+function movesOf(b,p){const m=[];for(let i=0;i<64;i++)if(!b[i]&&canPlay(b,i,p))m.push(i);return m}
+function count(b){let h=0,c=0;for(let i=0;i<64;i++){if(b[i]===HUM)h++;else if(b[i]===CPU)c++}return [h,c]}
+
+/* ---------- évaluations (du point de vue du camp p) ---------- */
+function evPos(b,p){let s=0;for(let i=0;i<64;i++){const v=b[i];if(v)s+=v===p?W[i]:-W[i]}return s}
+function evExp(b,p){
+  const o=3-p;let s=evPos(b,p),cp=0,co=0,e=0;
+  for(let k=0;k<4;k++){
+    const v=b[CORN[k]];
+    if(v===p)cp++;else if(v===o)co++;
+    if(v)for(const x of NEAR[k]){const w=b[x];if(w)s+=(w===p?1:-1)*(4-W[x])}
+  }
+  for(let i=0;i<64;i++)if(!b[i])e++;
+  const mp=movesOf(b,p).length,mo=movesOf(b,o).length;
+  s+=Math.round(90*(mp-mo)/(mp+mo+2))+25*(cp-co);
+  if(e<16){const hc=count(b);s+=(p===HUM?hc[0]-hc[1]:hc[1]-hc[0])*(16-e)}
+  return s;
+}
+function final(b,p){const hc=count(b),d=p===HUM?hc[0]-hc[1]:hc[1]-hc[0];return d>0?10000+d:d<0?-10000+d:0}
+
+/* ---------- recherche alpha-bêta (négamax), bornée en temps ---------- */
+function negamax(b,p,depth,alpha,beta,passed,ev){
+  if((++nodes&511)===0&&Date.now()>deadline)throw STOP;
+  if(depth<=0)return ev(b,p);
+  const ms=movesOf(b,p);
+  if(!ms.length){
+    if(passed)return final(b,p);
+    return -negamax(b,3-p,depth-1,-beta,-alpha,true,ev);
+  }
+  ms.sort((x,y)=>W[y]-W[x]);
+  let best=-Infinity;
+  for(const m of ms){
+    const f=flipsOf(b,m,p);b[m]=p;for(const x of f)b[x]=p;
+    const v=-negamax(b,3-p,depth-1,-beta,-alpha,false,ev);
+    b[m]=0;for(const x of f)b[x]=3-p;
+    if(v>best)best=v;
+    if(v>alpha)alpha=v;
+    if(alpha>=beta)break;
+  }
+  return best;
+}
+/* approfondissement itératif : garde le meilleur coup de la dernière profondeur achevée */
+function bestMove(b0,p,maxD,ms,ev,budget){
+  const b=b0.slice();let empty=0;for(let i=0;i<64;i++)if(!b[i])empty++;
+  let order=ms.slice().sort((x,y)=>W[y]-W[x]),best=order[0];
+  nodes=0;deadline=Date.now()+budget;
+  for(let d=1;d<=maxD;d++){
+    let a=-Infinity,bm=order[0];
+    try{
+      for(const m of order){
+        const f=flipsOf(b,m,p);b[m]=p;for(const x of f)b[x]=p;
+        const v=-negamax(b,3-p,d-1,-Infinity,-a,false,ev);
+        b[m]=0;for(const x of f)b[x]=3-p;
+        if(v>a){a=v;bm=m}
+      }
+    }catch(e){if(e!==STOP)throw e;break}
+    best=bm;order=[bm,...order.filter(x=>x!==bm)];
+    if(Math.abs(a)>=10000||d>=empty)break;
+  }
+  return best;
+}
+function cpuPick(b,diff){
+  const ms=movesOf(b,CPU);
+  if(!ms.length)return -1;
+  if(ms.length===1)return ms[0];
+  if(diff==='facile'){
+    const w=ms.map(m=>1+flipsOf(b,m,CPU).length);
+    let x=Math.random()*w.reduce((a,v)=>a+v,0);
+    for(let k=0;k<ms.length;k++){x-=w[k];if(x<0)return ms[k]}
+    return ms[ms.length-1];
+  }
+  if(diff==='moyen'){
+    const t=b.slice();let best=ms[0],bv=-Infinity;
+    for(const m of ms){
+      const f=flipsOf(t,m,CPU);t[m]=CPU;for(const x of f)t[x]=CPU;
+      const v=evPos(t,CPU)+Math.random()*8;
+      t[m]=0;for(const x of f)t[x]=HUM;
+      if(v>bv){bv=v;best=m}
+    }
+    return best;
+  }
+  if(diff==='difficile')return bestMove(b,CPU,4,ms,evPos,650);
+  return bestMove(b,CPU,20,ms,evExp,650);
+}
+
+/* ---------- partie ---------- */
+function initSt(){
+  const b=new Array(64).fill(0);
+  b[27]=CPU;b[36]=CPU;b[28]=HUM;b[35]=HUM;
+  return{b,turn:HUM,pass:0,last:-1,who:0,fl:[],n:0,over:false};
+}
+function nextTurn(st,p){
+  const o=3-p;
+  if(movesOf(st.b,o).length){st.turn=o;st.pass=0}
+  else if(movesOf(st.b,p).length){st.turn=p;st.pass=o}
+  else{st.turn=0;st.pass=0;st.over=true}
+}
+function play(st,i,p){
+  const f=flipsOf(st.b,i,p);
+  st.b[i]=p;for(const x of f)st.b[x]=p;
+  st.last=i;st.who=p;st.fl=f;st.n++;
+  nextTurn(st,p);
+}
+function after(S){
+  CT.render();CT.save();
+  if(S.st.over){CT.check();return}
+  if(S.st.turn===CPU)cpuLater(S,S.st.pass===HUM?700:400);
+}
+function cpuLater(S,ms){
+  clearTimeout(timer);CT.busy=true;
+  timer=setTimeout(()=>{
+    timer=0;
+    if(CT.S!==S||S.done||S.st.turn!==CPU){CT.busy=false;return}
+    const st=S.st,m=cpuPick(st.b,S.diff);
+    if(m>=0)play(st,m,CPU);else nextTurn(st,CPU);
+    CT.busy=false;
+    after(S);
+  },ms||400);
+}
+
+function render(S){
+  const st=S.st,my=!S.done&&st.turn===HUM;
+  const ms=my?new Set(movesOf(st.b,HUM)):null;
+  const anim=shownS===S&&st.n>shownN;shownS=S;shownN=st.n;
+  const fl=anim?new Set(st.fl):null;
+  let h='';
+  for(let i=0;i<64;i++){
+    const r=i>>3,c=i&7,v=st.b[i];let cl='cell',inner='';
+    if(v){
+      inner=`<i class="d${v}"></i>`;
+      if(anim&&fl.has(i))cl+=' fl';
+      if(anim&&i===st.last)cl+=' nw';
+    }else if(ms&&ms.has(i)){cl+=' mv';inner='<b></b>'}
+    if(i===st.last&&st.who===CPU&&!S.done)cl+=' last';
+    if(i===CT.flash)cl+=' flash';
+    h+=`<div class="${cl}" data-i="${i}" style="--d:${r+c}">${inner}</div>`;
+  }
+  CT.board.className='rvs'+(S.done&&S.result==='win'?' won':'');CT.board.innerHTML=h;CT.flash=-1;
+  const hc=count(st.b);let t;
+  if(S.done||st.over)t=hc[0]>hc[1]?'vous gagnez':hc[0]<hc[1]?'l’ordinateur gagne':'égalité';
+  else if(st.turn===CPU)t=st.pass===HUM?'vous passez':'l’ordinateur joue';
+  else t=st.pass===CPU?'l’ordinateur passe, à vous':'à vous';
+  CT.sub(`${LV[S.diff]||S.diff} · Vous ${hc[0]} – ${hc[1]} Ordi · ${t}`);
+}
+
+const CSS=`
+.rvs{display:grid;grid-template-columns:repeat(8,var(--cs));grid-auto-rows:var(--cs);gap:2px;padding:6px;border-radius:14px;background:light-dark(#3b5418,#1c280b)}
+.rvs .cell{position:relative;display:grid;place-items:center;border-radius:calc(var(--cs)*.12);background:light-dark(#6b8c34,#3a5120)}
+.rvs .cell i{width:80%;height:80%;border-radius:50%;pointer-events:none}
+.rvs .d1{background:radial-gradient(circle at 34% 30%,#5b625e,#141817 62%);box-shadow:0 1.5px 2px rgba(0,0,0,.45)}
+.rvs .d2{background:radial-gradient(circle at 34% 30%,#ffffff,#dde2d6 62%);box-shadow:0 1.5px 2px rgba(0,0,0,.35)}
+.rvs .mv b{width:22%;height:22%;border-radius:50%;background:rgba(0,0,0,.32);pointer-events:none}
+.rvs .last::after{content:"";position:absolute;left:43%;top:43%;width:14%;height:14%;border-radius:50%;background:#e5733c;pointer-events:none}
+.rvs .fl i{animation:rvf .36s ease both}
+.rvs .nw i{animation:rvn .22s ease-out both}
+@keyframes rvf{0%{transform:scaleX(1)}45%{transform:scaleX(.08)}100%{transform:scaleX(1)}}
+@keyframes rvn{from{transform:scale(.4);opacity:.3}}
+@media(prefers-reduced-motion:reduce){.rvs .fl i,.rvs .nw i{animation:none}}`;
+
+const spec={
+  name:'Reversi',alias:'Pions à retourner',fam:'duel',ord:1,pal:'moss',versus:true,noun:'partie',
+  rule:'Encadrez les pions adverses pour les retourner. Le plus de pions à la fin l’emporte.',
+  rules:`<ul><li>Vous avez les pions foncés et vous commencez ; l’ordinateur a les pions clairs.</li><li>Posez un pion de façon à encadrer, en ligne droite (horizontale, verticale ou diagonale), un ou plusieurs pions adverses entre ce pion et l’un des vôtres : ils sont retournés et changent de camp.</li><li>Un coup doit toujours retourner au moins un pion. Sans coup possible, on passe son tour.</li><li>La partie s’arrête quand aucun des deux ne peut plus jouer : le plus grand nombre de pions l’emporte.</li></ul><p>Les petits points montrent vos coups possibles. Le pion marqué d’un point orange est le dernier posé par l’ordinateur.</p>`,
+  glyph:`<rect x="5" y="5" width="38" height="38" rx="6" fill="#fff" fill-opacity=".16"/><path d="M24 5v38M5 24h38" stroke="#fff" stroke-opacity=".4" stroke-width="2"/><circle cx="14.5" cy="14.5" r="6.5" fill="#fff"/><circle cx="33.5" cy="33.5" r="6.5" fill="#fff"/><circle cx="33.5" cy="14.5" r="6.5" fill="#fff" fill-opacity=".38"/><circle cx="14.5" cy="33.5" r="6.5" fill="#fff" fill-opacity=".38"/>`,
+  setup(ct){CT=ct;ct.css(CSS)},
+  gen:()=>({v:1}),
+  init:()=>({st:initSt()}),
+  render,
+  fit(S,W,H){const cs=Math.max(24,Math.min(66,Math.floor((Math.min(W,H)-26)/8)));CT.cs=cs;CT.board.style.cssText=`--cs:${cs}px`},
+  down(S,e){
+    const st=S.st;if(S.done||st.turn!==HUM)return;
+    const t=e.target.closest('[data-i]');if(!t)return;
+    const i=+t.dataset.i;if(!canPlay(st.b,i,HUM))return;
+    CT.snap();play(st,i,HUM);after(S);
+  },
+  hint(S){
+    const st=S.st;if(st.turn!==HUM)return false;
+    const ms=movesOf(st.b,HUM);if(!ms.length)return false;
+    return bestMove(st.b,HUM,8,ms,evExp,350);
+  },
+  result(S){
+    if(!S.st.over)return null;
+    const hc=count(S.st.b);
+    return hc[0]>hc[1]?'win':hc[0]<hc[1]?'lose':'draw';
+  },
+  endText(S){const hc=count(S.st.b);return `Score final : ${hc[0]} pions contre ${hc[1]}.`},
+  afterUndo(S){shownS=S;shownN=S.st.n},
+  resumed(S){
+    clearTimeout(timer);timer=0;
+    if(!S.done&&S.st.turn===CPU)cpuLater(S,500);else CT.busy=false;
+  }
+};
+(window.CTQ=window.CTQ||[]).push(['reversi',spec]);
+})();

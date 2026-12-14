@@ -1,0 +1,222 @@
+/* Casse-tête : Nonogramme (picross). Jeu à marques : S.m 1 = case noircie, 2 = croix ; p.sol 0/1.
+   Génération : image aléatoire lissée, acceptée si un solveur ligne par ligne la résout entièrement
+   (donc solution unique, sans essai-erreur) ; sinon on retouche une case indécise et on recommence. */
+(()=>{
+let CT,ready=false,LW=40,TH=40;
+const range=n=>Array.from({length:n},(_,i)=>i);
+const pic=id=>`<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#${id}"/></svg>`;
+const SZ={facile:5,moyen:8,difficile:10,expert:12};
+const lvl=S=>CT.LL(spec,S.diff);
+const sum=a=>a.reduce((x,y)=>x+y,0);
+
+/* suites de cases pleines d'une ligne (tableau de booléens) */
+function runs(a){const o=[];let k=0;for(const x of a){if(x)k++;else if(k){o.push(k);k=0}}if(k)o.push(k);return o}
+const LC={};
+function lines(n){
+  if(LC[n])return LC[n];
+  return LC[n]=[...range(n).map(r=>range(n).map(k=>r*n+k)),...range(n).map(k=>range(n).map(r=>r*n+k))];
+}
+function cluesOf(n,sol){
+  const L=lines(n),cl=L.map(cells=>runs(cells.map(c=>sol[c]===1)));
+  return{rows:cl.slice(0,n),cols:cl.slice(n)};
+}
+
+/* Une ligne : v (0 inconnu, 1 plein, 2 vide) mis à jour sur place pour cells.
+   F[i][j] : les i premières cases portent exactement les j premières suites (case i-1 vide ou i = 0).
+   B[i][j] : les cases à partir de i portent les suites j et suivantes.
+   Renvoie false si la ligne est impossible, sinon le nombre de cases déduites. */
+function solveLine(v,cells,clue){
+  const L=cells.length,k=clue.length,W=k+1;
+  const val=new Int8Array(L);for(let i=0;i<L;i++)val[i]=v[cells[i]];
+  const emp=new Int32Array(L+1);for(let i=0;i<L;i++)emp[i+1]=emp[i]+(val[i]===2?1:0);
+  const fits=(s,len)=>s+len<=L&&emp[s+len]-emp[s]===0;
+  const F=new Uint8Array((L+1)*W),B=new Uint8Array((L+1)*W);
+  F[0]=1;
+  for(let i=0;i<=L;i++)for(let j=0;j<=k;j++){
+    if(!F[i*W+j])continue;
+    if(i<L&&val[i]!==1)F[(i+1)*W+j]=1;
+    if(j<k){
+      const len=clue[j];
+      if(fits(i,len)){
+        if(i+len===L)F[L*W+j+1]=1;
+        else if(val[i+len]!==1)F[(i+len+1)*W+j+1]=1;
+      }
+    }
+  }
+  if(!F[L*W+k])return false;
+  B[L*W+k]=1;
+  for(let i=L-1;i>=0;i--)for(let j=k;j>=0;j--){
+    let ok=0;
+    if(val[i]!==1&&B[(i+1)*W+j])ok=1;
+    if(!ok&&j<k){
+      const len=clue[j];
+      if(fits(i,len)){
+        if(i+len===L){if(B[L*W+j+1])ok=1}
+        else if(val[i+len]!==1&&B[(i+len+1)*W+j+1])ok=1;
+      }
+    }
+    B[i*W+j]=ok;
+  }
+  const canE=new Uint8Array(L),diff=new Int32Array(L+1);
+  for(let i=0;i<L;i++){
+    if(val[i]===1)continue;
+    for(let j=0;j<=k;j++)if(F[i*W+j]&&B[(i+1)*W+j]){canE[i]=1;break}
+  }
+  for(let j=0;j<k;j++){
+    const len=clue[j];
+    for(let s=0;s+len<=L;s++){
+      if(!F[s*W+j]||!fits(s,len))continue;
+      let ok;
+      if(s+len===L)ok=B[L*W+j+1];
+      else ok=val[s+len]!==1&&B[(s+len+1)*W+j+1];
+      if(ok){diff[s]++;diff[s+len]--}
+    }
+  }
+  let ch=0,acc=0;
+  for(let i=0;i<L;i++){
+    acc+=diff[i];
+    const f=acc>0,e=canE[i]===1;
+    if(!f&&!e)return false;
+    if(val[i]===0){
+      if(f&&!e){v[cells[i]]=1;ch++}
+      else if(!f&&e){v[cells[i]]=2;ch++}
+    }
+  }
+  return ch;
+}
+/* résolution ligne par ligne jusqu'au point fixe : {ok, v} (ok = tout est déduit) */
+function lineSolve(n,rows,cols){
+  const N=n*n,v=new Int8Array(N),L=lines(n),clues=[...rows,...cols];
+  for(let pass=0;pass<400;pass++){
+    let ch=0;
+    for(let i=0;i<2*n;i++){
+      const r=solveLine(v,L[i],clues[i]);
+      if(r===false)return{ok:false,v};
+      ch+=r;
+    }
+    if(!ch)break;
+  }
+  for(let c=0;c<N;c++)if(!v[c])return{ok:false,v};
+  return{ok:true,v};
+}
+/* image aléatoire, lissée par vote majoritaire (taches plutôt que bruit) */
+function randGrid(n){
+  const N=n*n,p0=n<=5?.6:.55;
+  let g=range(N).map(()=>Math.random()<p0?1:0);
+  if(n>5){
+    const A=CT.nb(n).a;
+    g=g.map((x,c)=>{let s=x,t=1;for(const y of A[c]){s+=g[y];t++}return 2*s>t?1:2*s<t?0:x});
+  }
+  return g;
+}
+function genNono(d){
+  const n=SZ[d],N=n*n,t0=Date.now(),late=()=>Date.now()-t0>2500;
+  let fallback=null;
+  for(let at=0;at<5000&&!late();at++){
+    let sol=randGrid(n);
+    const dens=sum(sol)/N;
+    if(dens<.4||dens>.72)continue;
+    for(let fix=0;fix<15&&!late();fix++){
+      const {rows,cols}=cluesOf(n,sol);
+      const r=lineSolve(n,rows,cols);
+      if(r.ok)return{n,sol:sol.slice(),rows,cols};
+      if(!fallback)fallback={n,sol:sol.slice(),rows,cols};
+      const und=range(N).filter(c=>!r.v[c]);
+      if(!und.length)break;
+      const c=und[Math.random()*und.length|0];
+      sol=sol.slice();sol[c]=sol[c]?0:1;
+    }
+  }
+  return fallback;
+}
+
+/* ---------- état et rendu ---------- */
+function lineSt(m,cells,clue){
+  const r=runs(cells.map(c=>m[c]===1));
+  if(r.length===clue.length&&r.every((x,i)=>x===clue[i]))return'done';
+  const mx=clue.length?Math.max(...clue):0;
+  if(sum(r)>sum(clue)||r.some(x=>x>mx))return'bad';
+  return'';
+}
+function gridSvg(n,cs){
+  const W=n*cs;let thin='',thick='';
+  for(let i=1;i<n;i++){const p=`M${i*cs} 0V${W}M0 ${i*cs}H${W}`;if(i%5)thin+=p;else thick+=p}
+  return `<svg class="ngl" viewBox="0 0 ${W} ${W}" style="left:${LW}px;top:${TH}px;width:${W}px;height:${W}px" aria-hidden="true">`+
+    (thin?`<path d="${thin}" stroke="var(--ngl)" stroke-width="1" fill="none"/>`:'')+
+    (thick?`<path d="${thick}" stroke="var(--rline)" stroke-width="1.7" fill="none"/>`:'')+
+    `<rect x=".75" y=".75" width="${W-1.5}" height="${W-1.5}" stroke="var(--rline)" stroke-width="1.5" fill="none"/></svg>`;
+}
+const clueHtml=cl=>(cl.length?cl:[0]).map(x=>`<span>${x}</span>`).join('');
+function renderNono(S){
+  const {n,rows,cols,sol}=S.p,m=S.m,L=lines(n);
+  let h='<div class="nc0"></div>';
+  for(let k=0;k<n;k++)h+=`<div class="ncl ${lineSt(m,L[n+k],cols[k])}${k%2?' alt':''}" data-col="${k}" aria-label="Colonne ${k+1}">${clueHtml(cols[k])}</div>`;
+  for(let r=0;r<n;r++){
+    h+=`<div class="nrw ${lineSt(m,L[r],rows[r])}${r%2?' alt':''}" data-row="${r}" aria-label="Ligne ${r+1}">${clueHtml(rows[r])}</div>`;
+    for(let k=0;k<n;k++){
+      const c=r*n+k;let cl='cell',inner='';
+      if(m[c]===1)cl+=' on';
+      else if(m[c]===2){cl+=' x';inner=pic('nono-x')}
+      if(c===CT.flash)cl+=' flash';
+      h+=`<div class="${cl}" data-i="${c}" style="--d:${r+k}">${inner}</div>`;
+    }
+  }
+  h+=gridSvg(n,CT.cs);
+  CT.board.className='nono'+(S.done?' won':'');CT.board.innerHTML=h;CT.flash=-1;
+  CT.sub(`${lvl(S)} · ${m.filter(v=>v===1).length}/${sum(sol)} cases noircies`);
+}
+function fitNono(S,W,H){
+  const {n,rows,cols}=S.p,kr=Math.max(1,...rows.map(x=>x.length)),kc=Math.max(1,...cols.map(x=>x.length));
+  const wide=[...rows,...cols].some(x=>x.some(v=>v>9));
+  let cs=64,f=9,u=9,lw=0,th=0;
+  for(;cs>=12;cs--){
+    f=Math.max(9,Math.min(17,Math.round(cs*.5)));
+    u=Math.round(f*(wide?1.2:.9));
+    lw=kr*u+6;th=kc*Math.round(f*1.12)+6;
+    if(lw+n*cs<=W&&th+n*cs<=H)break;
+  }
+  cs=Math.max(12,cs);
+  LW=lw;TH=th;CT.cs=cs;
+  CT.board.style.cssText=`--n:${n};--cs:${cs}px;--lw:${lw}px;--th:${th}px;--cf:${f}px;--cu:${u}px`;
+}
+function wonNono(S){
+  const {n,rows,cols}=S.p,L=lines(n),cl=[...rows,...cols];
+  return L.every((cells,i)=>lineSt(S.m,cells,cl[i])==='done');
+}
+
+const spec={
+  name:'Nonogramme',alias:'Picross',fam:'grilles',ord:7,pal:'slate',kind:'mark',
+  pens:[['nono-fill','Noircir'],['nono-x','Croix']],
+  rule:'Noircissez les cases pour retrouver l’image : les nombres donnent, dans l’ordre, les longueurs des suites de cases noires.',
+  rules:`<ul><li>Les nombres à gauche d’une ligne, ou au-dessus d’une colonne, donnent dans l’ordre la longueur de chaque suite de cases noires.</li><li>Deux suites d’une même ligne sont séparées par au moins une case blanche.</li><li>Un 0 signale une ligne ou une colonne entièrement blanche.</li><li>La grille se résout par la seule logique, sans deviner.</li></ul><p>Outil Croix : marquez les cases sûrement blanches. Glissez le doigt pour traiter plusieurs cases d’un coup. Touchez les nombres d’une ligne ou d’une colonne pour en couvrir de croix les cases vides (une seconde fois pour les retirer). Les nombres d’une ligne exacte pâlissent ; ils passent en rouge quand la ligne a trop de cases noires.</p>`,
+  glyph:`<g fill="#fff"><rect x="15" y="9" width="5.2" height="5.2" rx="1.2" fill-opacity=".9"/><rect x="27" y="9" width="5.2" height="5.2" rx="1.2" fill-opacity=".9"/>`+
+    `<rect x="9" y="15" width="5.2" height="5.2" rx="1.2"/><rect x="15" y="15" width="5.2" height="5.2" rx="1.2"/><rect x="21" y="15" width="5.2" height="5.2" rx="1.2"/><rect x="27" y="15" width="5.2" height="5.2" rx="1.2"/><rect x="33" y="15" width="5.2" height="5.2" rx="1.2"/>`+
+    `<rect x="9" y="21" width="5.2" height="5.2" rx="1.2"/><rect x="15" y="21" width="5.2" height="5.2" rx="1.2"/><rect x="21" y="21" width="5.2" height="5.2" rx="1.2"/><rect x="27" y="21" width="5.2" height="5.2" rx="1.2"/><rect x="33" y="21" width="5.2" height="5.2" rx="1.2"/>`+
+    `<rect x="15" y="27" width="5.2" height="5.2" rx="1.2"/><rect x="21" y="27" width="5.2" height="5.2" rx="1.2"/><rect x="27" y="27" width="5.2" height="5.2" rx="1.2"/>`+
+    `<rect x="21" y="33" width="5.2" height="5.2" rx="1.2"/></g>`+
+    `<g fill="#fff" fill-opacity=".28"><rect x="21" y="9" width="5.2" height="5.2" rx="1.2"/><rect x="9" y="27" width="5.2" height="5.2" rx="1.2"/><rect x="33" y="27" width="5.2" height="5.2" rx="1.2"/><rect x="15" y="33" width="5.2" height="5.2" rx="1.2"/><rect x="27" y="33" width="5.2" height="5.2" rx="1.2"/><rect x="9" y="9" width="5.2" height="5.2" rx="1.2"/><rect x="33" y="9" width="5.2" height="5.2" rx="1.2"/><rect x="9" y="33" width="5.2" height="5.2" rx="1.2"/><rect x="33" y="33" width="5.2" height="5.2" rx="1.2"/></g>`,
+  label:d=>`${SZ[d]} × ${SZ[d]}`,
+  setup(ct){
+    CT=ct;if(ready)return;ready=true;
+    ct.sprite(`<symbol id="nono-fill" viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="3" fill="currentColor"/></symbol>
+<symbol id="nono-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></symbol>`);
+    ct.css(`.nono{--ngl:light-dark(#c6ceda,#2e3947);--nfill:light-dark(#2b3a4d,#b3c6dd);display:grid;grid-template-columns:var(--lw) repeat(var(--n),var(--cs));grid-template-rows:var(--th) repeat(var(--n),var(--cs))}
+.nono .cell{background:var(--tile);display:grid;place-items:center}
+.nono .cell.on{background:var(--nfill)}
+.nono .cell.x{color:var(--muted)}
+.nono .cell svg{width:58%;height:58%;pointer-events:none}
+.nono .nrw,.nono .ncl{font:600 var(--cf)/1 Outfit,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink);display:flex}
+.nono .nrw{justify-content:flex-end;align-items:center;padding-right:5px}
+.nono .nrw span{width:var(--cu);text-align:center}
+.nono .ncl{flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:5px}
+.nono .ncl span{height:calc(var(--cf)*1.12);display:grid;place-items:center}
+.nono .alt{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.nono .done{color:var(--muted);opacity:.45}
+.nono .bad{color:var(--err)}
+.nono .ngl{position:absolute;pointer-events:none}`);
+  },
+  gen:genNono,render:renderNono,fit:fitNono,won:wonNono,
+  finish:S=>{S.m=S.m.map(v=>v===1?1:2)}
+};
+(window.CTQ=window.CTQ||[]).push(['nonogramme',spec]);
+})();

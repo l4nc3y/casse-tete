@@ -1,0 +1,231 @@
+/* Casse-tête : Quatre en ligne (famille duel). 7 colonnes × 6 rangées, case i = rangée*7 + colonne, rangée 0 en haut.
+   Le joueur a les jetons jaunes (1) et commence, l'ordinateur les rouges (2).
+   État : S.st = {b:[42], turn, last, n (jetons posés), line (cases alignées), res (0 en cours, 1 gagné, 2 perdu, 3 nul)} */
+(()=>{
+let CT;
+const HUM=1,CPU=2,C=7,R=6,N=42,WIN=100000,STOP={};
+const LV={facile:'Facile',moyen:'Moyen',difficile:'Difficile',expert:'Expert'};
+const ORDER=[3,2,4,1,5,0,6],DRS=[0,1,1,1],DCS=[1,0,1,-1];
+/* fenêtres de 4 cases (69), à plat : WF[4w..4w+3] */
+const WF=[];
+for(let r=0;r<R;r++)for(let c=0;c<C;c++)for(let d=0;d<4;d++){
+  const er=r+3*DRS[d],ec=c+3*DCS[d];
+  if(er<0||er>=R||ec<0||ec>=C)continue;
+  for(let k=0;k<4;k++)WF.push((r+k*DRS[d])*C+c+k*DCS[d]);
+}
+const NW=WF.length/4;
+let nodes=0,deadline=0,timer=0,shownS=null,shownN=-1;
+
+function heights(b){const h=[];for(let c=0;c<C;c++){let r=R-1;while(r>=0&&b[r*C+c])r--;h.push(r)}return h}
+function landing(b,c){let r=R-1;while(r>=0&&b[r*C+c])r--;return r<0?-1:r*C+c}
+function winsAt(b,i,p){
+  const r0=(i/C)|0,c0=i%C;
+  for(let d=0;d<4;d++){
+    const dr=DRS[d],dc=DCS[d];let k=1,r=r0+dr,c=c0+dc;
+    while(r>=0&&r<R&&c>=0&&c<C&&b[r*C+c]===p){k++;r+=dr;c+=dc}
+    r=r0-dr;c=c0-dc;
+    while(r>=0&&r<R&&c>=0&&c<C&&b[r*C+c]===p){k++;r-=dr;c-=dc}
+    if(k>=4)return true;
+  }
+  return false;
+}
+/* cases de l'alignement gagnant passant par i (toutes directions de 4 et plus) */
+function lineAt(b,i,p){
+  const r0=(i/C)|0,c0=i%C,out=[];
+  for(let d=0;d<4;d++){
+    const dr=DRS[d],dc=DCS[d],cells=[i];
+    for(const s of [1,-1]){
+      let r=r0+dr*s,c=c0+dc*s;
+      while(r>=0&&r<R&&c>=0&&c<C&&b[r*C+c]===p){cells.push(r*C+c);r+=dr*s;c+=dc*s}
+    }
+    if(cells.length>=4)out.push(...cells);
+  }
+  return out.length?out:null;
+}
+
+/* ---------- évaluation par fenêtres de 4 (du point de vue de p) ---------- */
+function evalB(b,p){
+  const o=3-p;let s=0;
+  for(let w=0;w<NW;w++){
+    let a=0,z=0;
+    for(let k=w*4;k<w*4+4;k++){const v=b[WF[k]];if(v===p)a++;else if(v===o)z++}
+    if(a&&z)continue;
+    if(a)s+=a===3?50:a===2?10:1;
+    else if(z)s-=z===3?60:z===2?10:1;
+  }
+  for(let r=0;r<R;r++){const v=b[r*C+3];if(v===p)s+=6;else if(v===o)s-=6}
+  return s;
+}
+
+/* ---------- négamax alpha-bêta, coups depuis le centre ---------- */
+function nm(b,h,p,depth,alpha,beta,ply,filled){
+  if((++nodes&1023)===0&&Date.now()>deadline)throw STOP;
+  if(filled>=N)return 0;
+  for(let c=0;c<C;c++){
+    const r=h[c];if(r<0)continue;
+    const i=r*C+c;b[i]=p;const w=winsAt(b,i,p);b[i]=0;
+    if(w)return WIN-ply;
+  }
+  if(depth<=0)return evalB(b,p);
+  let best=-Infinity;
+  for(const c of ORDER){
+    const r=h[c];if(r<0)continue;
+    const i=r*C+c;b[i]=p;h[c]=r-1;
+    const v=-nm(b,h,3-p,depth-1,-beta,-alpha,ply+1,filled+1);
+    b[i]=0;h[c]=r;
+    if(v>best)best=v;
+    if(v>alpha)alpha=v;
+    if(alpha>=beta)break;
+  }
+  return best;
+}
+/* meilleure colonne pour p ; noise > 0 : fenêtre pleine à la racine et bruit ajouté (niveaux faibles) */
+function think(b0,p,maxD,budget,noise){
+  const b=b0.slice(),h=heights(b),cols=ORDER.filter(c=>h[c]>=0);
+  let filled=0;for(let i=0;i<N;i++)if(b[i])filled++;
+  if(cols.length<=1)return cols.length?cols[0]:-1;
+  for(const c of cols){const i=h[c]*C+c;b[i]=p;const w=winsAt(b,i,p);b[i]=0;if(w)return c}
+  let order=cols.slice(),best=order[0];
+  nodes=0;deadline=Date.now()+budget;
+  for(let d=1;d<=maxD;d++){
+    let a=-Infinity,bm=order[0];
+    try{
+      for(const c of order){
+        const r=h[c],i=r*C+c;b[i]=p;h[c]=r-1;
+        let v=-nm(b,h,3-p,d-1,-Infinity,noise?Infinity:-a,1,filled+1);
+        b[i]=0;h[c]=r;
+        if(noise)v+=Math.random()*noise;
+        if(v>a){a=v;bm=c}
+      }
+    }catch(e){if(e!==STOP)throw e;break}
+    best=bm;order=[bm,...order.filter(x=>x!==bm)];
+    if(Math.abs(a)>=WIN-100||d>=N-filled)break;
+  }
+  return best;
+}
+/* vrai si, après le jeton de p en colonne c, l'adversaire gagne au coup suivant */
+function oppWinsAfter(b,h,c,p){
+  const r=h[c],i=r*C+c,o=3-p;let bad=false;
+  b[i]=p;h[c]=r-1;
+  for(let c2=0;c2<C&&!bad;c2++){
+    const r2=h[c2];if(r2<0)continue;
+    const j=r2*C+c2;b[j]=o;if(winsAt(b,j,o))bad=true;b[j]=0;
+  }
+  b[i]=0;h[c]=r;
+  return bad;
+}
+function cpuPick(b0,diff){
+  const b=b0.slice(),h=heights(b),cols=ORDER.filter(c=>h[c]>=0);
+  if(!cols.length)return -1;
+  if(cols.length===1)return cols[0];
+  if(diff==='facile'){
+    const win=cols.find(c=>{const i=h[c]*C+c;b[i]=CPU;const w=winsAt(b,i,CPU);b[i]=0;return w});
+    if(win!==undefined&&Math.random()<.7)return win;
+    const safe=cols.filter(c=>!oppWinsAfter(b,h,c,CPU)),pool=safe.length?safe:cols;
+    return pool[Math.random()*pool.length|0];
+  }
+  if(diff==='moyen')return think(b0,CPU,4,400,6);
+  if(diff==='difficile')return think(b0,CPU,7,650,0);
+  return think(b0,CPU,18,650,0);
+}
+
+/* ---------- partie ---------- */
+const initSt=()=>({b:new Array(N).fill(0),turn:HUM,last:-1,n:0,line:[],res:0});
+function drop(st,i,p){
+  st.b[i]=p;st.last=i;st.n++;
+  const L=lineAt(st.b,i,p);
+  if(L){st.line=L;st.res=p}
+  else if(st.n>=N)st.res=3;
+  else st.turn=3-p;
+}
+function after(S){
+  CT.render();CT.save();
+  if(S.st.res){CT.check();return}
+  if(S.st.turn===CPU)cpuLater(S,450);
+}
+function cpuLater(S,ms){
+  clearTimeout(timer);CT.busy=true;
+  timer=setTimeout(()=>{
+    timer=0;
+    if(CT.S!==S||S.done||S.st.res||S.st.turn!==CPU){CT.busy=false;return}
+    const st=S.st,c=cpuPick(st.b,S.diff),i=c>=0?landing(st.b,c):-1;
+    if(i>=0)drop(st,i,CPU);else st.res=3;
+    CT.busy=false;
+    after(S);
+  },ms||450);
+}
+
+function render(S){
+  const st=S.st,my=!S.done&&!st.res&&st.turn===HUM;
+  const anim=shownS===S&&st.n>shownN;shownS=S;shownN=st.n;
+  const land=new Set();
+  if(my)for(let c=0;c<C;c++){const i=landing(st.b,c);if(i>=0)land.add(i)}
+  const line=new Set(st.line);
+  let h='';
+  for(let i=0;i<N;i++){
+    const r=(i/C)|0,c=i%C,v=st.b[i];let cl='cell',inner='';
+    if(v){inner=`<i class="t${v}"></i>`;if(anim&&i===st.last)cl+=' drop'}
+    else if(land.has(i)){cl+=' mv';inner='<b></b>'}
+    if(i===st.last&&v===CPU&&!st.res)cl+=' last';
+    if(line.size){if(line.has(i))cl+=' wl';else if(v)cl+=' dim'}
+    if(i===CT.flash)cl+=' flash';
+    h+=`<div class="${cl}" data-i="${i}" style="--r:${r};--d:${r+c}">${inner}</div>`;
+  }
+  CT.board.className='p4'+(S.done&&S.result==='win'?' won':'');CT.board.innerHTML=h;CT.flash=-1;
+  let t;
+  if(st.res===1)t='quatre alignés, vous gagnez';
+  else if(st.res===2)t='l’ordinateur aligne quatre';
+  else if(st.res===3)t='grille pleine, match nul';
+  else if(st.turn===CPU)t='l’ordinateur joue';
+  else t='à vous (jaune)';
+  CT.sub(`${LV[S.diff]||S.diff} · ${t}`);
+}
+
+const CSS=`
+.p4{display:grid;grid-template-columns:repeat(7,var(--cs));grid-auto-rows:var(--cs);gap:var(--g);padding:calc(var(--g)*2);border-radius:16px;background:light-dark(#343d78,#2a3166);box-shadow:inset 0 -4px 0 rgba(0,0,0,.2)}
+.p4 .cell{position:relative;display:grid;place-items:center;border-radius:50%;background:light-dark(#eef0f8,#0d101c);box-shadow:inset 0 2px 3px rgba(0,0,0,.28)}
+.p4 .cell i{width:86%;height:86%;border-radius:50%;pointer-events:none;position:relative}
+.p4 .t1{background:radial-gradient(circle at 35% 30%,#ffe08a,#e3a41c 66%);box-shadow:inset 0 0 0 calc(var(--cs)*.07) rgba(150,95,0,.22)}
+.p4 .t2{background:radial-gradient(circle at 35% 30%,#ff9a86,#cf3b30 66%);box-shadow:inset 0 0 0 calc(var(--cs)*.07) rgba(90,10,0,.22)}
+.p4 .mv b{width:22%;height:22%;border-radius:50%;background:light-dark(rgba(52,61,120,.35),rgba(197,203,239,.35));pointer-events:none}
+.p4 .last::after{content:"";position:absolute;left:42%;top:42%;width:16%;height:16%;border-radius:50%;background:rgba(255,255,255,.85);pointer-events:none}
+.p4 .wl i{box-shadow:0 0 0 calc(var(--cs)*.05) #fff,0 0 0 calc(var(--cs)*.1) light-dark(#121816,#ecf1ee)}
+.p4 .dim i{opacity:.4}
+.p4 .drop i{animation:p4d calc(150ms + var(--r) * 45ms) cubic-bezier(.45,0,.9,.6) both}
+@keyframes p4d{from{transform:translateY(calc(-1 * (var(--r) + 1) * (var(--cs) + var(--g)) - var(--g)))}}
+@media(prefers-reduced-motion:reduce){.p4 .drop i{animation:none}}`;
+
+const spec={
+  name:'Quatre en ligne',alias:'Alignez quatre jetons',fam:'duel',ord:2,pal:'basalt',versus:true,noun:'partie',
+  rule:'Faites tomber vos jetons dans les colonnes : le premier qui en aligne quatre gagne.',
+  rules:`<ul><li>Chacun à son tour fait tomber un jeton dans une colonne : il s’arrête sur la plus basse case libre.</li><li>Le premier qui aligne quatre jetons, en ligne, en colonne ou en diagonale, gagne.</li><li>Si la grille est pleine sans alignement, c’est un match nul.</li></ul><p>Vos jetons sont jaunes et vous commencez. Touchez n’importe quelle case d’une colonne pour y jouer : les petits points montrent où tombera le jeton. Le dernier jeton de l’ordinateur porte un point blanc.</p>`,
+  glyph:`<rect x="5" y="9" width="38" height="31" rx="6" fill="#fff" fill-opacity=".18"/><circle cx="12.5" cy="16.5" r="3.6" fill="#fff" fill-opacity=".3"/><circle cx="20.2" cy="16.5" r="3.6" fill="#fff" fill-opacity=".3"/><circle cx="27.8" cy="16.5" r="3.6" fill="#fff" fill-opacity=".3"/><circle cx="35.5" cy="16.5" r="3.6" fill="#fff" fill-opacity=".3"/><circle cx="12.5" cy="24.5" r="3.6" fill="#fff" fill-opacity=".3"/><circle cx="20.2" cy="24.5" r="3.6" fill="#fff" fill-opacity=".55"/><circle cx="27.8" cy="24.5" r="3.6" fill="#fff" fill-opacity=".3"/><circle cx="35.5" cy="24.5" r="3.6" fill="#fff" fill-opacity=".55"/><circle cx="12.5" cy="32.5" r="3.6" fill="#fff"/><circle cx="20.2" cy="32.5" r="3.6" fill="#fff"/><circle cx="27.8" cy="32.5" r="3.6" fill="#fff"/><circle cx="35.5" cy="32.5" r="3.6" fill="#fff"/>`,
+  setup(ct){CT=ct;ct.css(CSS)},
+  gen:()=>({v:1}),
+  init:()=>({st:initSt()}),
+  render,
+  fit(S,W,H){
+    const g=4,cs=Math.max(26,Math.min(68,Math.floor(Math.min((W-10*g)/C,(H-9*g)/R))));
+    CT.cs=cs;CT.board.style.cssText=`--cs:${cs}px;--g:${g}px`;
+  },
+  down(S,e){
+    const st=S.st;if(S.done||st.res||st.turn!==HUM)return;
+    const t=e.target.closest('[data-i]');if(!t)return;
+    const i=landing(st.b,(+t.dataset.i)%C);if(i<0)return;
+    CT.snap();drop(st,i,HUM);after(S);
+  },
+  hint(S){
+    const st=S.st;if(st.res||st.turn!==HUM)return false;
+    const c=think(st.b,HUM,12,350,0);
+    return c>=0?landing(st.b,c):false;
+  },
+  result(S){const r=S.st.res;return r===1?'win':r===2?'lose':r===3?'draw':null},
+  endText(S){const st=S.st;return st.res===3?'La grille est pleine, sans alignement.':`Partie jouée en ${Math.ceil(st.n/2)} coups.`},
+  afterUndo(S){shownS=S;shownN=S.st.n},
+  resumed(S){
+    clearTimeout(timer);timer=0;
+    if(!S.done&&!S.st.res&&S.st.turn===CPU)cpuLater(S,500);else CT.busy=false;
+  }
+};
+(window.CTQ=window.CTQ||[]).push(['puissance4',spec]);
+})();
