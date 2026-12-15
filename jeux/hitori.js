@@ -117,8 +117,8 @@ function genHitori(d){
     };
     for(let c=0;c<N;c++)if(black[c])reroll(c);
     for(let it=0;it<25&&!late();it++){
-      const r=hitoriSolve(n,num,2,maxNodes),p={n,num:num.slice(),sol:black.slice()};
-      if(!r.aborted&&r.sols.length===1)return p;
+      const r=hitoriSolve(n,num,2,maxNodes),u=!r.aborted&&r.sols.length===1,p={n,num:num.slice(),sol:black.slice(),uniq:u};
+      if(u)return p;
       if(!fallback)fallback=p;
       if(r.aborted)break;
       const alt=r.sols.find(s=>s.some((x,c)=>x!==black[c]));
@@ -180,6 +180,94 @@ function wonHitori(S){
   const st=hitoriState(S);
   return !st.bad.size&&!st.dup&&!st.split;
 }
+
+/* ---------- aide graduée ----------
+   Erreurs (si la solution est unique), puis sur l'état du joueur : case entourée dont les doublons sont à
+   noircir, paire de chiffres identiques côte à côte, chiffre pris en sandwich (A B A), voisine d'une case noire,
+   case qui couperait les blanches. Les cases à entourer ne sont proposées que si elles ont encore un doublon. */
+function hitoriExplain(S){
+  const {n,num,sol}=S.p,m=S.m,N=n*n,O=CT.nb(n).o;
+  if(S.p.uniq!==false){
+    const wrong=range(N).filter(c=>(m[c]===1&&!sol[c])||(m[c]===2&&sol[c]));
+    if(wrong.length)return CT.wrongHint(S,wrong,(S,c)=>CT.markPut(S,c));
+  }
+  const lines=[...range(n).map(r=>CT.rowCells(S,r)),...range(n).map(k=>CT.colCells(S,k))];
+  const lname=L=>L<n?`la <b>ligne ${L+1}</b>`:`la <b>colonne ${L-n+1}</b>`,word=L=>L<n?'ligne':'colonne';
+  const live=c=>lines[c/n|0].some(x=>x!==c&&num[x]===num[c]&&m[x]!==1)||lines[n+c%n].some(x=>x!==c&&num[x]===num[c]&&m[x]!==1);
+  const setTo=(cells,val)=>S=>{
+    const g=[];
+    for(const c of cells)if(S.m[c]!==val){g.push([c,S.m[c]]);S.m[c]=val}
+    if(!g.length)return -1;
+    CT.pushHist(g);return g[0][0];
+  };
+  /* 1. case entourée : ses doublons sont noirs */
+  for(let c=0;c<N;c++){
+    if(m[c]!==2)continue;
+    for(const L of [c/n|0,n+c%n]){
+      const t=lines[L].filter(x=>x!==c&&num[x]===num[c]&&m[x]===0);
+      if(!t.length)continue;
+      return{steps:[
+        {text:`Dans ${lname(L)}, une case entourée a un doublon encore indécis.`,zone:lines[L]},
+        {text:`Ce <b>${num[c]}</b> entouré reste blanc : tout autre ${num[c]} de la ${word(L)} serait un doublon, il faut le noircir.`,zone:lines[L],focus:[c,...t]}
+      ],apply:setTo(t,1),label:'Noircir'};
+    }
+  }
+  /* 2. deux chiffres identiques côte à côte */
+  for(let L=0;L<2*n;L++){
+    const cells=lines[L];
+    for(let j=0;j+1<n;j++){
+      const a=cells[j],b=cells[j+1];
+      if(num[a]!==num[b])continue;
+      const t=cells.filter(x=>x!==a&&x!==b&&num[x]===num[a]&&m[x]===0);
+      if(!t.length)continue;
+      return{steps:[
+        {text:`${lname(L).charAt(0).toUpperCase()+lname(L).slice(1)} contient deux chiffres identiques côte à côte.`,zone:cells},
+        {text:`Les deux <b>${num[a]}</b> voisins ne peuvent pas être noircis tous les deux (deux cases noires ne se touchent pas), ni rester blancs tous les deux (doublon) : l’un d’eux restera blanc. Tout autre ${num[a]} de la ${word(L)} est donc un doublon à noircir.`,zone:cells,focus:[a,b,...t]}
+      ],apply:setTo(t,1),label:'Noircir'};
+    }
+  }
+  /* 3. sandwich A B A : la case du milieu est blanche */
+  for(let L=0;L<2*n;L++){
+    const cells=lines[L];
+    for(let j=0;j+2<n;j++){
+      const a=cells[j],b=cells[j+1],c=cells[j+2];
+      if(num[a]!==num[c]||m[b]!==0||!live(b))continue;
+      return{steps:[
+        {text:`Dans ${lname(L)}, une case est prise entre deux chiffres identiques.`,zone:cells},
+        {text:`Les deux <b>${num[a]}</b> encadrent cette case : l’un d’eux au moins sera noirci. Si la case du milieu l’était aussi, deux cases noires se toucheraient : elle est donc blanche.`,zone:cells,focus:[a,b,c]}
+      ],apply:setTo([b],2),label:'Entourer la case'};
+    }
+  }
+  /* 4. voisine d'une case noire */
+  for(let c=0;c<N;c++){
+    if(m[c]!==1)continue;
+    const x=O[c].find(y=>m[y]===0&&live(y));
+    if(x===undefined)continue;
+    return{steps:[
+      {text:'Une case noire touche une case encore indécise qui a un doublon.',zone:[c,...O[c]]},
+      {text:'Deux cases noires ne se touchent jamais : cette voisine de la case noire est blanche. Entourez-la ; ses doublons deviendront à noircir.',zone:[c,...O[c]],focus:[x]}
+    ],apply:setTo([x],2),label:'Entourer la case'};
+  }
+  /* 5. case qui couperait les blanches */
+  const blk=m.map(x=>x===1?1:0),whole=connected(n,blk);
+  for(let c=0;c<N&&whole;c++){
+    if(m[c]!==0||!live(c)||O[c].some(y=>m[y]===1))continue;
+    blk[c]=1;const cut=!connected(n,blk);blk[c]=0;
+    if(!cut)continue;
+    return{steps:[
+      {text:'Une case indécise, si on la noircissait, couperait les cases blanches en plusieurs blocs.',zone:[c,...O[c]]},
+      {text:'Cette case : noircie, elle isolerait des cases blanches du reste de la grille. Elle est donc blanche.',zone:[c,...O[c]],focus:[c]}
+    ],apply:setTo([c],2),label:'Entourer la case'};
+  }
+  /* 6. piste générale */
+  const left=range(N).filter(c=>sol[c]&&m[c]!==1);
+  if(!left.length)return null;
+  const c=left[Math.random()*left.length|0],L=c/n|0;
+  return{steps:[
+    {text:`Pas de déduction simple. Cherchez dans ${lname(L)} un doublon dont une seule des cases peut être noircie sans toucher une autre case noire ni couper les cases blanches.`,zone:lines[L]},
+    {text:'Cette case est à noircir.',zone:lines[L],focus:[c]}
+  ],apply:S=>CT.markPut(S,c)};
+}
 const T='font-family="Outfit,system-ui,sans-serif" font-weight="600" text-anchor="middle"';
 
 const spec={
@@ -206,7 +294,7 @@ const spec={
 .hito .bad{background:color-mix(in srgb,var(--err) 22%,var(--tile));color:var(--err)}
 .hito .blk.bad{background:color-mix(in srgb,var(--err) 55%,var(--hblk));color:#fff}`);
   },
-  gen:genHitori,render:renderHitori,fit:fitHitori,won:wonHitori,
+  gen:genHitori,render:renderHitori,fit:fitHitori,won:wonHitori,explain:hitoriExplain,
   finish:S=>{S.m=S.m.map(v=>v===1?1:0)}
 };
 (window.CTQ=window.CTQ||[]).push(['hitori',spec]);

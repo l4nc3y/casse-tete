@@ -22,12 +22,18 @@
      act(S,nom,bouton) : boutons data-act="g" data-x="nom" des outils
      key(S,e) : clavier (facultatif)
      won(S) → booléen, ou result(S) → 'win' | 'lose' | 'draw' | null ; finish(S,res) : nettoyage à la fin
-     hint(S) → index de case à faire clignoter, true (fait) ou -1 / false (rien) ; absent : pas de bouton Indice
+     explain(S) → aide graduée (voir « aide graduée » plus bas) : {steps:[{text,zone,focus,selZone,selFocus},…], apply(S), label} ou null.
+       Étape 1 : où regarder et quelle règle appliquer, sans la réponse ; étape 2 (et 3) : plus précis (la case, le raisonnement) ;
+       apply : joue le coup comme hint. Ordre conseillé : d'abord les erreurs du joueur (CT.wrongHint), puis la déduction la plus simple.
+     hint(S) → joue un coup utile : index de case à faire clignoter, true (fait) ou -1 / false (rien). Sans explain, l'indice le joue
+       directement ; sans hint ni explain : pas de bouton Indice
      snapKeys : champs de S sauvés par CT.snap() pour Annuler (défaut ['st'])
    Jeux à marques : pens [[symbole,libellé],[symbole,libellé]], locked(S,c), counters (compteurs de ligne et colonne), toolsTop(S), afterTools(S) ; p.sol (0/1) sert à l'indice
    Jeux à chiffres : max, cellMax(S,c), peers(S,c), zone(S,c), bad(S,vals) → Set, cellExtra(S,c) → HTML ajouté dans la case ; p.n, p.reg, p.col, p.giv, p.sol
    Outils du moteur : CT.sub, CT.render, CT.tools, CT.save, CT.check, CT.end(res), CT.snap, CT.pushHist, CT.capture(e), CT.cellAt(e),
      CT.sheet(html,cls), CT.closeSheet, CT.blocked(texte), CT.tb(act,icône,libellé), CT.gb(nom,icône,libellé,actif), CT.cs, CT.flash, CT.busy, CT.S,
+     CT.digitPut(S,c[,v]), CT.markPut(S,c[,v]) (posent la solution, annulables, renvoient c), CT.wrongHint(S,cases,fix), CT.cellName(S,c),
+     CT.rowCells(S,r), CT.colCells(S,k), CT.closeHint,
      CT.board, CT.stage, CT.range, CT.shuffle, CT.pop, CT.fmt, CT.ic, CT.pic, CT.nb(n), CT.nbr(w,h), CT.regsOf, CT.colorRegions, CT.regConnected, CT.regSvg */
 (()=>{
 'use strict';
@@ -72,10 +78,11 @@ root.innerHTML=`<svg width="0" height="0" style="position:absolute" aria-hidden=
     <button class="ib" data-act="menu" aria-label="Menu">${ic('u-more')}</button>
   </header>
   <div class="stage" id="stage"><div id="board"></div><div class="gen" id="gen" hidden><div><div class="spin"></div>Préparation de la partie…</div></div></div>
+  <div class="hintbar gut" id="hintbar" hidden aria-live="polite"></div>
   <div class="tools gut" id="tools"></div>
 </section>
 <div class="shw" id="sheet" hidden></div>`;
-const home=$('#home'),game=$('#game'),board=$('#board'),stage=$('#stage'),tools=$('#tools'),shw=$('#sheet');
+const home=$('#home'),game=$('#game'),board=$('#board'),stage=$('#stage'),tools=$('#tools'),shw=$('#sheet'),hbar=$('#hintbar');
 const css=t=>{const s=document.createElement('style');s.textContent=t;(document.head||document.documentElement).appendChild(s)};
 const sprite=t=>$('#sprites').insertAdjacentHTML('beforeend',t);
 
@@ -177,7 +184,7 @@ function newGame(g,d){
     busy=false;$('#gen').hidden=true;
     if(view!=='game'||app.dataset.g!==g)return;
     if(!p){sub('Échec de la préparation, réessayez.');return}
-    S=Object.assign({g,diff:d,p,el:0,hints:0,hist:[],done:false,result:null},initState(G,p,d));
+    S=Object.assign({g,diff:d,p,el:0,hints:0,aides:0,hist:[],done:false,result:null},initState(G,p,d));
     db.cur[g]=S;saveDb();
     enterGame();
   },60);
@@ -185,8 +192,8 @@ function newGame(g,d){
 const app=root;
 function openGame(st){if(!GAMES[st.g])return;closeSheet();busy=false;$('#gen').hidden=true;S=st;showGame(st.g);enterGame()}
 function showGame(g){const G=GAMES[g];view='game';app.className=`pal-${G.pal||'forest'} gm-${g}`;app.dataset.g=g;home.hidden=true;game.hidden=false}
-function enterGame(){$('#gtitle').textContent=GAMES[S.g].name;renderTools();fit();resume();tick();const G=GAMES[S.g];if(G.resumed)G.resumed(S)}
-function goHome(){pause();save();view='home';game.hidden=true;home.hidden=false;app.className='';delete app.dataset.g;renderHome()}
+function enterGame(){closeHint();$('#gtitle').textContent=GAMES[S.g].name;renderTools();fit();resume();tick();const G=GAMES[S.g];if(G.resumed)G.resumed(S)}
+function goHome(){closeHint();pause();save();view='home';game.hidden=true;home.hidden=false;app.className='';delete app.dataset.g;renderHome()}
 function askNew(g,d){
   const cur=db.cur[g],G=GAMES[g];
   if(cur&&!cur.done&&hasProgress(cur))confirmSheet('Abandonner la partie en cours ?',`La partie de ${G.name} en niveau ${LL(G,cur.diff).toLowerCase()} sera remplacée.`,`Nouvelle ${noun(G)}`,()=>newGame(g,d),`pal-${G.pal}`);
@@ -195,7 +202,8 @@ function askNew(g,d){
 function restart(){
   if(busy)return; /* l'ordinateur joue : son coup différé viserait la partie remise à zéro */
   const G=GAMES[S.g];
-  Object.assign(S,{el:0,hints:0,hist:[],done:false,result:null},initState(G,S.p,S.diff));
+  closeHint();
+  Object.assign(S,{el:0,hints:0,aides:0,hist:[],done:false,result:null},initState(G,S.p,S.diff));
   tStart=0;db.cur[S.g]=S;resume();renderTools();fit();save();
   if(G.resumed)G.resumed(S);
 }
@@ -227,6 +235,7 @@ function render(){
   if(!S)return;const G=GAMES[S.g];
   try{G.render(S)}catch(e){console.error(e)}
   if(G.kind==='digit'||G.toolsLive)renderTools();
+  hintMarks();
 }
 
 /* ---------- jeux à marques ---------- */
@@ -301,10 +310,21 @@ function digitHint(S){
     const pk=wrong.length?wrong:empty;if(!pk.length)return -1;
     c=pk[Math.random()*pk.length|0];
   }
-  const v=sol[c],grp=[[c,S.m[c],S.notes[c]]];
+  return digitPut(S,c);
+}
+/* pose la valeur de la solution en c (jeux à chiffres), notes voisines nettoyées, annulable ; renvoie c */
+function digitPut(S,c,v){
+  const G=GAMES[S.g];if(v===undefined)v=S.p.sol[c];
+  const grp=[[c,S.m[c],S.notes[c]]];
   S.m[c]=v;S.notes[c]=0;
-  for(const x of G.peers(S,c))if(x!==c&&S.notes[x]&(1<<v)){grp.push([x,S.m[x],S.notes[x]]);S.notes[x]&=~(1<<v)}
+  if(v)for(const x of G.peers(S,c))if(x!==c&&S.notes[x]&(1<<v)){grp.push([x,S.m[x],S.notes[x]]);S.notes[x]&=~(1<<v)}
   pushHist(grp);S.sel=c;
+  return c;
+}
+/* pose la valeur de la solution en c (jeux à marques ou à cycle : S.m[c]=valeur), annulable ; renvoie c */
+function markPut(S,c,v){
+  if(v===undefined){const G=GAMES[S.g];v=G.kind==='mark'?(S.p.sol[c]?1:2):S.p.sol[c]}
+  pushHist([[c,S.m[c]]]);S.m[c]=v;
   return c;
 }
 
@@ -317,14 +337,73 @@ function undo(){
   if(G.afterUndo)G.afterUndo(S);
   render();renderTools();save();
 }
+/* ---------- aide graduée ----------
+   G.explain(S) → null, ou {steps:[étape,…], apply(S), label}
+   étape : {text (HTML court), zone:[cases data-i à teinter], focus:[cases data-i à cercler], selZone, selFocus (sélecteurs CSS dans le plateau)}
+   Les étapes vont de la piste la plus vague à la plus précise, sans donner la réponse ; apply joue le coup (dernier recours).
+   L'aide se ferme dès que la partie change (S[snapKeys] ou S.m / S.st). Seul « Montrer le coup » retire le record. */
+let HS=null;
+function sigOf(){
+  const G=GAMES[S.g],o=[];
+  for(const k of G.snapKeys||['m','st'])o.push(S[k]);
+  try{return JSON.stringify(o)}catch(e){return String(Math.random())}
+}
+function closeHint(){
+  HS=null;
+  if(!hbar.hidden){hbar.hidden=true;hbar.innerHTML=''}
+  board.querySelectorAll('.ct-hz,.ct-hc').forEach(e=>e.classList.remove('ct-hz','ct-hc'));
+}
+function hintMarks(){
+  board.querySelectorAll('.ct-hz,.ct-hc').forEach(e=>e.classList.remove('ct-hz','ct-hc'));
+  if(!HS)return;
+  if(!S||S.done||HS.S!==S||HS.sig!==sigOf()){closeHint();return}
+  const st=HS.steps[HS.i];if(!st)return;
+  const mark=(list,cl)=>{for(const c of list||[]){const e=board.querySelector(`[data-i="${c}"]`);if(e)e.classList.add(cl)}};
+  const markSel=(sel,cl)=>{if(sel)try{board.querySelectorAll(sel).forEach(e=>e.classList.add(cl))}catch(e){}};
+  mark(st.zone,'ct-hz');markSel(st.selZone,'ct-hz');
+  mark(st.focus,'ct-hc');markSel(st.selFocus,'ct-hc');
+}
+function showHint(){
+  const st=HS.steps[HS.i],n=HS.steps.length,more=HS.i<n-1;
+  hbar.innerHTML=`<div class="hbox"><div class="hb-top">${ic('u-bulb')}<div class="hb-txt">${n>1?`<span class="hb-n">Piste ${HS.i+1} sur ${n}</span>`:''}${st?st.text:''}</div><button class="hb-x" data-act="hint-close" aria-label="Fermer l’indice"><svg class="ic" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>
+    ${more||HS.apply?`<div class="hb-act">${more?'<button class="hbb" data-act="hint-more">Plus précis</button>':''}${HS.apply?`<button class="hbb pri" data-act="hint-apply">${HS.label||'Montrer le coup'}</button>`:''}</div>`:''}</div>`;
+  hbar.hidden=false;
+  hintMarks();
+}
 function hint(){
   if(!S||S.done||busy)return;
-  const G=GAMES[S.g];if(!G.hint)return;
-  const r=G.hint(S);
+  if(HS&&HS.S===S&&HS.sig===sigOf()){if(HS.i<HS.steps.length-1){HS.i++;showHint()}return}
+  const G=GAMES[S.g];
+  let h=null;
+  if(G.explain){try{h=G.explain(S)}catch(e){console.error(e);h=null}}
+  else if(G.hint)h={steps:[],apply:G.hint};
+  if(!h||(!h.steps||!h.steps.length)&&!h.apply){
+    HS={S,sig:sigOf(),i:0,steps:[{text:'Aucune piste trouvée pour l’instant.'}],apply:null};showHint();return;
+  }
+  if(!h.steps||!h.steps.length){HS=null;applyHint(h.apply);return}
+  S.aides=(S.aides||0)+1;
+  HS={S,sig:sigOf(),i:0,steps:h.steps,apply:h.apply||null,label:h.label};
+  showHint();save();
+}
+function applyHint(fn){
+  if(!S||S.done||busy||!fn)return;
+  closeHint();
+  let r=null;try{r=fn(S)}catch(e){console.error(e)}
   if(r===false||r===-1||r==null)return;
   S.hints++;if(typeof r==='number')flashC=r;
   render();renderTools();save();check();
 }
+/* aide toute faite pour des cases fausses (jeux à solution connue) : ligne, puis case, puis correction */
+function wrongHint(S,wrong,fix){
+  const w=S.p.w||S.p.n,c=wrong[0],r=c/w|0,n=wrong.length,row=range(w).map(k=>r*w+k);
+  return{steps:[
+    {text:n>1?`${n} cases sont fausses. Commencez par vérifier la <b>ligne ${r+1}</b>.`:`Une case est fausse dans la <b>ligne ${r+1}</b>.`,zone:row},
+    {text:'Cette case ne va pas avec la solution : ce qui y est posé doit changer.',zone:row,focus:[c]}
+  ],apply:S=>fix(S,c),label:'Corriger'};
+}
+const cellName=(S,c)=>{const w=S.p.w||S.p.n;return `ligne ${(c/w|0)+1}, colonne ${c%w+1}`};
+const rowCells=(S,r)=>{const w=S.p.w||S.p.n;return range(w).map(k=>r*w+k)};
+const colCells=(S,k)=>{const w=S.p.w||S.p.n,h=S.p.h||S.p.n;return range(h).map(r=>r*w+k)};
 function check(){
   if(!S||S.done)return;
   const G=GAMES[S.g];
@@ -335,7 +414,7 @@ function check(){
 function end(res){
   if(!S||S.done)return;
   const G=GAMES[S.g];
-  pause();S.done=true;S.result=res;
+  closeHint();pause();S.done=true;S.result=res;
   if(G.finish)try{G.finish(S,res)}catch(e){console.error(e)}
   const key=S.g+'-'+S.diff,t=Math.floor(S.el),prev=db.best[key];let rec=false;
   if(res==='win'){
@@ -359,7 +438,7 @@ function renderTools(){
     tools.innerHTML=`<div class="acts">${again}<button class="btn pri" data-act="sheet-new">${ic('u-new')}Nouvelle ${noun(G)}</button></div>`;
     return;
   }
-  const ub=tb('undo','u-undo','Annuler'),hb=G.hint?tb('hint','u-bulb','Indice'):'';
+  const ub=tb('undo','u-undo','Annuler'),hb=G.hint||G.explain?tb('hint','u-bulb','Indice'):'';
   if(G.tools){tools.innerHTML=G.tools(S,{undo:ub,hint:hb})}
   else if(G.kind==='mark'){
     const [a,b]=G.pens,k=hb?2:1;
@@ -404,9 +483,10 @@ function endSheet(t,rec,prev){
     if(G.versus){const w=db.wins[key]||0;msg=`${w} victoire${w>1?'s':''} en niveau ${lvl}.`}
     else{
       big=fmt(t);
-      if(S.hints)msg=`Avec ${S.hints} indice${S.hints>1?'s':''} : ce temps ne compte pas pour le record.`;
+      if(S.hints)msg=`${S.hints} coup${S.hints>1?'s':''} montré${S.hints>1?'s':''} par l’indice : ce temps ne compte pas pour le record.`;
       else if(rec)msg=prev?`Nouveau record en niveau ${lvl}. L’ancien était de ${fmt(prev)}.`:`Premier record en niveau ${lvl}.`;
       else msg=`Record en niveau ${lvl} : ${fmt(db.best[key])}.`;
+      if(!S.hints&&S.aides)msg+=` Pistes consultées : ${S.aides}.`;
     }
   }else if(S.result==='lose'){title=G.loseTitle||'Perdu';msg=G.loseText?G.loseText(S):''}
   else{title='Match nul'}
@@ -474,6 +554,9 @@ document.addEventListener('click',e=>{
     case 'undo':undo();break;
     case 'undo-close':closeSheet();undo();break;
     case 'hint':hint();break;
+    case 'hint-more':if(HS&&HS.i<HS.steps.length-1){HS.i++;showHint()}break;
+    case 'hint-apply':if(HS&&HS.apply)applyHint(HS.apply);break;
+    case 'hint-close':closeHint();break;
     case 'notes':if(S){S.notesMode=!S.notesMode;renderTools()}break;
     case 'erase':digitSet(0);break;
     case 'digit':digitSet(+b.dataset.v);break;
@@ -537,7 +620,8 @@ setInterval(tick,500);
 /* ---------- interface publique ---------- */
 Object.assign(CT,{$,range,shuffle,pop,fmt,ic,pic,DIFFS,css,sprite,nb,nbr,regsOf,colorRegions,regConnected,regSvg,
   board,stage,tools,sub,render,tools:renderTools,save,check,end,snap,pushHist,capture,cellAt,
-  sheet:openSheet,closeSheet,blocked,tb,gb,markHint,digitHint,digitWon,renderDigits,digVals,digitSet,LL,levels,GAMES});
+  sheet:openSheet,closeSheet,blocked,tb,gb,markHint,digitHint,digitWon,renderDigits,digVals,digitSet,LL,levels,GAMES,
+  digitPut,markPut,wrongHint,cellName,rowCells,colCells,closeHint});
 CT.toolsEl=tools;
 Object.defineProperty(CT,'S',{get:()=>S});
 Object.defineProperty(CT,'cs',{get:()=>CS,set:v=>{CS=v}});

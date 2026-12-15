@@ -187,10 +187,108 @@ function akWon(S){
   return true;
 }
 
+/* ---------- aide graduée ---------- */
+/* pose la valeur v sur plusieurs cases en un seul coup annulable ; renvoie la première */
+function akPut(S,cells,v){
+  const grp=cells.map(c=>[c,S.m[c]]);
+  for(const c of cells)S.m[c]=v;
+  CT.pushHist(grp);
+  return cells[0];
+}
+const pl=(k,s)=>k>1?s+'s':s;
+/* ordre : ampoules qui se voient, mur trop entouré, autres erreurs ; puis mur qui n'a plus que ses places,
+   mur complet (ou 0) dont les voisines restent libres, case dans l'ombre éclairable d'un seul endroit ;
+   sinon la case la plus contrainte et l'ampoule de la solution */
+function akExplain(S){
+  const {n,wall,num,sol}=S.p,N=n*n,m=S.m,vis=visOf(S.p),O=CT.nb(n).o;
+  const isB=c=>!wall[c]&&m[c]===1;
+  const around=w=>O[w].filter(y=>!wall[y]);
+  const nB=w=>around(w).filter(isB).length;
+  const seg=(a,b)=>{const lo=Math.min(a,b),hi=Math.max(a,b),st=(a/n|0)===(b/n|0)?1:n,o=[];for(let c=lo;c<=hi;c+=st)o.push(c);return o};
+  /* erreurs */
+  for(let c=0;c<N;c++)if(isB(c))for(const x of vis[c])if(isB(x)){
+    const bad=!sol[c]?c:!sol[x]?x:-1;
+    if(bad<0)continue;
+    const z=seg(c,x);
+    return{steps:[
+      {text:'Deux ampoules s’éclairent l’une l’autre : elles sont sur la même ligne ou la même colonne, sans mur entre elles. C’est interdit.',zone:z,focus:[c,x]},
+      {text:'Celle-ci est de trop.',zone:z,focus:[bad]}
+    ],apply:S=>CT.markPut(S,bad),label:'Corriger'};
+  }
+  for(let w=0;w<N;w++){
+    if(!wall[w]||num[w]<0||nB(w)<=num[w])continue;
+    const bs=around(w).filter(isB),bad=bs.find(c=>!sol[c]);
+    if(bad===undefined)continue;
+    const z=[w,...around(w)];
+    return{steps:[
+      {text:`Ce mur porte le chiffre <b>${num[w]}</b>, mais ${bs.length} ${pl(bs.length,'ampoule')} le ${bs.length>1?'touchent':'touche'}.`,zone:z,focus:[w]},
+      {text:'Celle-ci est de trop.',zone:z,focus:[bad]}
+    ],apply:S=>CT.markPut(S,bad),label:'Corriger'};
+  }
+  const wrong=range(N).filter(c=>!wall[c]&&((m[c]===1&&!sol[c])||(m[c]===2&&sol[c])));
+  if(wrong.length)return CT.wrongHint(S,wrong,(S,c)=>CT.markPut(S,c));
+  /* état : cases éclairées, places encore possibles pour une ampoule */
+  const lit=new Uint8Array(N);
+  for(let c=0;c<N;c++)if(isB(c)){lit[c]=1;for(const x of vis[c])lit[x]=1}
+  const sat=w=>num[w]>=0&&nB(w)>=num[w];
+  const cand=c=>!wall[c]&&m[c]===0&&!lit[c]&&!O[c].some(w=>wall[w]&&sat(w));
+  /* mur qui n'a plus que juste assez de places */
+  for(let w=0;w<N;w++){
+    if(!wall[w]||num[w]<0)continue;
+    const need=num[w]-nB(w);if(need<=0)continue;
+    const fr=around(w).filter(cand);
+    if(fr.length!==need)continue;
+    const z=[w,...around(w)];
+    return{steps:[
+      {text:'Regardez ce mur chiffré : comptez les ampoules qui lui manquent et les places où elles peuvent encore aller.',zone:z,focus:[w]},
+      {text:`Il lui manque <b>${need}</b> ${pl(need,'ampoule')} et il ne reste que ${need} ${pl(need,'place')} ${pl(need,'possible')} autour de lui ; les autres voisines sont des murs, déjà éclairées, marquées d’un point ou interdites par un autre mur. ${need>1?'Toutes reçoivent':'Elle reçoit'} une ampoule.`,zone:z,focus:fr}
+    ],apply:S=>akPut(S,fr,1)};
+  }
+  /* mur qui a déjà son compte (ou mur 0) : ses voisines libres n'auront pas d'ampoule */
+  for(let w=0;w<N;w++){
+    if(!wall[w]||!sat(w))continue;
+    const fr=around(w).filter(c=>m[c]===0&&!lit[c]);
+    if(!fr.length)continue;
+    const z=[w,...around(w)];
+    const t=num[w]===0?'Un mur marqué <b>0</b> ne touche aucune ampoule.':`Ce mur a déjà ses <b>${num[w]}</b> ${pl(num[w],'ampoule')}.`;
+    return{steps:[
+      {text:'Regardez ce mur chiffré et comptez les ampoules qui le touchent déjà. Que peut-on dire de ses voisines encore libres ?',zone:z,focus:[w]},
+      {text:`${t} Ses voisines encore libres ne peuvent donc pas recevoir d’ampoule : marquez-les d’un point.`,zone:z,focus:fr}
+    ],apply:S=>akPut(S,fr,2),label:'Marquer les points'};
+  }
+  /* case dans l'ombre : d'où peut-elle encore être éclairée ? */
+  let best=null;
+  for(let u=0;u<N;u++){
+    if(wall[u]||lit[u])continue;
+    const src=[];
+    if(cand(u))src.push(u);
+    for(const x of vis[u])if(cand(x))src.push(x);
+    if(!src.length)continue;
+    if(!best||src.length<best.src.length)best={u,src};
+    if(src.length===1)break;
+  }
+  if(!best)return null;
+  const {u,src}=best,line=[u,...vis[u]];
+  if(src.length===1){
+    const s=src[0];
+    return{steps:[
+      {text:'Une case encore dans l’ombre ne peut plus être éclairée que d’un seul endroit. Rappel : une ampoule éclaire toute sa ligne et toute sa colonne, jusqu’au premier mur.',zone:line},
+      {text:'Cette case doit être éclairée. Dans sa ligne et sa colonne, les autres places sont exclues : déjà éclairées, marquées d’un point ou à côté d’un mur qui a son compte.',zone:line,focus:[u]},
+      {text:s===u?'Il ne reste qu’elle-même : elle reçoit l’ampoule.':'Il ne reste que cette case : l’ampoule va ici.',zone:line,focus:[s]}
+    ],apply:S=>akPut(S,[s],1)};
+  }
+  const s=src.find(c=>sol[c]);
+  if(s===undefined)return null;
+  return{steps:[
+    {text:'Pas de déduction immédiate. Prenez cette case dans l’ombre et listez les endroits d’où elle peut être éclairée ; essayez-en un et voyez s’il mène à une contradiction.',zone:line,focus:[u]},
+    {text:`Elle peut être éclairée depuis ${src.length} endroits. Le bon est celui-ci.`,zone:line,focus:[s]}
+  ],apply:S=>akPut(S,[s],1)};
+}
+
 const akari={
   name:'Akari',alias:'Éclairage',fam:'grilles',ord:11,pal:'ochre',kind:'mark',pens:[['ak-bulb','Ampoule'],['ak-dot','Point']],
   rule:'Placez des ampoules pour éclairer toutes les cases blanches. Deux ampoules ne s’éclairent jamais.',
-  rules:`<ul><li>Une ampoule éclaire sa case et, en ligne droite, toute sa ligne et toute sa colonne, jusqu’au premier mur.</li><li>Toutes les cases blanches doivent être éclairées.</li><li>Deux ampoules ne s’éclairent jamais l’une l’autre.</li><li>Le chiffre d’un mur indique combien d’ampoules le touchent, en haut, en bas, à gauche ou à droite. Un mur sans chiffre en touche autant qu’on veut.</li></ul><p>Touchez une case pour y poser une ampoule, encore une fois pour l’enlever. Outil Point : marquez les cases sans ampoule, en glissant le doigt pour aller plus vite. Les ampoules qui se voient et les murs qui ont trop d’ampoules passent en rouge ; un mur satisfait pâlit.</p>`,
+  rules:`<ul><li>Une ampoule éclaire sa case et, en ligne droite, toute sa ligne et toute sa colonne, jusqu’au premier mur.</li><li>Toutes les cases blanches doivent être éclairées.</li><li>Deux ampoules ne s’éclairent jamais l’une l’autre.</li><li>Le chiffre d’un mur indique combien d’ampoules le touchent, en haut, en bas, à gauche ou à droite. Un mur sans chiffre en touche autant qu’on veut.</li></ul><p>Touchez une case pour y poser une ampoule, encore une fois pour l’enlever. Outil Point : marquez les cases sans ampoule, en glissant le doigt pour aller plus vite. Les ampoules qui se voient et les murs qui ont trop d’ampoules passent en rouge ; un mur satisfait pâlit. Indice : une piste d’abord, puis une piste plus précise ; « Montrer le coup » le joue.</p>`,
   glyph:`<rect x="5" y="5" width="17" height="17" rx="3.5" fill="#fff"/><text x="13.5" y="18" font-size="12" ${TF} fill="var(--field)">1</text><path d="M32 17a8 8 0 0 0-4.7 14.5c.8.6 1.2 1.4 1.2 2.3V35h7v-1.2c0-.9.4-1.7 1.2-2.3A8 8 0 0 0 32 17z" fill="#fff"/><path d="M29 38.5h6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M32 8.5v3.2M44.5 25h-3.2M19.5 25h3.2M41 15.5l-2.3 2.3" stroke="#fff" stroke-opacity=".6" stroke-width="2.4" stroke-linecap="round"/>`,
   label:d=>`${SZ[d]} × ${SZ[d]}`,
   setup(ct){
@@ -209,7 +307,7 @@ const akari={
 .akari .bulb.bad svg{--gold:var(--err);--gold2:color-mix(in srgb,var(--err) 65%,#000)}
 .akari .dot i{width:16%;height:16%;border-radius:50%;background:var(--muted);opacity:.75}`);
   },
-  gen:akGen,locked:(S,c)=>!!S.p.wall[c],render:akRender,won:akWon,
+  gen:akGen,locked:(S,c)=>!!S.p.wall[c],render:akRender,won:akWon,explain:akExplain,
   finish:S=>{S.m=S.m.map(v=>v===1?1:0)}
 };
 (window.CTQ=window.CTQ||[]).push(['akari',akari]);

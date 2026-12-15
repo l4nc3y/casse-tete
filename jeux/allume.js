@@ -40,6 +40,42 @@ function solve(n,l){
 }
 function press(n,l,c){const O=CT.nb(n).o;l[c]^=1;for(const y of O[c])l[y]^=1}
 
+/* ---------- aide graduée : méthode « éteindre ligne par ligne » ----------
+   Toucher la case sous une case allumée l'éteint sans toucher aux lignes du dessus. Quand seule la
+   dernière ligne reste allumée, certaines cases de la première ligne (trouvées par essai des 2^n choix,
+   puis descente simulée) règlent ce reste. */
+function chaseMask(n,l){
+  let best=null;
+  for(let mask=0;mask<(1<<n);mask++){
+    const x=l.slice();
+    for(let k=0;k<n;k++)if(mask>>k&1)press(n,x,k);
+    for(let r=0;r<n-1;r++)for(let k=0;k<n;k++)if(x[r*n+k])press(n,x,(r+1)*n+k);
+    if(x.some(Boolean))continue;
+    const cells=range(n).filter(k=>mask>>k&1);
+    if(!best||cells.length<best.length)best=cells;
+  }
+  return best;
+}
+function explain(S){
+  const n=S.p.n,l=S.st.l;
+  let r=-1;
+  for(let i=0;i<n-1&&r<0;i++)for(let k=0;k<n;k++)if(l[i*n+k]){r=i;break}
+  if(r>=0){
+    const row=CT.rowCells(S,r),c=row.find(x=>l[x]),below=c+n;
+    return{steps:[
+      {text:`Méthode : éteignez la grille ligne par ligne, de haut en bas. La <b>ligne ${r+1}</b> est la première qui a encore des cases allumées.`,zone:row},
+      {text:'Cette case est allumée. Quelle case toucher pour l’éteindre sans rallumer les lignes du dessus ?',zone:row,focus:[c]},
+      {text:'Touchez la case juste en dessous : elle inverse la case allumée et ne touche à aucune ligne plus haute.',zone:[c],focus:[below]}
+    ],apply:S=>{CT.snap();press(n,S.st.l,below);S.st.n++;return below},label:'Toucher cette case'};
+  }
+  const m=chaseMask(n,l);
+  if(!m||!m.length)return null;
+  return{steps:[
+    {text:'Il ne reste des cases allumées que sur la dernière ligne. Astuce : on touche certaines cases de la <b>première ligne</b>, puis on refait la descente ligne par ligne.',zone:CT.rowCells(S,n-1)},
+    {text:`Touchez ${m.length>1?'les cases cerclées':'la case cerclée'} de la première ligne, puis éteignez de nouveau ligne par ligne, de haut en bas : la dernière ligne s’éteindra en même temps.`,zone:CT.rowCells(S,0),focus:m}
+  ],apply:S=>{CT.snap();for(const c of m){press(n,S.st.l,c);S.st.n++}return m[0]},label:m.length>1?'Toucher ces cases':'Toucher cette case'};
+}
+
 function render(S){
   const {n}=S.p,l=S.st.l;let o='';
   for(let c=0;c<n*n;c++){
@@ -56,7 +92,7 @@ const spec={
   name:'Allume-tout',alias:'Éteindre la grille',fam:'petits',ord:3,pal:'ochre',noun:'partie',
   label:d=>`${SZ[d][0]} × ${SZ[d][0]}`,
   rule:'Toucher une case inverse elle et ses quatre voisines. Éteignez toute la grille.',
-  rules:`<ul><li>Toucher une case l’allume si elle est éteinte, l’éteint si elle est allumée.</li><li>Ses voisines du haut, du bas, de gauche et de droite s’inversent en même temps.</li><li>Le but est d’éteindre toutes les cases.</li></ul><p>L’ordre des touchers ne compte pas, et toucher deux fois la même case revient à ne rien faire. L’indice fait clignoter une case à toucher pour la solution la plus courte.</p>`,
+  rules:`<ul><li>Toucher une case l’allume si elle est éteinte, l’éteint si elle est allumée.</li><li>Ses voisines du haut, du bas, de gauche et de droite s’inversent en même temps.</li><li>Le but est d’éteindre toutes les cases.</li></ul><p>L’ordre des touchers ne compte pas, et toucher deux fois la même case revient à ne rien faire. L’indice enseigne la méthode « ligne par ligne » : d’abord la ligne à traiter, puis la case à toucher.</p>`,
   glyph:`<rect x="5" y="5" width="11" height="11" rx="3" fill="#fff" fill-opacity=".3"/><rect x="18.5" y="5" width="11" height="11" rx="3" fill="#fff"/><rect x="32" y="5" width="11" height="11" rx="3" fill="#fff" fill-opacity=".3"/><rect x="5" y="18.5" width="11" height="11" rx="3" fill="#fff"/><rect x="18.5" y="18.5" width="11" height="11" rx="3" fill="#fff"/><rect x="32" y="18.5" width="11" height="11" rx="3" fill="#fff"/><rect x="5" y="32" width="11" height="11" rx="3" fill="#fff" fill-opacity=".3"/><rect x="18.5" y="32" width="11" height="11" rx="3" fill="#fff"/><rect x="32" y="32" width="11" height="11" rx="3" fill="#fff" fill-opacity=".3"/>`,
   setup(ct){
     CT=ct;
@@ -93,12 +129,7 @@ const spec={
     CT.snap();press(S.p.n,S.st.l,c);S.st.n++;
     CT.render();CT.save();CT.check();
   },
-  hint(S){
-    const s=solve(S.p.n,S.st.l);if(!s)return -1;
-    const pk=[];s.forEach((v,c)=>{if(v)pk.push(c)});
-    if(!pk.length)return -1;
-    return pk[Math.random()*pk.length|0];
-  },
+  explain,
   won:S=>S.st.l.every(v=>!v)
 };
 (window.CTQ=window.CTQ||[]).push(['allume',spec]);

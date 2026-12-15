@@ -119,8 +119,8 @@ function genNono(d){
     for(let fix=0;fix<15&&!late();fix++){
       const {rows,cols}=cluesOf(n,sol);
       const r=lineSolve(n,rows,cols);
-      if(r.ok)return{n,sol:sol.slice(),rows,cols};
-      if(!fallback)fallback={n,sol:sol.slice(),rows,cols};
+      if(r.ok)return{n,sol:sol.slice(),rows,cols,uniq:true};
+      if(!fallback)fallback={n,sol:sol.slice(),rows,cols,uniq:false};
       const und=range(N).filter(c=>!r.v[c]);
       if(!und.length)break;
       const c=und[Math.random()*und.length|0];
@@ -184,6 +184,97 @@ function wonNono(S){
   return L.every((cells,i)=>lineSt(S.m,cells,cl[i])==='done');
 }
 
+/* ---------- aide graduée ----------
+   Erreurs (si la solution est unique), puis, sur l'état du joueur, la ligne qui apprend quelque chose avec
+   l'explication la plus simple : ligne déjà complète (croix), blocs qui remplissent toute la ligne,
+   chevauchement d'un long bloc, puis déduction générale du solveur ligne par ligne. */
+const putMarks=(fill,blank)=>S=>{
+  const g=[];
+  for(const c of fill)if(S.m[c]!==1){g.push([c,S.m[c]]);S.m[c]=1}
+  for(const c of blank)if(S.m[c]!==2){g.push([c,S.m[c]]);S.m[c]=2}
+  if(!g.length)return -1;
+  CT.pushHist(g);return g[0][0];
+};
+function nonoExplain(S){
+  const {n,sol,rows,cols}=S.p,m=S.m,N=n*n,L=lines(n),clues=[...rows,...cols];
+  if(S.p.uniq!==false){
+    const wrong=range(N).filter(c=>(m[c]===1&&!sol[c])||(m[c]===2&&sol[c]));
+    if(wrong.length)return CT.wrongHint(S,wrong,(S,c)=>CT.markPut(S,c));
+  }
+  const v=Int8Array.from(m.map(x=>x===1?1:x===2?2:0));
+  let best=null;
+  const better=(a,b)=>{
+    if(!b)return true;
+    if(a.type!==b.type)return a.type<b.type;
+    return a.fill.length+a.blank.length>b.fill.length+b.blank.length;
+  };
+  for(let i=0;i<2*n;i++){
+    const cells=L[i],clue=clues[i],len=cells.length,unk=cells.filter(c=>!v[c]);
+    if(!unk.length)continue;
+    const k=clue.length,tot=sum(clue)+Math.max(0,k-1),r=runs(cells.map(c=>v[c]===1));
+    let cand=null;
+    if(r.length===k&&r.every((x,j)=>x===clue[j]))cand={type:0,i,fill:[],blank:unk};
+    else if(k&&tot===len){
+      const pat=[];clue.forEach((x,j)=>{for(let q=0;q<x;q++)pat.push(1);if(j<k-1)pat.push(0)});
+      cand={type:1,i,fill:unk.filter(c=>pat[cells.indexOf(c)]===1),blank:unk.filter(c=>pat[cells.indexOf(c)]===0)};
+    }else{
+      const slack=len-tot,ov=[],blocks=[];let pos=0;
+      for(let j=0;j<k;j++){
+        const bl=clue[j];
+        if(bl>slack){
+          const nw=[];for(let q=pos+slack;q<pos+bl;q++)if(!v[cells[q]])nw.push(cells[q]);
+          if(nw.length){ov.push(...nw);blocks.push({len:bl,pos,slack})}
+        }
+        pos+=bl+1;
+      }
+      if(ov.length)cand={type:2,i,fill:ov,blank:[],blocks};
+      else{
+        const w=v.slice(),res=solveLine(w,cells,clue);
+        if(res===false)cand={type:-1,i,fill:[],blank:[]};
+        else if(res>0)cand={type:3,i,fill:unk.filter(c=>w[c]===1),blank:unk.filter(c=>w[c]===2)};
+      }
+    }
+    if(cand&&better(cand,best))best=cand;
+  }
+  if(best){
+    const i=best.i,row=i<n,idx=row?i:i-n,cells=L[i],clue=clues[i];
+    const name=`la <b>${row?'ligne':'colonne'} ${idx+1}</b>`,Name=name.charAt(0).toUpperCase()+name.slice(1);
+    const sel=row?`[data-row="${idx}"]`:`[data-col="${idx}"]`,word=row?'ligne':'colonne';
+    const ct=clue.length?clue.join(' '):'0',targets=[...best.fill,...best.blank];
+    const apply=putMarks(best.fill,best.blank);
+    if(best.type===-1)return{steps:[
+      {text:`${Name} ne peut plus être juste : ses cases noires et ses croix ne permettent plus de placer les blocs ${ct}.`,zone:cells,selZone:sel}
+    ]};
+    if(best.type===0)return{steps:[
+      {text:clue.length?`${Name} a déjà tous ses blocs (${ct}).`:`${Name} porte un <b>0</b> : elle ne contient aucune case noire.`,zone:cells,selZone:sel},
+      {text:`Ses cases restantes sont donc blanches : marquez-les d’une croix (toucher les nombres de la ${word} le fait d’un coup).`,zone:cells,focus:best.blank,selZone:sel}
+    ],apply,label:'Poser les croix'};
+    if(best.type===1)return{steps:[
+      {text:`Regardez ${name} : additionnez ses blocs (${ct}) et les cases blanches obligatoires entre eux.`,zone:cells,selZone:sel},
+      {text:`${sum(clue)} cases noires + ${clue.length-1} séparation${clue.length>2?'s':''} = ${cells.length} : les blocs prennent toute la ${word}, il n’y a qu’une façon de les placer.`,zone:cells,focus:targets,selZone:sel}
+    ],apply};
+    if(best.type===2){
+      const b=best.blocks[0],a0=b.pos+1,b0=b.pos+b.len,a1=a0+b.slack,b1=b0+b.slack;
+      const [deb,fin]=row?['tout à gauche','tout à droite']:['tout en haut','tout en bas'];
+      return{steps:[
+        {text:`Dans ${name}, un bloc est si long qu’il recouvre forcément certaines cases, où qu’on le place.`,zone:cells,selZone:sel},
+        {text:`Le bloc de <b>${b.len}</b> : poussé ${deb}, il occupe les cases ${a0} à ${b0} ; poussé ${fin}, les cases ${a1} à ${b1}. Les cases ${a1} à ${b0} sont noires dans les deux cas${best.blocks.length>1?' (même raisonnement pour un autre bloc de la '+word+')':''}.`,zone:cells,focus:best.fill,selZone:sel}
+      ],apply,label:'Noircir ces cases'};
+    }
+    return{steps:[
+      {text:`${Name} permet une déduction, en tenant compte des cases déjà noircies et des croix.`,zone:cells,selZone:sel},
+      {text:`Essayez de placer les blocs ${ct} de toutes les façons compatibles avec ce qui est déjà marqué : les cases cerclées sont ${best.fill.length&&best.blank.length?'noires (ou blanches) dans toutes ces façons':best.fill.length?'noires dans toutes ces façons':'blanches dans toutes ces façons'}.`,zone:cells,focus:targets,selZone:sel}
+    ],apply};
+  }
+  const left=range(N).filter(c=>(sol[c]&&m[c]!==1)||(!sol[c]&&m[c]===0));
+  if(!left.length)return null;
+  const c=left.find(x=>sol[x])??left[0];
+  return{steps:[
+    {text:'Pas de déduction sur une seule ligne : croisez les nombres d’une ligne et d’une colonne.'},
+    {text:`Cette case est ${sol[c]?'noire':'blanche'} dans la solution.`,focus:[c]}
+  ],apply:S=>CT.markPut(S,c)};
+}
+
 const spec={
   name:'Nonogramme',alias:'Picross',fam:'grilles',ord:7,pal:'slate',kind:'mark',
   pens:[['nono-fill','Noircir'],['nono-x','Croix']],
@@ -215,7 +306,7 @@ const spec={
 .nono .bad{color:var(--err)}
 .nono .ngl{position:absolute;pointer-events:none}`);
   },
-  gen:genNono,render:renderNono,fit:fitNono,won:wonNono,
+  gen:genNono,render:renderNono,fit:fitNono,won:wonNono,explain:nonoExplain,
   finish:S=>{S.m=S.m.map(v=>v===1?1:2)}
 };
 (window.CTQ=window.CTQ||[]).push(['nonogramme',spec]);

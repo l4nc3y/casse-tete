@@ -209,7 +209,8 @@ function render(S){
   CT.sub(`${lvl(S)} · ${left} mine${Math.abs(left)>1?'s':''} restante${Math.abs(left)>1?'s':''}`);
 }
 
-function hint(S){
+/* dernier recours : découvre une case sûre (déductible si possible, sinon proche de la zone ouverte) */
+function safeGuess(S){
   const st=S.st;if(!st.mines)return -1;
   const {w,h,M}=S.p,N=w*h,A=CT.nbr(w,h).a,mine=mineArr(S),num=counts(w,h,mine);
   const s=new Int8Array(N);for(let c=0;c<N;c++)if(st.c[c]===1)s[c]=1;
@@ -231,10 +232,120 @@ function hint(S){
   return c;
 }
 
+/* ---------- aide graduée ----------
+   Les drapeaux faux sont signalés d'abord ; ensuite tous les drapeaux sont justes et comptent comme mines sûres.
+   findFact cherche la déduction la plus simple sur ce que voit le joueur : règle simple d'un chiffre,
+   puis paire de chiffres qui se partagent des cases cachées, puis compte total. */
+const openApply=cells=>S=>{
+  const mine=mineArr(S),num=counts(S.p.w,S.p.h,mine);
+  CT.snap();
+  for(const x of cells){if(S.st.c[x]===2)S.st.c[x]=0;openAt(S,x,mine,num);if(S.st.boom>=0)break}
+  return cells[0];
+};
+const flagApply=cells=>S=>{CT.snap();for(const x of cells)if(S.st.c[x]===0)S.st.c[x]=2;return cells[0]};
+const pl=(n,m)=>`${n} ${m}${n>1?'s':''}`;
+function findFact(S){
+  const {w,h,M}=S.p,N=w*h,A=CT.nbr(w,h).a,s=S.st.c,num=counts(w,h,mineArr(S));
+  const facts=[],cons=[];
+  for(let c=0;c<N;c++){
+    if(s[c]!==1)continue;
+    const u=[],kn=[];
+    for(const y of A[c]){if(s[y]===0)u.push(y);else if(s[y]===2)kn.push(y)}
+    if(!u.length)continue;
+    const r=num[c]-kn.length;
+    if(r===0)facts.push({rule:'zero',a:c,kn,safes:u,mines:[]});
+    else if(r===u.length)facts.push({rule:'full',a:c,kn,r,safes:[],mines:u});
+    else if(r>0)cons.push({c,u,r});
+  }
+  const f0=facts.find(f=>f.safes.length)||facts[0];
+  if(f0)return{f:f0,num};
+  let pf=null;
+  for(let i=0;i<cons.length;i++)for(let j=0;j<cons.length;j++){
+    if(i===j)continue;
+    const a=cons[i],b=cons[j];
+    if(!a.u.some(x=>b.u.includes(x)))continue;
+    const oa=a.u.filter(x=>!b.u.includes(x));
+    if(a.r-b.r!==oa.length)continue;
+    const ob=b.u.filter(x=>!a.u.includes(x));
+    if(!oa.length&&!ob.length)continue;
+    const f={rule:'pair',a:a.c,b:b.c,ra:a.r,rb:b.r,ua:a.u,ub:b.u,safes:ob,mines:oa};
+    if(ob.length)return{f,num};
+    if(!pf)pf=f;
+  }
+  if(pf)return{f:pf,num};
+  let fl=0;const unk=[];
+  for(let c=0;c<N;c++){if(s[c]===2)fl++;else if(s[c]===0)unk.push(c)}
+  if(unk.length){
+    const rm=M-fl;
+    if(rm===0)return{f:{rule:'count',safes:unk,mines:[]},num};
+    if(rm===unk.length)return{f:{rule:'count',safes:[],mines:unk},num};
+  }
+  return null;
+}
+function explain(S){
+  const st=S.st,{w,h}=S.p,N=w*h,A=CT.nbr(w,h).a;
+  if(!st.mines)return{steps:[{text:'Touchez n’importe quelle case pour commencer : la première case touchée et ses voisines ne sont jamais minées.'}]};
+  const mine=mineArr(S),wrong=[];
+  for(let c=0;c<N;c++)if(st.c[c]===2&&!mine[c])wrong.push(c);
+  if(wrong.length){
+    const c=wrong[0],r0=c/w|0,k0=c%w,box=[],n=wrong.length;
+    for(let r=Math.max(0,r0-2);r<=Math.min(h-1,r0+2);r++)for(let k=Math.max(0,k0-2);k<=Math.min(w-1,k0+2);k++)box.push(r*w+k);
+    return{steps:[
+      {text:n>1?`${n} drapeaux sont mal placés. L’un d’eux est dans cette zone.`:'Un drapeau est mal placé dans cette zone : il n’y a pas de mine dessous.',zone:box},
+      {text:'Ce drapeau-ci est faux. Retirez-le, puis reprenez le raisonnement à partir des chiffres voisins.',zone:box,focus:[c]}
+    ],apply:S=>{CT.snap();S.st.c[c]=0;return c},label:'Retirer le drapeau'};
+  }
+  const res=findFact(S);
+  if(!res)return{steps:[{text:'Aucune déduction sûre n’est possible ici : il faudrait deviner. « Montrer une case sûre » en découvre une sans risque.'}],apply:safeGuess,label:'Montrer une case sûre'};
+  const {f,num}=res,near=c=>[c,...A[c]];
+  const flagLabel=n=>n>1?'Poser les drapeaux':'Poser le drapeau';
+  if(f.rule==='zero'){
+    const a=f.a,n=num[a],k=f.kn.length,z=near(a);
+    if(!n)return{steps:[{text:'Cette case vide ne touche aucune mine : ses voisines cachées sont sans danger.',zone:z,focus:f.safes}],apply:openApply(f.safes),label:'Découvrir'};
+    return{steps:[
+      {text:`Regardez ce <b>${n}</b> et ses voisines : combien de mines sûres le touchent déjà ?`,zone:z},
+      {text:`Ce ${n} touche déjà ${k>1?`${k} drapeaux`:'un drapeau'} : son compte est complet, il n’y a pas d’autre mine autour de lui.`,zone:z,focus:f.kn},
+      {text:f.safes.length>1?'Ses autres voisines cachées sont donc sans danger : découvrez-les.':'Sa dernière voisine cachée est donc sans danger : découvrez-la.',zone:z,focus:f.safes}
+    ],apply:openApply(f.safes),label:'Découvrir'};
+  }
+  if(f.rule==='full'){
+    const a=f.a,n=num[a],k=f.kn.length,r=f.r,z=near(a);
+    const why=k?`Ce ${n} touche déjà ${k} drapeau${k>1?'x':''} : il lui manque ${pl(r,'mine')}, et il n’a plus que ${r} voisine${r>1?'s':''} cachée${r>1?'s':''}.`
+      :`Ce ${n} a besoin de ${pl(n,'mine')} et n’a que ${n} voisine${n>1?'s':''} cachée${n>1?'s':''}.`;
+    return{steps:[
+      {text:`Regardez ce <b>${n}</b> : comptez ses voisines encore cachées.`,zone:z},
+      {text:why,zone:z,focus:[a]},
+      {text:r>1?'Ces cases cachées sont donc toutes des mines : posez-y des drapeaux.':'Cette case cachée est donc une mine : posez-y un drapeau.',zone:z,focus:f.mines}
+    ],apply:flagApply(f.mines),label:flagLabel(f.mines.length)};
+  }
+  if(f.rule==='pair'){
+    const {a,b,ra,rb}=f,oa=f.mines,ob=f.safes,z=[...new Set([a,b,...f.ua,...f.ub])];
+    const NA=`le <b>${num[a]}</b> (${CT.cellName(S,a)})`,NB=`le <b>${num[b]}</b> (${CT.cellName(S,b)})`;
+    const why=oa.length
+      ?`${NB} attend encore ${pl(rb,'mine')} : les cases cachées qu’il partage avec ${NA} en contiennent au plus ${rb}. ${NA} en attend ${ra} : il lui en faut donc au moins ${ra-rb} parmi ses cases cachées qui ne touchent pas ${NB}, et il n’en a que ${oa.length}.`
+      :`${NA} attend encore ${pl(ra,'mine')}, et toutes ses cases cachées touchent aussi ${NB}. ${NB} en attend autant : ses mines sont donc toutes dans cette partie commune.`;
+    const end=ob.length
+      ?`Conclusion : ${ob.length>1?'les cases cerclées autour':'la case cerclée autour'} de ${NB}, hors de la partie commune, ${ob.length>1?'sont sans danger':'est sans danger'}.`+(oa.length?` Les cases cachées propres à ${NA} sont, elles, des mines.`:'')
+      :`Conclusion : ${oa.length>1?'les cases cerclées sont des mines':'la case cerclée est une mine'} ; posez-y ${oa.length>1?'des drapeaux':'un drapeau'}.`;
+    return{steps:[
+      {text:'Comparez ces deux chiffres voisins : ils se partagent des cases cachées.',zone:z,focus:[a,b]},
+      {text:why,zone:z,focus:[a,b]},
+      {text:end,zone:z,focus:ob.length?ob:oa}
+    ],apply:ob.length?openApply(ob):flagApply(oa),label:ob.length?'Découvrir':flagLabel(oa.length)};
+  }
+  /* compte total */
+  return{steps:[
+    {text:'Comparez le compteur de mines restantes, en haut, au nombre de cases encore cachées.'},
+    f.safes.length
+      ?{text:'Toutes les mines sont repérées par vos drapeaux : les cases encore cachées sont sans danger.',focus:f.safes}
+      :{text:'Il reste exactement autant de mines que de cases cachées : ce sont toutes des mines.',focus:f.mines}
+  ],apply:f.safes.length?openApply(f.safes):flagApply(f.mines),label:f.safes.length?'Découvrir':flagLabel(f.mines.length)};
+}
+
 const spec={
   name:'Démineur',alias:'Sans hasard',fam:'petits',ord:1,pal:'slate',noun:'partie',
   rule:'Découvrez toutes les cases sans mine. Chaque chiffre compte les mines autour de lui.',
-  rules:`<ul><li>Chaque case découverte indique combien de mines la touchent, diagonales comprises.</li><li>Découvrez toutes les cases sans mine pour gagner ; une mine touchée fait perdre la partie.</li><li>La première case touchée n’est jamais minée, ses voisines non plus, et la grille se résout toujours par déduction, sans avoir à deviner.</li></ul><p>Touchez une case pour la découvrir. Appui long, ou outil Drapeau, pour poser ou retirer un drapeau. Touchez un chiffre entouré d’autant de drapeaux pour découvrir ses autres voisines. L’indice découvre une case sûre.</p>`,
+  rules:`<ul><li>Chaque case découverte indique combien de mines la touchent, diagonales comprises.</li><li>Découvrez toutes les cases sans mine pour gagner ; une mine touchée fait perdre la partie.</li><li>La première case touchée n’est jamais minée, ses voisines non plus, et la grille se résout toujours par déduction, sans avoir à deviner.</li></ul><p>Touchez une case pour la découvrir. Appui long, ou outil Drapeau, pour poser ou retirer un drapeau. Touchez un chiffre entouré d’autant de drapeaux pour découvrir ses autres voisines. L’indice guide pas à pas : d’abord où regarder, puis le raisonnement, et en dernier recours le coup lui-même.</p>`,
   glyph:`<path d="M24 6v36M6 24h36M11.3 11.3l25.4 25.4M36.7 11.3 11.3 36.7" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><circle cx="24" cy="24" r="11.5" fill="#fff"/><circle cx="20" cy="20" r="3.2" fill="var(--field)"/>`,
   label:d=>`${SZ[d][0]} × ${SZ[d][1]} · ${SZ[d][2]} mines`,
   histMax:80,
@@ -284,7 +395,7 @@ const spec={
     if(cancel||pr.long)return;
     tap(S,pr.c);
   },
-  hint,
+  explain,
   result(S){
     const st=S.st;
     if(st.boom>=0)return 'lose';

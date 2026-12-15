@@ -197,10 +197,84 @@ function plHint(S){
   return path[0];
 }
 
+/* ---------- aide graduée ---------- */
+/* prolonge le chemin i depuis son bout e jusqu'à la case x (x libre ou jumeau) ; si e est l'autre extrémité,
+   le chemin repart de e (il n'avait au plus qu'une case) ; annulable */
+function plExt(S,i,e,x){
+  CT.snap();
+  const pa=S.st.pa,P=pa[i];
+  if(P.length&&P[P.length-1]===e)P.push(x);else pa[i]=[e,x];
+  return x;
+}
+/* ordre : chemin qui s'écarte de la solution ; bout de chemin qui n'a qu'une sortie ; case libre presque enfermée
+   qui oblige un chemin à y entrer ; sinon « prolongez le chemin n » et sa prochaine case dans la solution */
+function plExplain(S){
+  const {n,pairs,lab,sol}=S.p,N=n*n,pa=S.st.pa,O=CT.nb(n).o,K=pairs.length;
+  const ref=i=>{const P=pa[i],s=sol[i];return P.length&&P[0]!==s[0]?s.slice().reverse():s};
+  /* erreurs */
+  for(let i=0;i<K;i++){
+    const P=pa[i];if(P.length<2)continue;
+    const R=ref(i);let j=1;
+    while(j<P.length&&P[j]===R[j])j++;
+    if(j>=P.length)continue;
+    const z=P.slice();
+    return{steps:[
+      {text:`Le chemin <b>${i+1}</b> fait fausse route.`,zone:z},
+      {text:'À partir de cette case, il s’écarte du bon trajet : reprenez-le juste avant.',zone:z,focus:[P[j]]}
+    ],apply:S=>{CT.snap();const Q=S.st.pa[i];Q.length=j;return Q[j-1]},label:'Corriger'};
+  }
+  /* bouts ouverts : ends = bouts qu'on peut prolonger ; open = tous les bouts en attente (têtes et jumeaux) */
+  const own=plOwn(S),free=c=>own[c]<0&&!lab[c],ends=[],open=new Set();
+  for(let i=0;i<K;i++){
+    if(plDone(S,i))continue;
+    const P=pa[i],[a,b]=pairs[i];
+    if(!P.length){ends.push({i,e:a,o:b},{i,e:b,o:a});open.add(a);open.add(b)}
+    else{
+      const t=P[0]===a?b:a,h=P[P.length-1];
+      ends.push({i,e:h,o:t});open.add(h);open.add(t);
+      if(P.length===1)ends.push({i,e:t,o:h});
+    }
+  }
+  /* bout qui n'a plus qu'une sortie */
+  for(const E of ends){
+    const ex=O[E.e].filter(y=>free(y)||y===E.o);
+    if(ex.length!==1)continue;
+    const x=ex[0],k=E.i+1,z=[E.e,...O[E.e]];
+    return{steps:[
+      {text:`Regardez ce bout du chemin <b>${k}</b> : de combien de côtés peut-il encore partir ?`,zone:z,focus:[E.e]},
+      {text:x===E.o?`Il touche son jumeau, et c’est sa seule possibilité : le chemin <b>${k}</b> se termine ici.`:`Ses autres côtés sont fermés (bord, autre chemin ou autre nombre) : le chemin <b>${k}</b> doit passer par cette case.`,zone:z,focus:[x]}
+    ],apply:S=>plExt(S,E.i,E.e,x)};
+  }
+  /* case libre qui n'a que deux voisines utilisables, dont un bout de chemin */
+  for(let c=0;c<N;c++){
+    if(!free(c))continue;
+    const us=O[c].filter(y=>free(y)||open.has(y));
+    if(us.length!==2)continue;
+    const E=ends.find(E=>us.includes(E.e));
+    if(!E)continue;
+    const k=E.i+1,z=[c,...O[c]];
+    return{steps:[
+      {text:'Une case libre est presque enfermée. Pourtant un chemin doit la traverser, puisque toutes les cases sont utilisées.',zone:z},
+      {text:`Elle n’a que deux voisines par où passer, et l’une est un bout du chemin <b>${k}</b> : ce chemin doit entrer dans cette case.`,zone:z,focus:[c,E.e]}
+    ],apply:S=>plExt(S,E.i,E.e,c)};
+  }
+  /* dernier recours : prolonger un chemin d'après la solution */
+  let i=range(K).find(q=>!plDone(S,q)&&pa[q].length>0);
+  if(i===undefined)i=range(K).find(q=>!plDone(S,q));
+  if(i===undefined)return null;
+  const P=pa[i],R=ref(i),e=P.length?P[P.length-1]:R[0],x=R[P.length?P.length:1],k=i+1;
+  if(x===undefined)return null;
+  const z=P.length?P.concat(pairs[i]):pairs[i].slice();
+  return{steps:[
+    {text:`Pas de déduction immédiate. Essayez de prolonger le chemin <b>${k}</b> : par où peut-il passer sans laisser derrière lui une case qu’aucun chemin ne pourrait plus atteindre ?`,zone:z},
+    {text:`La prochaine case du chemin <b>${k}</b> est celle-ci.`,zone:z,focus:[e,x]}
+  ],apply:S=>plExt(S,i,e,x)};
+}
+
 const paires={
   name:'Relier les paires',alias:'Numberlink',fam:'grilles',ord:13,pal:'plum',noun:'grille',
   rule:'Reliez les nombres identiques par des chemins qui ne se croisent pas et qui remplissent toute la grille.',
-  rules:`<ul><li>Chaque nombre apparaît deux fois : reliez ces deux cases par un chemin.</li><li>Un chemin passe d’une case à sa voisine en haut, en bas, à gauche ou à droite, jamais en diagonale.</li><li>Les chemins ne se croisent pas et ne partagent aucune case.</li><li>Toutes les cases de la grille doivent être utilisées.</li></ul><p>Posez le doigt sur un nombre et glissez de case en case jusqu’à son jumeau. Revenir en arrière raccourcit le chemin ; passer sur un autre chemin le coupe ; un nombre d’une autre paire bloque le passage. Posez le doigt sur un chemin pour le reprendre depuis cette case, ou sur un nombre pour le retracer depuis le début. Indice : trace en entier un chemin pas encore terminé.</p>`,
+  rules:`<ul><li>Chaque nombre apparaît deux fois : reliez ces deux cases par un chemin.</li><li>Un chemin passe d’une case à sa voisine en haut, en bas, à gauche ou à droite, jamais en diagonale.</li><li>Les chemins ne se croisent pas et ne partagent aucune case.</li><li>Toutes les cases de la grille doivent être utilisées.</li></ul><p>Posez le doigt sur un nombre et glissez de case en case jusqu’à son jumeau. Revenir en arrière raccourcit le chemin ; passer sur un autre chemin le coupe ; un nombre d’une autre paire bloque le passage. Posez le doigt sur un chemin pour le reprendre depuis cette case, ou sur un nombre pour le retracer depuis le début. Indice : une piste d’abord, puis une piste plus précise ; « Montrer le coup » prolonge le chemin concerné.</p>`,
   glyph:`<path d="M12 12V36H36" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 24V12H36V24" stroke="#fff" stroke-opacity=".55" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="5.8" fill="#fff"/><circle cx="36" cy="36" r="5.8" fill="#fff"/><circle cx="24" cy="24" r="5.8" fill="#fff"/><circle cx="36" cy="24" r="5.8" fill="#fff"/><g font-size="8.5" ${TF} fill="var(--field)"><text x="12" y="15">1</text><text x="36" y="39">1</text><text x="24" y="27">2</text><text x="36" y="27">2</text></g>`,
   label:d=>`${PSZ[d]} × ${PSZ[d]}`,
   setup(ct){
@@ -212,7 +286,7 @@ display:grid;grid-template-columns:repeat(var(--n),var(--cs));grid-auto-rows:var
   },
   gen:plGen,init:p=>({st:{pa:p.pairs.map(()=>[])}}),
   fit(S,W,H){const n=S.p.n;CT.cs=Math.max(24,Math.min(64,Math.floor(Math.min(W,H)/n)));CT.board.style.cssText=`--n:${n};--cs:${CT.cs}px`},
-  render:plRender,won:plWon,hint:plHint,
+  render:plRender,won:plWon,hint:plHint,explain:plExplain,
   down(S,e){
     drag=null;
     const t=CT.cellAt(e);if(!t)return;

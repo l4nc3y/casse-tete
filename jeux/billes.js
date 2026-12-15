@@ -134,6 +134,47 @@ function render(S){
   CT.sub(`${lvl(S)} · ${n} bille${n>1?'s':''} restante${n>1?'s':''}`);
 }
 
+/* ---------- aide graduée : idée générale, puis la bille, puis le saut (chemin du solveur) ---------- */
+const ARMS=[['du haut',c=>(c/7|0)<2],['du bas',c=>(c/7|0)>4],['de gauche',c=>c%7<2],['de droite',c=>c%7>4]];
+const DIRTXT={'-14':'vers le haut','14':'vers le bas','-2':'vers la gauche','2':'vers la droite'};
+function nb4(c){
+  const r=c/7|0,k=c%7,o=[];
+  for(const [dr,dk] of DIRS){const r2=r+dr,k2=k+dk;if(r2<0||r2>6||k2<0||k2>6)continue;const y=rc(r2,k2);if(HI[y]>=0)o.push(y)}
+  return o;
+}
+function nextMove(S){
+  const b=S.st.b,hb=BV.map(c=>b[c]?1:0),goal=S.p.goal?1:0;
+  let m=pathNext(hb,S.p.start,S.p.path);
+  if(!m&&cache&&cache.goal===goal)m=pathNext(hb,cache.start,cache.moves);
+  if(m)return{m};
+  const r=pegSolve(hb,!!goal,250000,1200);
+  if(r.path&&r.path.length){cache={start:hb,moves:r.path,goal};return{m:r.path[0]}}
+  return{lost:!r.aborted};
+}
+function explain(S){
+  const b=S.st.b,goal=!!S.p.goal;
+  if(!anyMove(b))return{steps:[{text:'Plus aucun saut n’est possible : annulez un ou plusieurs coups.'}]};
+  const nm=nextMove(S);
+  if(!nm.m)return{steps:[{text:nm.lost
+    ?`Cette position ne peut plus finir avec une seule bille${goal?' au centre':''}, quoi que vous jouiez : annulez quelques coups.`
+    :'Pas de solution trouvée à temps. Idée générale : videz d’abord les bras de la croix, gardez les billes groupées vers le centre et évitez de laisser une bille isolée.'}]};
+  const from=BV[nm.m[0]],over=BV[nm.m[1]],to=BV[nm.m[2]];
+  const iso=BV.filter(c=>b[c]&&c!==from&&c!==over&&!nb4(c).some(y=>b[y]));
+  const lone=iso.find(c=>nb4(c).includes(to));
+  let s1;
+  if(lone!==undefined)s1={text:'Une bille est isolée : aucune voisine ne peut la faire sauter. Il faut amener une bille à côté d’elle pour la récupérer.',zone:[lone]};
+  else{
+    const arm=ARMS.find(a=>a[1](over))||ARMS.find(a=>a[1](from));
+    s1=arm?{text:`Videz le <b>bras ${arm[0]}</b> de la croix : ses billes deviennent vite impossibles à récupérer.`,zone:BV.filter(arm[1])}
+      :{text:'Travaillez au centre du plateau : gardez les billes groupées pour qu’elles puissent encore sauter.',zone:BV.filter(c=>{const r=c/7|0,k=c%7;return r>1&&r<5&&k>1&&k<5})};
+  }
+  return{steps:[
+    s1,
+    {text:'Jouez cette bille.',zone:s1.zone,focus:[from]},
+    {text:`Elle saute ${DIRTXT[String(to-from)]||''} par-dessus sa voisine et tombe dans le trou cerclé.`,zone:[over],focus:[from,to]}
+  ],apply:S=>{const st=S.st;CT.snap();st.b[from]=0;st.b[over]=0;st.b[to]=1;st.n++;S.sel=-1;return to},label:'Jouer ce saut'};
+}
+
 function glyph(){
   let s='';
   for(const c of BV){
@@ -149,7 +190,7 @@ const spec={
   label:d=>({croix:'6 billes',pyramide:'16 billes',complet:'32 billes',centre:'32 billes, fin au centre'})[d]||'',
   labelName:'Figure',
   rule:'Une bille saute par-dessus une voisine pour tomber dans un trou ; la bille sautée est retirée. Finissez avec une seule bille.',
-  rules:`<ul><li>Une bille saute par-dessus une bille voisine, en ligne droite (jamais en diagonale), et tombe dans le trou vide juste derrière.</li><li>La bille sautée est retirée du plateau.</li><li>Le but est de ne laisser qu’une seule bille. En niveau « Finir au centre », elle doit finir dans le trou central, marqué d’un cercle.</li><li>Toutes les figures proposées ont une solution.</li></ul><p>Touchez une bille : ses arrivées possibles s’allument. Touchez ensuite le trou d’arrivée, ou faites glisser la bille jusqu’à lui. L’indice montre le prochain saut d’une solution, quand il en trouve une à temps.</p>`,
+  rules:`<ul><li>Une bille saute par-dessus une bille voisine, en ligne droite (jamais en diagonale), et tombe dans le trou vide juste derrière.</li><li>La bille sautée est retirée du plateau.</li><li>Le but est de ne laisser qu’une seule bille. En niveau « Finir au centre », elle doit finir dans le trou central, marqué d’un cercle.</li><li>Toutes les figures proposées ont une solution.</li></ul><p>Touchez une bille : ses arrivées possibles s’allument. Touchez ensuite le trou d’arrivée, ou faites glisser la bille jusqu’à lui. L’indice guide pas à pas : l’idée générale, puis la bille à jouer, puis le saut d’une solution quand il en trouve une à temps.</p>`,
   glyph:glyph(),
   setup(ct){
     CT=ct;
@@ -202,19 +243,7 @@ const spec={
   },
   afterUndo(S){S.sel=-1},
   resumed(S){if(!S.done&&!anyMove(S.st.b)&&!isWin(S))blockedMsg(S)},
-  hint(S){
-    const b=S.st.b;if(!anyMove(b))return -1;
-    const hb=BV.map(c=>b[c]?1:0),goal=S.p.goal?1:0;
-    let m=pathNext(hb,S.p.start,S.p.path);
-    if(!m&&cache&&cache.goal===goal)m=pathNext(hb,cache.start,cache.moves);
-    if(!m){
-      const r=pegSolve(hb,!!goal,250000,1200);
-      if(r.path&&r.path.length){cache={start:hb,moves:r.path,goal};m=r.path[0]}
-    }
-    if(!m)return -1;
-    S.sel=BV[m[0]];
-    return BV[m[2]];
-  },
+  explain,
   result:S=>!anyMove(S.st.b)&&isWin(S)?'win':null
 };
 (window.CTQ=window.CTQ||[]).push(['billes',spec]);

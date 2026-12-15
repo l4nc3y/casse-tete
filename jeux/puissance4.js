@@ -181,6 +181,75 @@ function render(S){
   CT.sub(`${LV[S.diff]||S.diff} · ${t}`);
 }
 
+/* ---------- aide graduée : gain immédiat, menace à bloquer, piège sous la colonne, puis l'idée du coup ---------- */
+function explain(S){
+  const st=S.st;if(S.done||st.res||st.turn!==HUM)return null;
+  const b=st.b.slice(),h=heights(b),cols=ORDER.filter(c=>h[c]>=0);if(!cols.length)return null;
+  const label='Jouer ce coup',name=c=>`colonne ${c+1}`;
+  const land=c=>h[c]*C+c;
+  const colCells=c=>{const o=[];for(let r=0;r<R;r++)o.push(r*C+c);return o};
+  const winCols=p=>cols.filter(c=>{const i=land(c);b[i]=p;const w=winsAt(b,i,p);b[i]=0;return w});
+  const lineCells=(c,p)=>{const i=land(c);b[i]=p;const L=lineAt(b,i,p)||[];b[i]=0;return [...new Set(L)].filter(x=>x!==i)};
+  const mk=c=>S=>{
+    const s=S.st;if(S.done||s.res||s.turn!==HUM)return false;
+    const i=landing(s.b,c);if(i<0)return false;
+    CT.snap();drop(s,i,HUM);after(S);return i;
+  };
+  /* 1. gagner tout de suite */
+  const mine=winCols(HUM);
+  if(mine.length){
+    const c=mine[0],z=lineCells(c,HUM);
+    return{steps:[
+      {text:'Vous pouvez <b>gagner tout de suite</b> : regardez vos jetons déjà alignés.',zone:z},
+      {text:`Il manque un seul jeton : il tomberait ici, ${name(c)}.`,zone:z,focus:[land(c)]}
+    ],apply:mk(c),label};
+  }
+  /* 2. menace de l'ordinateur à bloquer */
+  const threats=winCols(CPU);
+  if(threats.length){
+    const c=threats[0],z=[...new Set(threats.flatMap(x=>lineCells(x,CPU)))];
+    if(threats.length===1)return{steps:[
+      {text:'L’ordinateur <b>menace</b> d’aligner quatre jetons au prochain coup.',zone:z},
+      {text:`Bloquez-le : son quatrième jeton tomberait ici, ${name(c)}. Jouez-y avant lui.`,zone:z,focus:[land(c)]}
+    ],apply:mk(c),label};
+    return{steps:[
+      {text:'L’ordinateur a <b>deux menaces</b> d’alignement en même temps.',zone:z},
+      {text:'Vous ne pourrez en bloquer qu’une : bloquez-en une et espérez qu’il ne voie pas l’autre.',zone:z,focus:threats.map(land)}
+    ],apply:mk(c),label};
+  }
+  if(cols.length===1){const c=cols[0];return{steps:[{text:`Une seule colonne est encore libre : la ${name(c)}.`,focus:[land(c)]}],apply:mk(c),label}}
+  const best=think(st.b,HUM,12,300,0);if(best<0)return null;
+  const poison=cols.filter(c=>oppWinsAfter(b,h,c,HUM)),ok=cols.filter(c=>!poison.includes(c));
+  /* ce que fait le coup choisi : menaces de trois créées, alignements adverses coupés */
+  const i=land(best),cutW=[];let made=0;
+  for(let w=0;w<NW;w++){
+    let has=false,a=0,z=0;
+    for(let k=w*4;k<w*4+4;k++){const x=WF[k];if(x===i)has=true;const v=b[x];if(v===HUM)a++;else if(v===CPU)z++}
+    if(!has)continue;
+    if(!z&&a===2)made++;
+    if(!a&&z>=2)for(let k=w*4;k<w*4+4;k++)cutW.push(WF[k]);
+  }
+  const cut=cutW.length/4,parts=[];
+  if(made)parts.push(made>1?`il forme ${made} alignements de trois avec une case libre`:'il forme un alignement de trois avec une case libre');
+  if(cut)parts.push(cut>1?`il coupe ${cut} alignements possibles de l’ordinateur`:'il coupe un alignement possible de l’ordinateur');
+  if(!parts.length)parts.push(best>=2&&best<=4?'il renforce votre présence au centre ; d’après l’analyse sur plusieurs coups d’avance, c’est le coup le plus solide':'d’après l’analyse sur plusieurs coups d’avance, c’est le coup le plus solide');
+  let why=`Jouez dans la ${name(best)} : ${parts.join(', et ')}.`;
+  if(poison.includes(best))why+=' Il permet pourtant à l’ordinateur de gagner au-dessus : tous les coups sont mauvais ici.';
+  /* étape 1 : le piège d'abord, sinon l'idée générale */
+  const near=[best-1,best,best+1].filter(c=>c>=0&&c<C).flatMap(colCells);
+  let s1;
+  if(poison.length&&!poison.includes(best))s1={text:`Attention : jouer dans ${poison.length>1?'certaines colonnes':'une colonne'} permettrait à l’ordinateur de <b>gagner juste au-dessus</b> de votre jeton.`,zone:poison.flatMap(colCells)};
+  else if(made)s1={text:'Cherchez à créer une <b>menace</b> : trois jetons alignés avec la quatrième case encore libre.',zone:near};
+  else if(best>=2&&best<=4)s1={text:'Jouez près du <b>centre</b> : un jeton central participe à plus d’alignements possibles.',zone:[2,3,4].flatMap(colCells)};
+  else if(cut)s1={text:'Pensez à la défense : l’ordinateur prépare des alignements qu’il vaut mieux <b>couper</b> tôt.',zone:[...new Set(cutW)]};
+  else s1={text:'Cherchez le coup qui prolonge vos jetons sans ouvrir de case utile à l’ordinateur.',zone:near};
+  /* étape 2 : deux ou trois colonnes candidates (le coup de l'IA et les meilleures selon l'évaluation) */
+  const sc=c=>{const x=land(c);b[x]=HUM;const v=evalB(b,HUM);b[x]=0;return v};
+  const cand=[best,...(ok.length?ok:cols).filter(c=>c!==best).sort((x,y)=>sc(y)-sc(x))].slice(0,3);
+  const s2={text:cand.length>1?'Comparez ces colonnes : ce sont les plus prometteuses.':'Un seul coup évite le piège.',zone:s1.zone,focus:cand.map(land)};
+  return{steps:[s1,s2,{text:why,focus:[i]}],apply:mk(best),label};
+}
+
 const CSS=`
 .p4{display:grid;grid-template-columns:repeat(7,var(--cs));grid-auto-rows:var(--cs);gap:var(--g);padding:calc(var(--g)*2);border-radius:16px;background:light-dark(#343d78,#2a3166);box-shadow:inset 0 -4px 0 rgba(0,0,0,.2)}
 .p4 .cell{position:relative;display:grid;place-items:center;border-radius:50%;background:light-dark(#eef0f8,#0d101c);box-shadow:inset 0 2px 3px rgba(0,0,0,.28)}
@@ -214,11 +283,7 @@ const spec={
     const i=landing(st.b,(+t.dataset.i)%C);if(i<0)return;
     CT.snap();drop(st,i,HUM);after(S);
   },
-  hint(S){
-    const st=S.st;if(st.res||st.turn!==HUM)return false;
-    const c=think(st.b,HUM,12,350,0);
-    return c>=0?landing(st.b,c):false;
-  },
+  explain,
   result(S){const r=S.st.res;return r===1?'win':r===2?'lose':r===3?'draw':null},
   endText(S){const st=S.st;return st.res===3?'La grille est pleine, sans alignement.':`Partie jouée en ${Math.ceil(st.n/2)} coups.`},
   afterUndo(S){shownS=S;shownN=S.st.n},

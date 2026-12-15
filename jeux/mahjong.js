@@ -3,7 +3,7 @@
    à gauche, voisines à droite ; kd[i] = motif 0..35 (famille = kd÷9, valeur = kd%9 + 1) ; ord = ordre de dessin.
    État S.st.a[i] = 1 tant que la tuile i est en place ; S.sel = tuile choisie (−1 : aucune). */
 (()=>{
-let CT,FL=null,NO=-1,L={tw:40,th:51,dd:4,pad:4};
+let CT,NO=-1,L={tw:40,th:51,dd:4,pad:4};
 const range=n=>Array.from({length:n},(_,i)=>i);
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;const t=a[i];a[i]=a[j];a[j]=t}return a};
 /* dispositions : par couche, rectangles [x, y, colonnes, lignes] en tuiles (demi-tuiles permises) */
@@ -26,11 +26,11 @@ const CSS=`.mj{position:relative}
 .mj .f0{color:#b8322a}.mj .f1{color:#1d7346}.mj .f2{color:#2353a0}.mj .f3{color:#7a3a9c}
 .mj .bl::after{content:"";position:absolute;inset:-1px;border-radius:inherit;background:rgba(45,30,10,.14);pointer-events:none}
 .mj .on{background:light-dark(#ffe6a0,#f0d488);outline:2.5px solid var(--acc);outline-offset:0;transform:translate(-1px,-2px)}
-.mj .hl{animation:mjhl .8s ease 3}
-@keyframes mjhl{50%{background:light-dark(#ffd0b0,#f4b88f);outline:3px solid var(--tent)}}
+#board.mj .mt.ct-hz{box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--hint) 22%,transparent),var(--dd) var(--dd) 0 light-dark(#cbb994,#8c7f62)!important}
+#board.mj .mt.ct-hc{box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--hint) 34%,transparent),var(--dd) var(--dd) 0 light-dark(#cbb994,#8c7f62),0 0 0 2.5px var(--hint)!important}
 .mj .no{animation:mjno .32s ease}
 @keyframes mjno{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
-@media(prefers-reduced-motion:reduce){.mj .hl{animation:none;outline:3px solid var(--tent)}.mj .no{animation:none}}`;
+@media(prefers-reduced-motion:reduce){.mj .no{animation:none}}`;
 
 /* tuile libre : rien posé dessus, et côté gauche ou côté droit dégagé */
 const isFree=(p,a,i)=>!!a[i]&&!p.ab[i].some(j=>a[j])&&(!p.lf[i].some(j=>a[j])||!p.rt[i].some(j=>a[j]));
@@ -87,16 +87,60 @@ function freePair(S){
   return null;
 }
 
+/* quart du plateau où se trouve le centre de la tuile : [0 gauche / 1 droite, 0 haut / 1 bas] */
+const quad=(p,i)=>[p.t[i][0]+1<p.w/2?0:1,p.t[i][1]+1<p.h/2?0:1];
+
+/* ---------- aide graduée ---------- */
+const QX=['à gauche','à droite'],QY=['en haut','en bas'];
+const tq=i=>`[data-t="${i}"]`;
+function explain(S){
+  const p=S.p,a=S.st.a,N=a.length;
+  /* nombre de tuiles que chaque tuile bloque (posée dessus ou voisine de côté) */
+  const cnt=new Array(N).fill(0);
+  for(let t=0;t<N;t++){
+    if(!a[t])continue;
+    for(const j of p.ab[t])if(a[j])cnt[j]++;
+    for(const j of p.lf[t])if(a[j])cnt[j]++;
+    for(const j of p.rt[t])if(a[j])cnt[j]++;
+  }
+  const sc=i=>cnt[i]+2*p.t[i][2];
+  const by={};
+  for(let i=0;i<N;i++)if(isFree(p,a,i))(by[p.kd[i]]||(by[p.kd[i]]=[])).push(i);
+  const pairs=[];
+  for(const k in by){const l=by[k].slice().sort((x,y)=>sc(y)-sc(x));if(l.length>=2)pairs.push([l[0],l[1]])}
+  if(!pairs.length)return{steps:[{text:'Aucune paire de tuiles libres : annulez la dernière paire (bouton Annuler) ou recommencez la partie.'}]};
+  pairs.sort((x,y)=>sc(y[0])+sc(y[1])-sc(x[0])-sc(x[1]));
+  const [i,j]=pairs[0],qa=quad(p,i),qb=quad(p,j);
+  let zone,t1;
+  if(qa[0]===qb[0]&&qa[1]===qb[1]){zone=`[data-qx="${qa[0]}"][data-qy="${qa[1]}"]`;t1=`Une paire de tuiles libres se trouve dans le quart du plateau ${QY[qa[1]]} ${QX[qa[0]]}.`}
+  else if(qa[0]===qb[0]){zone=`[data-qx="${qa[0]}"]`;t1=`Une paire de tuiles libres se trouve dans la moitié ${qa[0]?'droite':'gauche'} du plateau.`}
+  else if(qa[1]===qb[1]){zone=`[data-qy="${qa[1]}"]`;t1=`Une paire de tuiles libres se trouve dans la moitié ${qa[1]?'basse':'haute'} du plateau.`}
+  else{zone=`[data-qx="${qa[0]}"][data-qy="${qa[1]}"]`;t1=`Une paire de tuiles libres existe ; l’une des deux est ${QY[qa[1]]} ${QX[qa[0]]}.`}
+  if(pairs.length>1)t1+=' Plusieurs paires sont possibles : retirez d’abord les tuiles des empilements hauts et celles qui en bloquent d’autres.';
+  const k=p.kd[i],z=p.t[i][2],n=cnt[i];
+  const why=z>0?`, posée sur ${z} couche${z>1?'s':''}`:n>0?`, et elle bloque ${n} tuile${n>1?'s':''}`:'';
+  return{steps:[
+    {text:t1,selZone:zone},
+    {text:`Cette tuile (<b>${k%9+1}</b>, ${FAMS[k/9|0]}) est libre${why}. Sa jumelle est libre elle aussi.`,selZone:zone,selFocus:tq(i)},
+    {text:'Retirez ces deux tuiles.',selFocus:tq(i)+','+tq(j)}
+  ],apply:S=>{
+    CT.snap();
+    S.st.a[i]=0;S.st.a[j]=0;S.sel=-1;
+    if(S.st.a.some(Boolean)&&!freePair(S))CT.blocked('Aucune paire de tuiles libres ne reste. Annulez la dernière paire ou recommencez la partie.');
+    return true;
+  }};
+}
+
 function render(S){
   const p=S.p,a=S.st.a,{tw,th,dd,pad}=L,zm=p.zm;let h='',left=0;
   for(const i of p.ord){
     if(!a[i])continue;
     left++;
     const [x,y,z]=p.t[i],k=p.kd[i],fam=k/9|0,v=k%9+1;
-    const cl='mt f'+fam+(isFree(p,a,i)?'':' bl')+(S.sel===i?' on':'')+(FL&&FL.includes(i)?' hl':'')+(NO===i?' no':'');
-    h+=`<div class="${cl}" data-t="${i}" aria-label="${v}, ${FAMS[fam]}" style="left:${Math.round(pad+x*tw/2+(zm-z)*dd)}px;top:${Math.round(pad+y*th/2+(zm-z)*dd)}px"><svg aria-hidden="true"><use href="#mj-${fam}"/></svg><b>${v}</b></div>`;
+    const cl='mt f'+fam+(isFree(p,a,i)?'':' bl')+(S.sel===i?' on':'')+(NO===i?' no':''),[qx,qy]=quad(p,i);
+    h+=`<div class="${cl}" data-t="${i}" data-qx="${qx}" data-qy="${qy}" aria-label="${v}, ${FAMS[fam]}" style="left:${Math.round(pad+x*tw/2+(zm-z)*dd)}px;top:${Math.round(pad+y*th/2+(zm-z)*dd)}px"><svg aria-hidden="true"><use href="#mj-${fam}"/></svg><b>${v}</b></div>`;
   }
-  CT.board.className='mj'+(S.done?' won':'');CT.board.innerHTML=h;FL=null;NO=-1;
+  CT.board.className='mj'+(S.done?' won':'');CT.board.innerHTML=h;NO=-1;
   CT.sub(`${CT.LL(spec,S.diff)} · ${left} tuile${left>1?'s':''} restante${left>1?'s':''}`);
 }
 function fit(S,W,H){
@@ -128,18 +172,13 @@ const spec={
   levels:[['l1','Petit'],['l2','Moyen'],['l3','Grand'],['l4','Géant']],
   label:d=>`${count(d)} tuiles`,labelName:'Plateau',
   rule:'Retirez les tuiles par paires identiques, à condition qu’elles soient libres.',
-  rules:`<ul><li>Les tuiles sont empilées en couches. Une tuile est libre si aucune tuile n’est posée dessus, même en partie, et si son côté gauche ou son côté droit est dégagé.</li><li>Deux tuiles libres identiques (même forme, même couleur, même chiffre) se retirent ensemble.</li><li>36 motifs : quatre familles (ronds rouges, triangles verts, carrés bleus, étoiles violettes), numérotées de 1 à 9.</li><li>Chaque disposition est construite pour pouvoir être vidée entièrement, mais un mauvais choix de paire peut bloquer la partie.</li></ul><p>Touchez une tuile libre pour la choisir, puis sa jumelle pour retirer la paire ; touchez-la de nouveau pour la relâcher. Les tuiles bloquées sont légèrement grisées. Annuler remet la dernière paire ; Indice fait clignoter une paire libre.</p>`,
+  rules:`<ul><li>Les tuiles sont empilées en couches. Une tuile est libre si aucune tuile n’est posée dessus, même en partie, et si son côté gauche ou son côté droit est dégagé.</li><li>Deux tuiles libres identiques (même forme, même couleur, même chiffre) se retirent ensemble.</li><li>36 motifs : quatre familles (ronds rouges, triangles verts, carrés bleus, étoiles violettes), numérotées de 1 à 9.</li><li>Chaque disposition est construite pour pouvoir être vidée entièrement, mais un mauvais choix de paire peut bloquer la partie.</li></ul><p>Touchez une tuile libre pour la choisir, puis sa jumelle pour retirer la paire ; touchez-la de nouveau pour la relâcher. Les tuiles bloquées sont légèrement grisées. Annuler remet la dernière paire.</p><p>Indice : une piste d’abord (la partie du plateau), puis une tuile, puis la paire ; « Montrer le coup » la retire, mais la partie ne compte plus pour le record.</p>`,
   glyph:`<rect x="17" y="15" width="22" height="28" rx="4" fill="#fff" fill-opacity=".4"/><rect x="11" y="9" width="22" height="28" rx="4" fill="#fff" fill-opacity=".6"/><rect x="9" y="6" width="22" height="28" rx="4" fill="#fff"/><circle cx="20" cy="13.5" r="3.2" fill="var(--field)"/><text x="20" y="30" font-size="12" font-family="Outfit,system-ui,sans-serif" font-weight="600" fill="var(--field)" text-anchor="middle">8</text>`,
   histMax:150,
   setup(ct){CT=ct;ct.css(CSS);ct.sprite(SHAPES)},
   gen:genMj,
   init:p=>({st:{a:new Array(p.t.length).fill(1)},sel:-1}),
-  render,fit,down,
-  hint(S){
-    const pr=freePair(S);
-    if(!pr){CT.sub('Aucune paire libre.');return false}
-    FL=pr;return true;
-  },
+  render,fit,down,explain,
   afterUndo:S=>{S.sel=-1},
   won:S=>!S.st.a.some(Boolean)
 };

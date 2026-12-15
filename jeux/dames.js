@@ -218,6 +218,62 @@ function render(S){
   CT.sub(`${LV[S.diff]||S.diff} · Vous ${hc[0]} – ${hc[1]} Ordi · ${t}${left}`);
 }
 
+/* ---------- aide graduée : prise obligatoire, pièce en prise, puis l'idée du coup ---------- */
+const pieces=n=>`${n} pièce${n>1?'s':''}`;
+const uniq=a=>[...new Set(a)];
+function explain(S){
+  const st=S.st;if(S.done||st.res||st.turn!==HUM)return null;
+  const b=st.b,ms=legal(b,HUM);if(!ms.length)return null;
+  const best=think(b,HUM,8,300,0,st.quiet);if(!best)return null;
+  const label='Jouer ce coup',key=best.cap.join('.');
+  const doIt=S=>{
+    const s=S.st;if(S.done||s.res||s.turn!==HUM)return false;
+    const m=legal(s.b,HUM).find(x=>x.f===best.f&&x.t===best.t&&x.cap.join('.')===key);if(!m)return false;
+    CT.snap();S.sel=-1;play(s,m,HUM);after(S);return m.t;
+  };
+  /* prises que l'ordinateur pourrait faire juste après le coup m (nombre de pièces, 0 si aucune) */
+  const replyCap=m=>{const t=b.slice();apply(t,m);const r=legal(t,CPU);return r.length&&r[0].cap.length?r[0].cap.length:0};
+  const rcB=replyCap(best),promo=(b[best.f]===1)&&best.t<10;
+  const after1=rcB?`l’ordinateur pourra reprendre ${pieces(rcB)}, mais l’analyse sur plusieurs coups juge ce coup le meilleur (reprise possible ou moindre mal).`:'l’ordinateur n’aura aucune prise à faire aussitôt.';
+  const finish=promo?' Votre pion devient dame.':'';
+  /* 1. prise obligatoire et majoritaire */
+  const k=ms[0].cap.length;
+  if(k){
+    const froms=uniq(ms.map(m=>m.f));
+    const s1={text:k>1?`Vous devez prendre : la prise est <b>obligatoire et majoritaire</b>, la rafle de ${k} pièces est imposée.`:'Vous devez prendre : la prise est <b>obligatoire</b>.',zone:froms};
+    const s3={text:`Prenez avec la pièce cerclée${best.t===best.f?' (elle revient sur sa case)':', jusqu’à l’autre case cerclée'} : ${after1}${finish}`,zone:best.cap,focus:uniq([best.f,best.t])};
+    if(ms.length===1)return{steps:[s1,s3],apply:doIt,label};
+    const dests=uniq([best.t,...ms.map(m=>m.t)]).slice(0,3);
+    return{steps:[s1,
+      {text:`${ms.length} prises de ${pieces(k)} sont possibles. Avant de choisir, regardez ce que l’ordinateur pourra reprendre après chacune.`,zone:froms,focus:dests},
+      s3],apply:doIt,label};
+  }
+  const s3={text:`Jouez la pièce cerclée sur l’autre case cerclée : ${rcB?`l’ordinateur sera obligé de prendre ${pieces(rcB)} ; d’après l’analyse sur plusieurs coups, c’est pourtant la meilleure suite (reprise possible ou moindre mal).`:'l’ordinateur n’aura aucune prise à faire.'}${finish}`,focus:uniq([best.f,best.t])};
+  if(ms.length===1)return{steps:[{text:'Un seul coup est possible.',focus:uniq([best.f,best.t])}],apply:doIt,label};
+  const safe=ms.filter(m=>!replyCap(m));
+  const cands=uniq([...(rcB?[]:[best.f]),...safe.map(m=>m.f)]).slice(0,3);
+  /* 2. une de vos pièces est en prise */
+  const en=legal(b,CPU),risk=en.length&&en[0].cap.length?uniq(en.flatMap(m=>m.cap)):[];
+  if(risk.length){
+    return{steps:[
+      {text:`L’ordinateur <b>menace</b> de prendre : ${risk.length>1?'plusieurs de vos pièces sont':'une de vos pièces est'} en prise.`,zone:risk},
+      safe.length
+        ?{text:'Mettez-la à l’abri : déplacez-la, ou occupez la case où l’ordinateur atterrirait. Ces pièces peuvent jouer sans rien laisser prendre.',zone:risk,focus:cands}
+        :{text:'Aucun coup n’évite toute prise : cherchez celui qui vous permettra de reprendre ensuite.',zone:risk},
+      s3],apply:doIt,label};
+  }
+  /* 3. cas général : sacrifice, promotion, ou jeu groupé */
+  const c0=best.f%10,third=DARK.filter(i=>{const c=i%10;return c0<4?c<=4:c0>5?c>=5:c>=2&&c<=7});
+  let s1;
+  if(rcB)s1={text:'Un <b>sacrifice</b> mérite d’être étudié : offrir une pièce oblige l’ordinateur à prendre, ce qui peut ouvrir une reprise.',zone:third};
+  else if(promo||(b[best.f]===1&&best.t<30))s1={text:'Un de vos pions peut avancer vers la <b>promotion</b> : sur la dernière rangée, il deviendra dame.',zone:DARK.filter(i=>i<30)};
+  else s1={text:'Pas de prise ni de menace. Avancez en gardant vos pièces <b>groupées</b> et soutenues : une pièce isolée devient une cible.',zone:third};
+  const s2=rcB
+    ?{text:'Cette pièce peut s’offrir. Où l’ordinateur atterrira-t-il après sa prise, et pourrez-vous reprendre ?',zone:s1.zone,focus:[best.f]}
+    :{text:'Ces pièces peuvent jouer sans rien laisser prendre à l’ordinateur.',zone:s1.zone,focus:cands};
+  return{steps:[s1,s2,s3],apply:doIt,label};
+}
+
 const CSS=`
 .dam{display:grid;grid-template-columns:repeat(10,var(--cs));grid-auto-rows:var(--cs);border-radius:6px;overflow:hidden;box-shadow:0 0 0 3px light-dark(#6a450b,#4a3414)}
 .dam .lt{background:light-dark(#f1e4c8,#8f7d5c)}
@@ -254,13 +310,7 @@ const spec={
     S.sel=st.b[i]>0&&ms.some(x=>x.f===i)?i:-1;
     CT.render();
   },
-  hint(S){
-    const st=S.st;if(st.res||st.turn!==HUM)return false;
-    const m=think(st.b,HUM,8,400,0,st.quiet);
-    if(!m)return false;
-    S.sel=m.f;
-    return m.t;
-  },
+  explain,
   result:S=>S.st.res||null,
   endText(S){
     if(S.st.res==='draw')return 'Nul : 25 coups de chaque camp sans prise ni déplacement de pion.';

@@ -9,6 +9,24 @@ const lvl=S=>CT.LL(CT.GAMES[S.g],S.diff);
 const pic=id=>`<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#${id}"/></svg>`;
 const per=f=>({facile:f('facile'),moyen:f('moyen'),difficile:f('difficile'),expert:f('expert')});
 const sq=o=>d=>`${o[d]} × ${o[d]}`;
+/* aide graduée : outils communs (Camping, Binairo, Bataille d'étoiles, Bataille navale).
+   Lignes numérotées 0..n-1, colonnes n..2n-1 ; les nombres au bord portent data-row / data-col. */
+const sw=(x,one,many)=>x>1?many:one;
+const lineName=(i,n)=>i<n?`ligne ${i+1}`:`colonne ${i-n+1}`;
+const lineKind=(i,n)=>i<n?'ligne':'colonne';
+const lineSel=(i,n)=>i<n?`[data-row="${i}"]`:`[data-col="${i-n}"]`;
+const lineCells=(i,n)=>i<n?range(n).map(k=>i*n+k):range(n).map(r=>r*n+(i-n));
+/* jeux à marques : marque posée qui contredit la solution (1 sans solution, 2 sur une case de la solution) */
+function markWrong(S,cells){const sol=S.p.sol;return cells.filter(c=>(S.m[c]===1&&!sol[c])||(S.m[c]===2&&sol[c]))}
+/* vrai si la solution donne bien la marque v (1 ou 2) à toutes ces cases : garde-fou des déductions */
+const markOk=(S,cells,v)=>cells.length>0&&cells.every(c=>(S.p.sol[c]?1:2)===v);
+/* pose d'un coup les valeurs de la solution (marques ou cycle), annulable en une fois ; renvoie la première case */
+function putSol(S,cells){
+  const mark=CT.GAMES[S.g].kind==='mark',sol=S.p.sol;
+  CT.pushHist(cells.map(c=>[c,S.m[c]]));
+  for(const c of cells)S.m[c]=mark?(sol[c]?1:2):sol[c];
+  return cells[0];
+}
 function setup(ct){
   CT=ct;if(ready)return;ready=true;
   CT.sprite(`<symbol id="i-tree" viewBox="0 0 24 24"><rect x="10.9" y="14" width="2.2" height="8" rx="1.1" fill="var(--trunk)"/><path d="M12 1.8c3.5 0 6.3 2.7 6.3 6 0 .5 0 .9-.1 1.3 1.6.9 2.6 2.6 2.6 4.4 0 2.9-2.4 5.2-5.4 5.2H8.6c-3 0-5.4-2.3-5.4-5.2 0-1.8 1-3.5 2.6-4.4-.1-.4-.1-.8-.1-1.3 0-3.3 2.8-6 6.3-6z" fill="var(--leaf)"/><path d="M12 1.8c3.5 0 6.3 2.7 6.3 6 0 .5 0 .9-.1 1.3 1.6.9 2.6 2.6 2.6 4.4 0 2.9-2.4 5.2-5.4 5.2H12z" fill="var(--leaf2)"/><circle cx="9" cy="7.4" r="1.7" fill="#fff" fill-opacity=".22"/></symbol>
@@ -132,13 +150,82 @@ function artCamping(){
   for(let r=0;r<n;r++)s+=`<text x="-16" y="${r*st+cs/2+6}" text-anchor="middle">${p.rowT[r]}</text>`;
   return `<svg viewBox="0 0 480 220" preserveAspectRatio="xMidYMid slice" style="--leaf:#86d6a2;--leaf2:#5fbb80;--trunk:#d3a06e" aria-hidden="true"><g transform="translate(150 46) rotate(-7)" font-family="Outfit,system-ui,sans-serif" font-weight="600" font-size="17" fill="#fff" fill-opacity=".8">${s}</g></svg>`;
 }
+/* aide graduée : erreurs, ligne ou colonne qui a ses tentes (herbe), case qui ne touche aucun arbre, cases autour d'une tente,
+   ligne ou colonne dont les cases vides suffisent tout juste (tentes), arbre qui n'a plus qu'une place, sinon case de la solution */
+function campExplain(S){
+  const {n,tree,rowT,colT,sol}=S.p,m=S.m,N=n*n,{o:O,a:A}=CT.nb(n);
+  const wrong=markWrong(S,range(N).filter(c=>!tree[c]));
+  if(wrong.length)return CT.wrongHint(S,wrong,(S,c)=>CT.markPut(S,c));
+  const empty=c=>!tree[c]&&m[c]===0;
+  const lines=range(2*n).map(i=>({i,cells:lineCells(i,n),T:i<n?rowT[i]:colT[i-n]}));
+  const tents=x=>x.cells.filter(c=>m[c]===1).length;
+  /* 1. ligne ou colonne qui a déjà ses tentes (les nombres 0 d'abord) */
+  for(const L of [...lines.filter(x=>!x.T),...lines.filter(x=>x.T)]){
+    const e=L.cells.filter(empty);
+    if(!e.length||tents(L)!==L.T||!markOk(S,e,2))continue;
+    const nm=lineName(L.i,n),sel=lineSel(L.i,n);
+    return{steps:[
+      {text:`Regardez la <b>${nm}</b> : comparez son nombre aux tentes déjà posées.`,zone:L.cells,selFocus:sel},
+      {text:L.T?`Elle a déjà ${L.T>1?`ses ${L.T} tentes`:'sa tente'} : ses cases vides ne peuvent plus en recevoir. C’est de l’herbe.`:`Son nombre est 0 : aucune tente dans cette ${lineKind(L.i,n)}. Toutes ses cases sont de l’herbe.`,zone:L.cells,focus:e,selFocus:sel}
+    ],apply:S=>putSol(S,e)};
+  }
+  /* 2. case qui ne touche aucun arbre par un côté */
+  const lonely=range(N).filter(c=>empty(c)&&!O[c].some(x=>tree[x]));
+  if(lonely.length){
+    const r=lonely[0]/n|0,row=CT.rowCells(S,r),e=lonely.filter(c=>(c/n|0)===r);
+    if(markOk(S,e,2))return{steps:[
+      {text:`Une tente touche toujours son arbre par un côté, jamais seulement par un coin. Regardez la <b>ligne ${r+1}</b>.`,zone:row},
+      {text:`${e.length>1?'Ces cases ne touchent':'Cette case ne touche'} aucun arbre par un côté : pas de tente possible, c’est de l’herbe.`,zone:row,focus:e}
+    ],apply:S=>putSol(S,e)};
+  }
+  /* 3. cases qui touchent une tente, même en diagonale */
+  for(let t=0;t<N;t++){
+    if(m[t]!==1)continue;
+    const e=A[t].filter(empty);
+    if(!e.length||!markOk(S,e,2))continue;
+    const z=[t,...A[t]];
+    return{steps:[
+      {text:'Deux tentes ne se touchent jamais, même en diagonale. Regardez autour de cette tente.',zone:z},
+      {text:'Les cases vides qui touchent cette tente, même par un coin, ne peuvent pas recevoir de tente : c’est de l’herbe.',zone:z,focus:e}
+    ],apply:S=>putSol(S,e)};
+  }
+  /* 4. ligne ou colonne dont les cases vides suffisent tout juste */
+  for(const L of lines){
+    const e=L.cells.filter(empty),miss=L.T-tents(L);
+    if(miss<=0||e.length!==miss||!markOk(S,e,1))continue;
+    const nm=lineName(L.i,n),sel=lineSel(L.i,n);
+    return{steps:[
+      {text:`Regardez la <b>${nm}</b> : comptez ses cases encore vides.`,zone:L.cells,selFocus:sel},
+      {text:`Il lui manque ${miss} ${sw(miss,'tente','tentes')} et il reste exactement ${miss} ${sw(miss,'case vide','cases vides')} : ${miss>1?'chacune reçoit':'elle reçoit'} une tente.`,zone:L.cells,focus:e,selFocus:sel}
+    ],apply:S=>putSol(S,e)};
+  }
+  /* 5. arbre sans tente qui n'a plus qu'une case possible */
+  for(let t=0;t<N;t++){
+    if(!tree[t]||O[t].some(x=>m[x]===1))continue;
+    const e=O[t].filter(empty);
+    if(e.length!==1||!markOk(S,e,1))continue;
+    const z=[t,...O[t]];
+    return{steps:[
+      {text:'Chaque arbre a sa tente juste à côté, par un côté. Cet arbre n’a pas encore la sienne : où peut-elle aller ?',zone:z,focus:[t]},
+      {text:'Ses autres voisins sont de l’herbe, des arbres ou le bord : il ne reste que cette case pour sa tente.',zone:z,focus:e}
+    ],apply:S=>CT.markPut(S,e[0])};
+  }
+  /* dernier recours : une case de la solution */
+  const miss=range(N).filter(c=>sol[c]&&m[c]!==1),rest=miss.length?miss:range(N).filter(empty);
+  if(!rest.length)return null;
+  const c=rest[0],r=c/n|0,row=CT.rowCells(S,r);
+  return{steps:[
+    {text:`Pas de déduction simple ici. Dans la <b>ligne ${r+1}</b>, cherchez deux cases vides qui se touchent : elles ne peuvent pas recevoir deux tentes. Pensez aussi aux arbres voisins qui se disputent une même case.`,zone:row,selFocus:`[data-row="${r}"]`},
+    {text:`Dans la solution, cette case ${sol[c]?'porte une tente':'est de l’herbe'}.`,zone:row,focus:[c]}
+  ],apply:S=>CT.markPut(S,c)};
+}
 const CAMP_SZ={facile:6,moyen:8,difficile:10,expert:12};
 const camping={
   name:'Camping',alias:'Tentes',fam:'grilles',ord:1,pal:'forest',kind:'mark',counters:true,pens:[['i-tent','Tente'],['i-grass','Herbe']],
   rule:'Une tente à côté de chaque arbre. Les tentes ne se touchent jamais, même en diagonale.',
   rules:`<ul><li>Chaque arbre a sa tente, posée juste à côté : en haut, en bas, à gauche ou à droite.</li><li>Une tente appartient à un seul arbre, et chaque arbre à une seule tente.</li><li>Les tentes ne se touchent jamais, pas même en diagonale.</li><li>Les nombres au bord donnent le nombre de tentes de chaque ligne et de chaque colonne.</li></ul><p>Outil Herbe : marquez les cases sans tente, en glissant le doigt pour aller plus vite. Touchez un nombre pour couvrir d’herbe les cases vides de sa ligne ou de sa colonne.</p>`,
   glyph:`<path d="M24 8 5 39h38z" fill="#fff"/><path d="M24 8v31h19z" fill="#fff" fill-opacity=".72"/><path d="M24 21 17.5 39h13z" fill="var(--field)"/>`,
-  label:sq(CAMP_SZ),setup,art:artCamping,
+  label:sq(CAMP_SZ),setup,art:artCamping,explain:campExplain,
   gen:d=>genTents(CAMP_SZ[d]),locked:(S,c)=>!!S.p.tree[c],render:renderCamp,won:campWon,
   finish:S=>{S.m=S.m.map((v,c)=>S.p.tree[c]?0:v===1?1:2)}
 };
@@ -254,13 +341,74 @@ function artTect(){
   for(let i=1;i<n;i++)g+=`M${i*cs} 0V${W}M0 ${i*cs}H${W}`;
   return `<svg viewBox="0 0 480 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g transform="translate(160 30) rotate(5)" fill="#fff" font-family="Outfit,system-ui,sans-serif" font-weight="600" font-size="24">${s}<path d="${g}" stroke="#fff" stroke-opacity=".18" fill="none"/><path d="${d}" stroke="#fff" stroke-width="3" stroke-linecap="square" fill="none"/><rect width="${W}" height="${W}" rx="6" stroke="#fff" stroke-width="3" fill="none"/></g></svg>`;
 }
+/* aide graduée : erreurs, zone d'une case, zone à laquelle il ne manque qu'un chiffre, chiffre à une seule place dans sa zone,
+   case à un seul candidat, sinon piste par les notes et case la plus contrainte */
+function tectExplain(S){
+  const {n,reg,regs,sol,giv}=S.p,N=n*n,A=CT.nb(n).a,vals=CT.digVals(S);
+  const wrong=range(N).filter(c=>!giv[c]&&S.m[c]&&S.m[c]!==sol[c]);
+  if(wrong.length)return CT.wrongHint(S,wrong,(S,c)=>CT.digitPut(S,c));
+  const cand=range(N).map(c=>{
+    if(vals[c])return 0;
+    const z=regs[reg[c]];let m=(1<<(z.length+1))-2;
+    for(const x of z)if(vals[x])m&=~(1<<vals[x]);
+    for(const x of A[c])if(vals[x])m&=~(1<<vals[x]);
+    return m;
+  });
+  const digits=m=>[1,2,3,4,5].filter(d=>m&(1<<d));
+  /* 1. zone d'une seule case */
+  for(let c=0;c<N;c++)if(!vals[c]&&regs[reg[c]].length===1&&sol[c]===1)return{steps:[
+    {text:'Une zone de n cases contient les chiffres 1 à n. Combien de cases a cette zone ?',zone:[c]},
+    {text:'Elle n’a qu’une case : elle contient donc le <b>1</b>.',zone:[c],focus:[c]}
+  ],apply:S=>CT.digitPut(S,c)};
+  /* 2. zone à laquelle il ne manque qu'un chiffre */
+  for(const z of regs){
+    const e=z.filter(c=>!vals[c]);
+    if(z.length<2||e.length!==1)continue;
+    const c=e[0];
+    return{steps:[
+      {text:'Une zone est presque pleine. Une zone de n cases contient chacun des chiffres de 1 à n.',zone:z},
+      {text:`Il ne manque qu’un chiffre à cette zone de ${z.length} cases : lequel ?`,zone:z,focus:[c]}
+    ],apply:S=>CT.digitPut(S,c)};
+  }
+  /* 3. chiffre qui n'a plus qu'une place dans sa zone */
+  for(const z of regs){
+    for(let d=1;d<=z.length;d++){
+      if(z.some(c=>vals[c]===d))continue;
+      const places=z.filter(c=>cand[c]&(1<<d));
+      if(places.length!==1||sol[places[0]]!==d)continue;
+      const c=places[0],others=z.filter(x=>!vals[x]&&x!==c);
+      const seen=range(N).filter(x=>vals[x]===d&&others.some(e=>A[e].includes(x)));
+      return{steps:[
+        {text:'Dans cette zone, un chiffre n’a plus qu’une place possible.',zone:z},
+        {text:`C’est le <b>${d}</b>. Les ${d} cerclés touchent les autres cases vides de la zone, même en diagonale.`,zone:z,focus:seen},
+        {text:`Il ne reste que cette case pour le ${d}.`,zone:z,focus:[c]}
+      ],apply:S=>CT.digitPut(S,c)};
+    }
+  }
+  /* 4. case qui n'a plus qu'un chiffre possible */
+  for(let c=0;c<N;c++)if(cand[c]&&pop(cand[c])===1&&sol[c]===31-Math.clz32(cand[c])){
+    const z=regs[reg[c]];
+    return{steps:[
+      {text:'Une case de cette zone n’a plus qu’un seul chiffre possible.',zone:z},
+      {text:'Cette case : regardez les chiffres de sa zone et ceux des cases qui la touchent, même en diagonale. Un seul chiffre reste permis.',zone:[...new Set([...z,...A[c]])],focus:[c]}
+    ],apply:S=>CT.digitPut(S,c)};
+  }
+  /* dernier recours : la case la plus contrainte */
+  let best=-1;for(let c=0;c<N;c++)if(cand[c]&&(best<0||pop(cand[c])<pop(cand[best])))best=c;
+  if(best<0)return null;
+  const z=regs[reg[best]];
+  return{steps:[
+    {text:'Pas de déduction simple ici. Notez les chiffres possibles de cette zone (mode Notes) : deux cases qui se partagent les deux mêmes chiffres les interdisent ailleurs dans la zone, et dans les cases qui les touchent toutes les deux.',zone:z},
+    {text:`Cette case n’a que ${pop(cand[best])} possibilités : ${digits(cand[best]).join(', ')}.`,zone:z,focus:[best]}
+  ],apply:S=>CT.digitPut(S,best)};
+}
 const TECT_SZ={facile:5,moyen:6,difficile:7,expert:8},TECT_KEEP={facile:.5,moyen:.36,difficile:0,expert:0};
 const tectonic={
   name:'Tectonic',alias:'Suguru, Kemaru',fam:'grilles',ord:2,pal:'basalt',kind:'digit',max:5,
   rule:'Une zone de n cases contient les chiffres 1 à n. Deux chiffres égaux ne se touchent jamais, même en diagonale.',
   rules:`<ul><li>La grille est découpée en zones de 1 à 5 cases.</li><li>Une zone de n cases contient chacun des chiffres de 1 à n, une seule fois.</li><li>Deux cases voisines, même en diagonale, ne portent jamais le même chiffre.</li></ul><p>Mode Notes : notez les chiffres possibles d’une case. Un chiffre posé efface les notes devenues impossibles autour de lui et dans sa zone.</p>`,
   glyph:`<rect x="6" y="6" width="36" height="36" rx="6" fill="none" stroke="#fff" stroke-width="3"/><path d="M24 6v18H6M24 24h18M24 24v18" stroke="#fff" stroke-width="3" fill="none"/><text x="15" y="20" font-size="11" ${T}>1</text><text x="33" y="20" font-size="11" ${T} fill-opacity=".7">2</text><text x="15" y="38" font-size="11" ${T} fill-opacity=".7">3</text><text x="33" y="38" font-size="11" ${T}>1</text>`,
-  label:sq(TECT_SZ),setup,art:artTect,
+  label:sq(TECT_SZ),setup,art:artTect,explain:tectExplain,
   gen:d=>genTect(TECT_SZ[d],TECT_KEEP[d]),bad:tectBad,
   cellMax:(S,c)=>S.p.regs[S.p.reg[c]].length,peers:(S,c)=>new Set([...CT.nb(S.p.n).a[c],...S.p.regs[S.p.reg[c]]]),zone:(S,c)=>new Set(S.p.regs[S.p.reg[c]])
 };
@@ -349,13 +497,55 @@ function artSudoku(){
   for(let i=1;i<9;i++){const p=`M${i*cs} 0V${W}M0 ${i*cs}H${W}`;if(i%3)g+=p;else G+=p}
   return ART('translate(112 22) rotate(-6)',`<rect width="${W}" height="${W}" fill="#fff" fill-opacity=".07"/><g fill="#fff" font-family="Outfit,system-ui,sans-serif" font-weight="600" font-size="18">${s}</g><path d="${g}" stroke="#fff" stroke-opacity=".2" fill="none"/><path d="${G}" stroke="#fff" stroke-width="2.5" fill="none"/><rect width="${W}" height="${W}" rx="5" stroke="#fff" stroke-width="3" fill="none"/>`);
 }
+/* aide graduée (exemple de référence pour explain) : erreurs, puis chiffre à une seule place dans un bloc,
+   case à un seul candidat, chiffre à une seule place dans une ligne ou une colonne, sinon piste par les notes */
+function sudoExplain(S){
+  const {sol,giv}=S.p,vals=CT.digVals(S);
+  const wrong=range(81).filter(c=>!giv[c]&&S.m[c]&&S.m[c]!==sol[c]);
+  if(wrong.length)return CT.wrongHint(S,wrong,(S,c)=>CT.digitPut(S,c));
+  const cand=range(81).map(c=>{if(vals[c])return 0;let m=0x3fe;for(const x of PEER9[c])if(vals[x])m&=~(1<<vals[x]);return m});
+  const uName=i=>i<9?`la <b>ligne ${i+1}</b>`:i<18?`la <b>colonne ${i-8}</b>`:'le <b>bloc</b> en surbrillance';
+  const digits=m=>range(9).map(i=>i+1).filter(d=>m&(1<<d));
+  const hidden=ui=>{
+    const u=UNITS9[ui];
+    for(let d=1;d<=9;d++){
+      if(u.some(c=>vals[c]===d))continue;
+      const places=u.filter(c=>cand[c]&(1<<d));
+      if(places.length!==1)continue;
+      const c=places[0],empty=u.filter(x=>!vals[x]&&x!==c);
+      const seen=range(81).filter(x=>vals[x]===d&&empty.some(e=>PEER9[e].includes(x)));
+      return{steps:[
+        {text:`Dans ${uName(ui)}, un chiffre n’a plus qu’une place possible.`,zone:u},
+        {text:`C’est le <b>${d}</b>. Les ${d} cerclés « voient » toutes les autres cases vides de cette zone.`,zone:u,focus:seen},
+        {text:`Il ne reste que cette case pour le ${d}.`,zone:u,focus:[c]}
+      ],apply:S=>CT.digitPut(S,c)};
+    }
+    return null;
+  };
+  for(let b=0;b<9;b++){const h=hidden(18+b);if(h)return h}
+  for(let c=0;c<81;c++)if(cand[c]&&pop(cand[c])===1){
+    const box=UNITS9[18+BOX9[c]];
+    return{steps:[
+      {text:'Une case de ce bloc n’a plus qu’un seul chiffre possible.',zone:box},
+      {text:'Cette case : sa ligne, sa colonne et son bloc contiennent déjà huit chiffres différents. Lequel manque ?',zone:PEER9[c],focus:[c]}
+    ],apply:S=>CT.digitPut(S,c)};
+  }
+  for(let ui=0;ui<18;ui++){const h=hidden(ui);if(h)return h}
+  let best=-1;for(let c=0;c<81;c++)if(cand[c]&&(best<0||pop(cand[c])<pop(cand[best])))best=c;
+  if(best<0)return null;
+  const box=UNITS9[18+BOX9[best]];
+  return{steps:[
+    {text:'Pas de déduction simple ici. Notez les candidats de ce bloc (mode Notes) : deux chiffres enfermés dans deux cases interdisent ces chiffres ailleurs dans la zone.',zone:box},
+    {text:`Cette case n’a que ${pop(cand[best])} possibilités : ${digits(cand[best]).join(', ')}.`,zone:box,focus:[best]}
+  ],apply:S=>CT.digitPut(S,best)};
+}
 const sudoku={
   name:'Sudoku',alias:'Classique',fam:'grilles',ord:3,pal:'brick',kind:'digit',max:9,fullAt:9,
   rule:'Les chiffres de 1 à 9, une seule fois par ligne, par colonne et par bloc de 3 × 3.',
   rules:`<ul><li>La grille de 9 × 9 est divisée en neuf blocs de 3 × 3.</li><li>Chaque ligne, chaque colonne et chaque bloc contient les chiffres de 1 à 9, une seule fois.</li></ul><p>Mode Notes : notez les chiffres possibles d’une case. Un chiffre posé efface les notes devenues impossibles dans sa ligne, sa colonne et son bloc. Sur le pavé, un chiffre déjà posé neuf fois pâlit.</p>`,
   glyph:`<rect x="6" y="6" width="36" height="36" rx="5" fill="none" stroke="#fff" stroke-width="3"/><path d="M18 6v36M30 6v36M6 18h36M6 30h36" stroke="#fff" stroke-opacity=".55" stroke-width="2"/><text x="12" y="16" font-size="9" ${T}>5</text><text x="24" y="28" font-size="9" ${T}>3</text><text x="36" y="40" font-size="9" ${T}>9</text><text x="36" y="16" font-size="9" ${T} fill-opacity=".6">1</text>`,
   label:()=>'9 × 9',setup,art:artSudoku,
-  gen:genSudoku,bad:(S,vals)=>{const bad=new Set();for(let c=0;c<81;c++){const v=vals[c];if(v&&PEER9[c].some(x=>vals[x]===v))bad.add(c)}return bad},
+  gen:genSudoku,explain:sudoExplain,bad:(S,vals)=>{const bad=new Set();for(let c=0;c<81;c++){const v=vals[c];if(v&&PEER9[c].some(x=>vals[x]===v))bad.add(c)}return bad},
   cellMax:()=>9,peers:(S,c)=>PEER9[c],zone:(S,c)=>new Set(PEER9[c])
 };
 
@@ -456,13 +646,87 @@ function artBin(){
   }
   return ART('translate(108 16) rotate(5)',s);
 }
+/* aide graduée : erreurs, deux identiques côte à côte, deux identiques autour d'une case libre, moitié atteinte,
+   ligne presque pleine qui en copierait une autre, hypothèse qui mène à une impossibilité, sinon case de la solution */
+const BNAME=['','rond plein','rond vide'],BNAMES=['','ronds pleins','ronds vides'];
+function binExplain(S){
+  const {n,sol,giv}=S.p,N=n*n,h=n/2,lines=binLines(n);
+  const wrong=range(N).filter(c=>!giv[c]&&S.m[c]&&S.m[c]!==sol[c]);
+  if(wrong.length)return CT.wrongHint(S,wrong,(S,c)=>CT.markPut(S,c));
+  const v=range(N).map(c=>giv[c]||S.m[c]);
+  const trio=(li,pair,t,a,gap)=>{
+    const L=lines[li],nm=lineName(li,n);
+    return{steps:[
+      {text:`Dans la <b>${nm}</b>, deux ronds identiques ${gap?'encadrent une case libre':'sont côte à côte'}. Jamais trois identiques à la suite.`,zone:L},
+      {text:gap?`Ces deux ${BNAMES[a]} encadrent une case : un troisième au milieu ferait trois à la suite.`:`Ces deux ${BNAMES[a]} se suivent : les cases juste avant et juste après ne peuvent pas en recevoir un troisième.`,zone:L,focus:pair},
+      {text:`Cette case reçoit donc un <b>${BNAME[3-a]}</b>.`,zone:L,focus:[t]}
+    ],apply:S=>CT.markPut(S,t)};
+  };
+  /* 1. deux identiques côte à côte, puis 2. identiques de part et d'autre d'une case libre */
+  for(const gap of [false,true])for(let li=0;li<2*n;li++){
+    const L=lines[li];
+    for(let i=0;i+1<n;i++){
+      const a=v[L[i]];if(!a)continue;
+      if(!gap&&v[L[i+1]]===a){
+        for(const j of [i-1,i+2])if(j>=0&&j<n&&!v[L[j]]&&sol[L[j]]===3-a)return trio(li,[L[i],L[i+1]],L[j],a,false);
+      }
+      if(gap&&i+2<n&&v[L[i+2]]===a&&!v[L[i+1]]&&sol[L[i+1]]===3-a)return trio(li,[L[i],L[i+2]],L[i+1],a,true);
+    }
+  }
+  /* 3. ligne ou colonne qui a déjà sa moitié d'une sorte */
+  for(let li=0;li<2*n;li++){
+    const L=lines[li],e=L.filter(c=>!v[c]);if(!e.length)continue;
+    for(const x of [1,2]){
+      if(L.filter(c=>v[c]===x).length!==h||!e.every(c=>sol[c]===3-x))continue;
+      return{steps:[
+        {text:`Comptez les ronds de la <b>${lineName(li,n)}</b> : il y faut autant de ronds pleins que de ronds vides.`,zone:L},
+        {text:`Elle a déjà ses ${h} ${BNAMES[x]} : ses cases libres reçoivent des ${BNAMES[3-x]}.`,zone:L,focus:e}
+      ],apply:S=>putSol(S,e)};
+    }
+  }
+  /* 4. ligne presque pleine qui serait identique à une ligne complète */
+  for(let li=0;li<2*n;li++){
+    const L=lines[li],e=range(n).filter(j=>!v[L[j]]);
+    if(e.length!==2)continue;
+    const base=li<n?0:n;
+    for(let mi=base;mi<base+n;mi++){
+      const M=lines[mi];
+      if(mi===li||M.some(c=>!v[c])||v[M[e[0]]]===v[M[e[1]]])continue;
+      if(!range(n).every(j=>!v[L[j]]||v[L[j]]===v[M[j]]))continue;
+      if(!e.every(j=>sol[L[j]]===3-v[M[j]]))continue;
+      const t=e.map(j=>L[j]),kind=li<n?'lignes':'colonnes';
+      return{steps:[
+        {text:`La <b>${lineName(li,n)}</b> n’a plus que deux cases libres. Deux ${kind} ne sont jamais identiques : comparez-la aux ${kind} déjà pleines.`,zone:L},
+        {text:`Remplie comme la ${lineName(mi,n)}, elle lui serait identique. Ses deux cases libres prennent donc l’ordre inverse.`,zone:[...L,...M],focus:t}
+      ],apply:S=>putSol(S,t)};
+    }
+  }
+  /* 5. hypothèse : l'autre sorte mène, par les règles, à une impossibilité */
+  for(let c=0;c<N;c++){
+    if(v[c])continue;
+    const w=Int8Array.from(v);w[c]=3-sol[c];
+    if(binProp(n,w,lines))continue;
+    const r=c/n|0,row=lines[r];
+    return{steps:[
+      {text:`Pas de règle directe ici. Faites une hypothèse dans la <b>ligne ${r+1}</b> et suivez ses conséquences.`,zone:row},
+      {text:`Supposez un ${BNAME[3-sol[c]]} dans cette case, puis appliquez les règles : vous aboutirez à une impossibilité (trois identiques à la suite, trop de ronds d’une sorte, ou deux lignes ou deux colonnes identiques).`,zone:row,focus:[c]}
+    ],apply:S=>CT.markPut(S,c)};
+  }
+  /* dernier recours : une case de la solution */
+  const e=range(N).filter(c=>!v[c]);if(!e.length)return null;
+  const c=e[0],r=c/n|0,row=lines[r];
+  return{steps:[
+    {text:`Pas de déduction simple ici. Regardez la <b>ligne ${r+1}</b> : comptez ce qu’il lui manque de chaque sorte.`,zone:row},
+    {text:`Dans la solution, cette case est un ${BNAME[sol[c]]}.`,zone:row,focus:[c]}
+  ],apply:S=>CT.markPut(S,c)};
+}
 const BIN_SZ={facile:6,moyen:8,difficile:10,expert:12};
 const binairo={
   name:'Binairo',alias:'Takuzu',fam:'grilles',ord:4,pal:'ochre',kind:'cycle',
   rule:'Autant de ronds pleins que de ronds vides dans chaque ligne et chaque colonne, jamais trois identiques à la suite.',
   rules:`<ul><li>Remplissez la grille de ronds pleins et de ronds vides.</li><li>Chaque ligne et chaque colonne contient autant de ronds pleins que de ronds vides.</li><li>Jamais plus de deux ronds identiques côte à côte, en ligne comme en colonne.</li><li>Deux lignes ne sont jamais identiques, deux colonnes non plus.</li></ul><p>Touchez une case pour y poser un rond plein, une deuxième fois pour un rond vide, une troisième fois pour la vider. Les ronds foncés sur fond gris sont donnés.</p>`,
   glyph:`<circle cx="15" cy="15" r="8" fill="#fff"/><circle cx="33" cy="15" r="6.5" fill="none" stroke="#fff" stroke-width="3"/><circle cx="15" cy="33" r="6.5" fill="none" stroke="#fff" stroke-width="3"/><circle cx="33" cy="33" r="8" fill="#fff"/>`,
-  label:sq(BIN_SZ),setup,art:artBin,
+  label:sq(BIN_SZ),setup,art:artBin,explain:binExplain,
   gen:d=>genBin(BIN_SZ[d],d),render:renderBin,
   won:S=>{const {bad,v}=binBad(S);return v.every(Boolean)&&!bad.size},
   hint:S=>{
@@ -611,12 +875,103 @@ function artStars(){
   for(let i=1;i<n;i++)g+=`M${i*cs} 0V${W}M0 ${i*cs}H${W}`;
   return ART('translate(160 26) rotate(-5)',`${s}<path d="${g}" stroke="#fff" stroke-opacity=".18" fill="none"/><path d="${d}" stroke="#fff" stroke-width="3" stroke-linecap="square" fill="none"/><rect width="${W}" height="${W}" rx="6" stroke="#fff" stroke-width="3" fill="none"/>`,'--gold:#f6c453;--gold2:#d9a12a');
 }
+/* aide graduée : erreurs, cases autour d'une étoile, ligne / colonne / zone qui a ses étoiles, unité dont les cases libres
+   suffisent tout juste, zone enfermée dans une ligne ou une colonne (et l'inverse), hypothèse qui mène à une impossibilité,
+   sinon case de la solution */
+function starExplain(S){
+  const {n,k,reg,sol}=S.p,N=n*n,m=S.m,A=CT.nb(n).a,regs=CT.regsOf(reg).filter(Boolean);
+  const wrong=markWrong(S,range(N));
+  if(wrong.length)return CT.wrongHint(S,wrong,(S,c)=>CT.markPut(S,c));
+  const star=c=>m[c]===1,empty=c=>m[c]===0;
+  const lineU=[...range(n).map(r=>({cells:CT.rowCells(S,r),nm:`la <b>ligne ${r+1}</b>`})),...range(n).map(j=>({cells:CT.colCells(S,j),nm:`la <b>colonne ${j+1}</b>`}))];
+  const zoneU=regs.map(z=>({cells:z,nm:'cette zone'})),units=[...zoneU,...lineU];
+  const its=x=>x>1?`ses ${x} étoiles`:'son étoile';
+  /* 1. cases qui touchent une étoile */
+  for(let s=0;s<N;s++){
+    if(!star(s))continue;
+    const e=A[s].filter(empty);
+    if(!e.length||!markOk(S,e,2))continue;
+    const z=[s,...A[s]];
+    return{steps:[
+      {text:'Deux étoiles ne se touchent jamais, même en diagonale. Regardez autour de cette étoile.',zone:z},
+      {text:'Les cases libres qui touchent cette étoile, même par un coin, ne peuvent pas en recevoir : ce sont des points.',zone:z,focus:e}
+    ],apply:S=>putSol(S,e)};
+  }
+  /* 2. ligne, colonne ou zone qui a déjà ses étoiles */
+  for(const u of units){
+    const e=u.cells.filter(empty);
+    if(!e.length||u.cells.filter(star).length!==k||!markOk(S,e,2))continue;
+    return{steps:[
+      {text:`Regardez ${u.nm} : combien d’étoiles a-t-elle déjà ?`,zone:u.cells},
+      {text:`Elle a déjà ${its(k)} : ses autres cases sont des points.`,zone:u.cells,focus:e}
+    ],apply:S=>putSol(S,e)};
+  }
+  /* 3. ligne, colonne ou zone dont les cases libres suffisent tout juste */
+  for(const u of units){
+    const e=u.cells.filter(empty),miss=k-u.cells.filter(star).length;
+    if(miss<=0||e.length!==miss||!markOk(S,e,1))continue;
+    return{steps:[
+      {text:`Regardez ${u.nm} : comptez ses cases encore libres.`,zone:u.cells},
+      {text:`Il lui manque ${miss} ${sw(miss,'étoile','étoiles')} et il reste exactement ${miss} ${sw(miss,'case libre','cases libres')} : ${miss>1?'ce sont des étoiles':'c’est une étoile'}.`,zone:u.cells,focus:e}
+    ],apply:S=>putSol(S,e)};
+  }
+  /* 4. zone dont les cases libres tiennent dans une ligne ou une colonne (passe 0), ligne ou colonne dont les cases libres
+     tiennent dans une zone (passe 1) : si l'autre n'attend pas plus d'étoiles, ses autres cases libres sont des points */
+  for(const pass of [0,1])for(const z of pass?lineU:zoneU){
+    const zm=k-z.cells.filter(star).length,ze=z.cells.filter(empty);
+    if(zm<=0||!ze.length)continue;
+    for(const l of pass?zoneU:lineU){
+      if(!ze.every(c=>l.cells.includes(c)))continue;
+      const lm=k-l.cells.filter(star).length,t=l.cells.filter(c=>empty(c)&&!z.cells.includes(c));
+      if(lm!==zm||!t.length||!markOk(S,t,2))continue;
+      const both=[...new Set([...z.cells,...l.cells])],where=zm>1?`Ses ${zm} étoiles manquantes y seront donc.`:'Son étoile y sera donc.';
+      const q=zm>1?'peuvent encore aller ses étoiles manquantes':'peut encore aller son étoile';
+      return{steps:[
+        {text:`Regardez ${z.nm} : où ${q} ?`,zone:z.cells},
+        {text:pass?`Toutes ses cases libres sont dans une même zone. ${where}`:`Toutes ses cases libres sont dans ${l.nm}. ${where}`,zone:both,focus:ze},
+        {text:pass?`Or cette zone n’attend plus que ${lm} ${sw(lm,'étoile','étoiles')} : ses cases libres hors de ${z.nm} sont des points.`:`Or ${l.nm} n’attend plus que ${lm} ${sw(lm,'étoile','étoiles')} : ses cases libres hors de cette zone sont des points.`,zone:both,focus:t}
+      ],apply:S=>putSol(S,t)};
+    }
+  }
+  /* 5. hypothèse : poser l'autre marque mène, par les règles 1 à 3, à une impossibilité */
+  const prop=w=>{
+    for(let ch=true;ch;){
+      ch=false;
+      for(let c=0;c<N;c++)if(w[c]===1)for(const x of A[c]){if(w[x]===1)return false;if(!w[x]){w[x]=2;ch=true}}
+      for(const u of units){
+        let s=0,e=0;for(const c of u.cells){if(w[c]===1)s++;else if(!w[c])e++}
+        if(s>k||s+e<k)return false;
+        if(e&&s===k){for(const c of u.cells)if(!w[c])w[c]=2;ch=true}
+        else if(e&&s+e===k){for(const c of u.cells)if(!w[c])w[c]=1;ch=true}
+      }
+    }
+    return true;
+  };
+  for(const want of [0,1])for(let c=0;c<N;c++){
+    if(!empty(c)||sol[c]!==want)continue;
+    const w=Int8Array.from(m);w[c]=want?2:1;
+    if(prop(w))continue;
+    const r=c/n|0,row=CT.rowCells(S,r);
+    return{steps:[
+      {text:`Pas de règle directe ici. Faites une hypothèse dans la <b>ligne ${r+1}</b> et suivez ses conséquences.`,zone:row},
+      {text:`Supposez ${want?'un point':'une étoile'} dans cette case, puis appliquez les règles : une ligne, une colonne ou une zone ne pourra plus avoir ${its(k)}.`,zone:row,focus:[c]}
+    ],apply:S=>CT.markPut(S,c)};
+  }
+  /* dernier recours : une case de la solution */
+  const miss=range(N).filter(c=>sol[c]&&m[c]!==1),rest=miss.length?miss:range(N).filter(empty);
+  if(!rest.length)return null;
+  const c=rest[0],z=regs.find(x=>x.includes(c))||[c];
+  return{steps:[
+    {text:'Pas de déduction simple ici. Cherchez deux zones dont les cases libres tiennent dans deux lignes (ou deux colonnes) : elles y prennent toutes les étoiles, et le reste de ces lignes est fait de points.',zone:z},
+    {text:`Dans la solution, cette case ${sol[c]?'porte une étoile':'est un point'}.`,zone:z,focus:[c]}
+  ],apply:S=>CT.markPut(S,c)};
+}
 const etoiles={
   name:'Bataille d’étoiles',alias:'Star Battle',fam:'grilles',ord:5,pal:'plum',kind:'mark',pens:[['i-star','Étoile'],['i-dot','Point']],
   rule:'Autant d’étoiles dans chaque ligne, chaque colonne et chaque zone. Elles ne se touchent jamais, même en diagonale.',
   rules:`<ul><li>La grille est découpée en autant de zones qu’elle a de lignes.</li><li>Chaque ligne, chaque colonne et chaque zone contient le même nombre d’étoiles : une en facile et en moyen, deux en difficile et en expert.</li><li>Deux étoiles ne se touchent jamais, pas même en diagonale.</li></ul><p>Outil Point : marquez les cases sans étoile, en glissant le doigt pour aller plus vite.</p>`,
   glyph:`<path d="M24 5l5.6 12 13 1.4-9.8 8.8 2.8 12.8L24 33.6 12.4 40l2.8-12.8-9.8-8.8 13-1.4z" fill="#fff"/>`,
-  label:d=>`${STARS[d][0]} × ${STARS[d][0]} · ${STARS[d][1]} étoile${STARS[d][1]>1?'s':''}`,setup,art:artStars,
+  label:d=>`${STARS[d][0]} × ${STARS[d][0]} · ${STARS[d][1]} étoile${STARS[d][1]>1?'s':''}`,setup,art:artStars,explain:starExplain,
   gen:genStars,render:renderStars,
   won:S=>{const k=S.p.k,st=starsState(S);return !st.bad.size&&[...st.rows,...st.cols,...st.regs].every(x=>x===k)},
   finish:S=>{S.m=S.m.map(v=>v===1?1:0)}
@@ -796,12 +1151,111 @@ function artNav(){
   for(let r=0;r<n;r++)s+=`<text x="-16" y="${r*st+cs/2+6}" text-anchor="middle">${range(n).reduce((a,k)=>a+pl.sol[r*n+k],0)}</text>`;
   return `<svg viewBox="0 0 480 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g transform="translate(150 44) rotate(6)" font-family="Outfit,system-ui,sans-serif" font-weight="600" font-size="17" fill="#fff" fill-opacity=".8">${s}</g></svg>`;
 }
+/* aide graduée : erreurs, diagonales d'un morceau de navire, morceau révélé qui impose ses voisins, ligne ou colonne complète (eau),
+   ligne ou colonne dont les cases libres suffisent tout juste (navires), navire unique qui ne tient qu'à un endroit,
+   sinon case de la solution */
+const PNAME={1:'un navire d’une seule case',2:'le bout gauche d’un navire',3:'le bout droit d’un navire',4:'le bout haut d’un navire',5:'le bout bas d’un navire',6:'un milieu de navire'};
+function navExplain(S){
+  const {n,giv,rowT,colT,fleet,sol}=S.p,N=n*n,m=S.m,{o:O,a:A}=CT.nb(n);
+  const free=range(N).filter(c=>!giv[c]);
+  const wrong=markWrong(S,free);
+  if(wrong.length)return CT.wrongHint(S,wrong,(S,c)=>CT.markPut(S,c));
+  const ship=c=>m[c]===1||(giv[c]>0&&giv[c]!==WAT),water=c=>m[c]===2||giv[c]===WAT,empty=c=>!giv[c]&&m[c]===0;
+  const at=(r,k)=>r<0||r>=n||k<0||k>=n?-1:r*n+k;
+  /* 1. cases en diagonale d'un morceau de navire */
+  for(let s=0;s<N;s++){
+    if(!ship(s))continue;
+    const e=A[s].filter(x=>!O[s].includes(x)&&empty(x));
+    if(!e.length||!markOk(S,e,2))continue;
+    const z=[s,...A[s]];
+    return{steps:[
+      {text:'Les navires ne se touchent jamais, même par un coin. Regardez autour de ce morceau de navire.',zone:z},
+      {text:'Ses cases en diagonale sont toujours de l’eau : un navire droit ne s’y prolonge pas, et un autre navire le toucherait par un coin.',zone:z,focus:e}
+    ],apply:S=>putSol(S,e)};
+  }
+  /* 2. morceau révélé dont la forme impose ses voisins */
+  for(let g=0;g<N;g++){
+    const p=giv[g];if(!p||p===WAT)continue;
+    const r=g/n|0,k=g%n,cU=at(r-1,k),cD=at(r+1,k),cL=at(r,k-1),cR=at(r,k+1);
+    const st=c=>c<0||water(c)?'W':ship(c)?'S':'U';
+    let sh=[],wa=[],why='';
+    if(p===PO){wa=[cU,cD,cL,cR];why=`C’est ${PNAME[PO]} : toutes les cases qui le touchent sont de l’eau.`}
+    else if(p===PL){sh=[cR];wa=[cL,cU,cD];why='C’est le bout gauche d’un navire : il continue à droite ; à gauche, au-dessus et en dessous, c’est de l’eau.'}
+    else if(p===PR){sh=[cL];wa=[cR,cU,cD];why='C’est le bout droit d’un navire : il continue à gauche ; à droite, au-dessus et en dessous, c’est de l’eau.'}
+    else if(p===PT){sh=[cD];wa=[cU,cL,cR];why='C’est le bout haut d’un navire : il continue vers le bas ; au-dessus, à gauche et à droite, c’est de l’eau.'}
+    else if(p===PB){sh=[cU];wa=[cD,cL,cR];why='C’est le bout bas d’un navire : il continue vers le haut ; en dessous, à gauche et à droite, c’est de l’eau.'}
+    else if(p===PM){
+      const hz=st(cU)==='W'||st(cD)==='W'||st(cL)==='S'||st(cR)==='S',vt=st(cL)==='W'||st(cR)==='W'||st(cU)==='S'||st(cD)==='S';
+      if(hz===vt)continue;
+      if(hz){sh=[cL,cR];wa=[cU,cD];why='C’est un milieu de navire, et une case voisine (ou le bord) montre qu’il est horizontal : il continue à gauche et à droite ; au-dessus et en dessous, c’est de l’eau.'}
+      else{sh=[cU,cD];wa=[cL,cR];why='C’est un milieu de navire, et une case voisine (ou le bord) montre qu’il est vertical : il continue en haut et en bas ; à gauche et à droite, c’est de l’eau.'}
+    }else continue;
+    const e=[...sh,...wa].filter(c=>c>=0&&empty(c));
+    if(!e.length||!e.every(c=>(sol[c]?1:2)===(sh.includes(c)?1:2)))continue;
+    const z=[g,...O[g]];
+    return{steps:[
+      {text:'Regardez ce morceau de navire révélé : sa forme dit comment le navire continue.',zone:z,focus:[g]},
+      {text:why,zone:z,focus:e}
+    ],apply:S=>putSol(S,e)};
+  }
+  const lines=range(2*n).map(i=>({i,cells:lineCells(i,n),T:i<n?rowT[i]:colT[i-n]}));
+  /* 3. ligne ou colonne qui a toutes ses cases de navire (les nombres 0 d'abord) */
+  for(const L of [...lines.filter(x=>!x.T),...lines.filter(x=>x.T)]){
+    const e=L.cells.filter(empty);
+    if(!e.length||L.cells.filter(ship).length!==L.T||!markOk(S,e,2))continue;
+    const nm=lineName(L.i,n),sel=lineSel(L.i,n);
+    return{steps:[
+      {text:`Regardez la <b>${nm}</b> : comparez son nombre aux cases de navire déjà trouvées.`,zone:L.cells,selFocus:sel},
+      {text:L.T?`Elle a déjà ${L.T>1?`ses ${L.T} cases de navire`:'sa case de navire'} : ses cases libres sont de l’eau.`:`Son nombre est 0 : aucun navire dans cette ${lineKind(L.i,n)}. Tout y est de l’eau.`,zone:L.cells,focus:e,selFocus:sel}
+    ],apply:S=>putSol(S,e)};
+  }
+  /* 4. ligne ou colonne dont les cases libres suffisent tout juste */
+  for(const L of lines){
+    const e=L.cells.filter(empty),miss=L.T-L.cells.filter(ship).length;
+    if(miss<=0||e.length!==miss||!markOk(S,e,1))continue;
+    const nm=lineName(L.i,n),sel=lineSel(L.i,n);
+    return{steps:[
+      {text:`Regardez la <b>${nm}</b> : comptez ses cases encore libres.`,zone:L.cells,selFocus:sel},
+      {text:`Il lui manque ${miss} ${sw(miss,'case','cases')} de navire et il reste exactement ${miss} ${sw(miss,'case libre','cases libres')} : ${miss>1?'toutes sont occupées':'elle est occupée'} par un navire.`,zone:L.cells,focus:e,selFocus:sel}
+    ],apply:S=>putSol(S,e)};
+  }
+  /* 5. navire présent en un seul exemplaire qui ne tient qu'à un endroit (le plus grand d'abord) */
+  const cnt={};for(const s of fleet)cnt[s]=(cnt[s]||0)+1;
+  const big=Math.max(...fleet);
+  for(const s of Object.keys(cnt).map(Number).sort((a,b)=>b-a)){
+    if(s<2||cnt[s]!==1)continue;
+    const fit=navPlac(n,s).filter(p=>{
+      for(let i=0;i<s;i++){const c=p.cells[i];if(water(c)||(giv[c]&&giv[c]!==p.pc[i]))return false}
+      if(p.halo.some(ship))return false;
+      for(const L of lines){
+        const inside=L.cells.filter(c=>p.cells.includes(c)).length;
+        if(inside&&inside+L.cells.filter(c=>ship(c)&&!p.cells.includes(c)).length>L.T)return false;
+      }
+      return true;
+    });
+    if(fit.length!==1)continue;
+    const p=fit[0],e=p.cells.filter(empty),t=e.length?e:p.halo.filter(empty);
+    if(!markOk(S,t,e.length?1:2))continue;
+    return{steps:[
+      {text:`Pensez à la flotte : le navire de ${s} cases${s===big?', le plus grand,':''} n’existe qu’en un exemplaire. Où peut-il encore tenir ?`,zone:[]},
+      {text:e.length?'Avec l’eau, les nombres au bord et les autres navires, il ne tient qu’ici : ces cases sont occupées par ce navire.':'Il ne tient qu’ici, et il y est déjà : les cases qui le bordent sont de l’eau.',zone:p.cells,focus:t}
+    ],apply:S=>putSol(S,t)};
+  }
+  /* dernier recours : une case de la solution */
+  const miss=free.filter(c=>sol[c]&&m[c]!==1),rest=miss.length?miss:free.filter(empty);
+  if(!rest.length)return null;
+  const c=rest[0],r=c/n|0,row=CT.rowCells(S,r);
+  return{steps:[
+    {text:`Pas de déduction simple ici. Regardez la <b>ligne ${r+1}</b> : où peuvent tenir les navires de la flotte qui restent à placer, avec les nombres au bord ?`,zone:row,selFocus:`[data-row="${r}"]`},
+    {text:`Dans la solution, cette case ${sol[c]?'est occupée par un navire':'est de l’eau'}.`,zone:row,focus:[c]}
+  ],apply:S=>CT.markPut(S,c)};
+}
 const navale={
   name:'Bataille navale',alias:'Bimaru',fam:'grilles',ord:6,pal:'sea',kind:'mark',counters:true,pens:[['i-ship','Navire'],['i-water','Eau']],
   rule:'Retrouvez la flotte cachée. Les nombres au bord comptent les cases de navire de chaque ligne et de chaque colonne.',
   rules:`<ul><li>La flotte à retrouver est dessinée sous la grille.</li><li>Les navires sont droits, horizontaux ou verticaux, et ne se touchent jamais, pas même en diagonale.</li><li>Les nombres au bord donnent le nombre de cases occupées par un navire dans chaque ligne et chaque colonne.</li><li>Certaines cases sont révélées : de l’eau, ou un morceau de navire dont la forme dit s’il s’agit d’un bout, d’un milieu ou d’un navire d’une case.</li></ul><p>Outil Eau : marquez les cases vides, en glissant le doigt pour aller plus vite. Touchez un nombre pour remplir d’eau les cases restantes de sa ligne ou de sa colonne. Un navire terminé, bordé d’eau à ses deux bouts, pâlit dans la flotte.</p>`,
   glyph:`<path d="M6 24a6 6 0 0 1 6-6h9v12h-9a6 6 0 0 1-6-6z" fill="#fff"/><rect x="23" y="18" width="10" height="12" rx="1.5" fill="#fff"/><path d="M35 18h1a6 6 0 0 1 0 12h-1z" fill="#fff"/><path d="M6 38c3-2 6-2 9 0s6 2 9 0 6-2 9 0 6 2 9 0" stroke="#fff" stroke-opacity=".6" stroke-width="2.5" fill="none" stroke-linecap="round"/>`,
-  label:d=>`${NAV[d].n} × ${NAV[d].n} · ${NAV[d].fleet.length} navires`,setup,art:artNav,
+  label:d=>`${NAV[d].n} × ${NAV[d].n} · ${NAV[d].fleet.length} navires`,setup,art:artNav,explain:navExplain,
   gen:genNav,locked:(S,c)=>!!S.p.giv[c],render:renderNav,
   toolsTop:()=>'<div class="fleet" id="fleet" aria-label="Flotte"></div>',
   afterTools:S=>{const fl=document.getElementById('fleet');if(fl)fl.innerHTML=fleetInner(S,navState(S))},

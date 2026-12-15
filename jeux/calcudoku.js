@@ -159,8 +159,8 @@ function genCalc(d){
       const regOf=new Array(N).fill(0);regs.forEach((cells,id)=>cells.forEach(c=>regOf[c]=id));
       for(let it=0;it<30&&!late();it++){
         const r=calcSolve(n,cg,2,maxNodes);
-        if(!r.aborted&&r.sols.length===1)return build(n,sol,regs,ops);
-        if(!fallback)fallback=build(n,sol,regs,ops);
+        if(!r.aborted&&r.sols.length===1)return Object.assign(build(n,sol,regs,ops),{uniq:true});
+        if(!fallback)fallback=Object.assign(build(n,sol,regs,ops),{uniq:false});
         if(r.aborted)break;
         const alt=r.sols.find(s=>s.some((x,c)=>x!==sol[c]));
         if(!alt)break;
@@ -205,6 +205,86 @@ function peersOf(n){
   if(PC[n])return PC[n];
   return PC[n]=range(n*n).map(c=>{const r=c/n|0,k=c%n,o=[];for(let j=0;j<n;j++){if(j!==k)o.push(r*n+j);if(j!==r)o.push(j*n+k)}return o});
 }
+
+/* ---------- aide graduée ----------
+   Erreurs (si la solution est unique), puis sur l'état du joueur : case dont la ligne et la colonne
+   ont déjà tous les autres chiffres, cage à un seul remplissage possible, chiffre à une seule place
+   dans une ligne ou une colonne, case à un seul candidat compte tenu de sa cage ; sinon piste par les notes. */
+const digitsOf=(n,m)=>range(n).map(i=>i+1).filter(d=>m&(1<<d));
+const cageName=g=>`« ${g.t}${SYM[g.o]||''} »`;
+function calcExplain(S){
+  const {n,sol,giv,cages,reg}=S.p,N=n*n,vals=CT.digVals(S),P=peersOf(n),full=(1<<(n+1))-2;
+  if(S.p.uniq!==false){
+    const wrong=range(N).filter(c=>!giv[c]&&S.m[c]&&S.m[c]!==sol[c]);
+    if(wrong.length)return CT.wrongHint(S,wrong,(S,c)=>CT.digitPut(S,c));
+  }
+  const rc=range(N).map(c=>{if(vals[c])return 0;let m=full;for(const x of P[c])if(vals[x])m&=~(1<<vals[x]);return m});
+  const cm=rc.slice(),info=cages.map(g=>{
+    const empt=g.cells.filter(c=>!vals[c]);
+    if(!empt.length)return null;
+    const all=tuples(n,g.cells,g.o,g.t);
+    const ok=all.filter(t=>g.cells.every((c,i)=>vals[c]?vals[c]===t[i]:!!(rc[c]&(1<<t[i]))));
+    g.cells.forEach((c,i)=>{if(!vals[c])cm[c]&=ok.reduce((a,t)=>a|(1<<t[i]),0)});
+    return{all,ok,empt};
+  });
+  const lineName=L=>L<n?`la <b>ligne ${L+1}</b>`:`la <b>colonne ${L-n+1}</b>`;
+  const lineCells=L=>L<n?CT.rowCells(S,L):CT.colCells(S,L-n);
+  const putAll=list=>S=>{let f=-1;for(const [c,d] of list){if(!S.m[c]&&!S.p.giv[c]){CT.digitPut(S,c,d);if(f<0)f=c}}return f};
+  /* 1. ligne et colonne suffisent */
+  for(let c=0;c<N;c++)if(rc[c]&&!(rc[c]&(rc[c]-1))){
+    const r=c/n|0,d=digitsOf(n,rc[c])[0];
+    return{steps:[
+      {text:`Une case de la <b>ligne ${r+1}</b> n’a plus qu’un chiffre possible : regardez sa ligne et sa colonne.`,zone:CT.rowCells(S,r)},
+      {text:`Cette case : sa ligne et sa colonne contiennent déjà ${digitsOf(n,full&~rc[c]).join(', ')}. Quel chiffre manque ?`,zone:P[c],focus:[c]}
+    ],apply:putAll([[c,d]])};
+  }
+  /* 2. cage à un seul remplissage */
+  for(let id=0;id<cages.length;id++){
+    const g=cages[id],it=info[id];
+    if(!it||it.ok.length!==1)continue;
+    const combos=[...new Set(it.all.map(t=>t.slice().sort((a,b)=>a-b).join(', ')))];
+    const t=it.ok[0],list=g.cells.map((c,i)=>[c,t[i]]).filter(([c])=>!vals[c]);
+    const op={'+':'la somme','*':'le produit','-':'l’écart','/':'le quotient'}[g.o]||'le résultat';
+    return{steps:[
+      {text:`La cage ${cageName(g)} ne peut plus se remplir que d’une seule façon.`,zone:g.cells},
+      {text:`${op.charAt(0).toUpperCase()+op.slice(1)} de ses ${g.cells.length} chiffres vaut ${g.t}. `+
+        (combos.length<=6?`Combinaisons possibles : ${combos.map(s=>`{${s}}`).join(' ; ')}. `:`Il y a ${combos.length} combinaisons au départ. `)+
+        'Les chiffres déjà placés dans ses lignes et ses colonnes n’en laissent qu’une, dans un seul ordre.',zone:g.cells,focus:it.empt}
+    ],apply:putAll(list),label:'Remplir la cage'};
+  }
+  /* 3. chiffre à une seule place dans une ligne ou une colonne */
+  for(let L=0;L<2*n;L++){
+    const cells=lineCells(L);
+    for(let d=1;d<=n;d++){
+      if(cells.some(c=>vals[c]===d))continue;
+      const places=cells.filter(c=>!vals[c]&&cm[c]&(1<<d));
+      if(places.length!==1)continue;
+      const c=places[0];
+      return{steps:[
+        {text:`Dans ${lineName(L)}, un chiffre n’a plus qu’une place possible.`,zone:cells},
+        {text:`C’est le <b>${d}</b> : les autres cases vides ne peuvent pas le recevoir, soit parce que leur ${L<n?'colonne':'ligne'} le contient déjà, soit parce que le calcul de leur cage l’interdit.`,zone:cells},
+        {text:`Il ne reste que cette case pour le ${d}.`,zone:cells,focus:[c]}
+      ],apply:putAll([[c,d]])};
+    }
+  }
+  /* 4. case à un seul candidat, compte tenu de sa cage */
+  for(let c=0;c<N;c++)if(cm[c]&&!(cm[c]&(cm[c]-1))){
+    const r=c/n|0,g=cages[reg[c]],d=digitsOf(n,cm[c])[0];
+    return{steps:[
+      {text:`Une case de la <b>ligne ${r+1}</b> n’a plus qu’un chiffre possible, si l’on tient compte du calcul de sa cage.`,zone:CT.rowCells(S,r)},
+      {text:`Sa ligne et sa colonne laissent ${digitsOf(n,rc[c]).join(', ')} ; parmi eux, la cage ${cageName(g)} n’en accepte qu’un.`,zone:g.cells,focus:[c]}
+    ],apply:putAll([[c,d]])};
+  }
+  /* 5. piste générale */
+  let best=-1;
+  for(let c=0;c<N;c++)if(!vals[c]&&cm[c]&&(best<0||pop(cm[c])<pop(cm[best])))best=c;
+  if(best<0){best=range(N).find(c=>!vals[c]);if(best===undefined)return null}
+  const g=cages[reg[best]];
+  return{steps:[
+    {text:`Pas de déduction simple. Notez les candidats (mode Notes) des cases de la cage ${cageName(g)}, en tenant compte de son calcul et des chiffres de leurs lignes et colonnes.`,zone:g.cells},
+    {text:cm[best]?`Cette case n’a que ${pop(cm[best])} possibilités : ${digitsOf(n,cm[best]).join(', ')}.`:'Commencez par cette case.',zone:g.cells,focus:[best]}
+  ],apply:S=>CT.digitPut(S,best)};
+}
 const T='font-family="Outfit,system-ui,sans-serif" font-weight="600" fill="#fff" text-anchor="middle"';
 
 const spec={
@@ -221,7 +301,7 @@ const spec={
 .tect.calc .cell>b{top:calc(var(--cs)*.07)}
 .tect.calc .notes{padding:30% 6% 3%}`);
   },
-  gen:genCalc,bad:calcBad,
+  gen:genCalc,bad:calcBad,explain:calcExplain,
   cellMax:S=>S.p.n,
   peers:(S,c)=>peersOf(S.p.n)[c],
   zone:(S,c)=>new Set(peersOf(S.p.n)[c]),

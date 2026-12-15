@@ -16,6 +16,78 @@ function score(code,g){
   return[b,w];
 }
 
+/* ---------- aide graduée : raisonnement sur les essais passés ---------- */
+const CC=new Int8Array(8),CG=new Int8Array(8);
+function fits(code,g,f){
+  CC.fill(0);CG.fill(0);
+  let b=0,w=0;
+  for(let i=0;i<code.length;i++){if(code[i]===g[i])b++;else{CC[code[i]]++;CG[g[i]]++}}
+  if(b!==f[0])return false;
+  for(let i=0;i<8;i++)w+=Math.min(CC[i],CG[i]);
+  return w===f[1];
+}
+function allCodes(p){
+  const out=[],k=p.k,c=p.c,tot=c**k;
+  for(let x=0;x<tot;x++){
+    const code=new Array(k);let y=x;
+    for(let i=k-1;i>=0;i--){code[i]=y%c;y=(y/c)|0}
+    if(!p.rep&&new Set(code).size<k)continue;
+    out.push(code);
+  }
+  return out;
+}
+const pegs=a=>a.map(v=>peg(v)).join('');
+function explain(S){
+  const p=S.p,st=S.st,rows=st.g,L=rows.length,all=allCodes(p);
+  const C=all.filter(code=>st.rev.every(i=>code[i]===p.code[i])&&rows.every((g,r)=>fits(code,g,st.f[r])));
+  if(!C.length)return null;
+  const prop=C[Math.random()*C.length|0];
+  const opts=range(p.k).map(i=>[...new Set(C.map(code=>code[i]))].sort((a,b)=>a-b));
+  const free=range(p.k).filter(i=>!st.rev.includes(i));
+  const apply=free.length?S=>{
+    const fr=range(S.p.k).filter(i=>!S.st.rev.includes(i));if(!fr.length)return -1;
+    let bi=fr[0];for(const i of fr)if(opts[i].length>opts[bi].length)bi=i;
+    CT.snap();S.st.rev.push(bi);return true;
+  }:null;
+  const label='Révéler une position';
+  if(!L)return{steps:[
+    {text:'Premier essai : rien n’est encore connu. Prenez des couleurs variées pour en apprendre le plus possible.'},
+    {text:`Par exemple : ${pegs(prop)}`}
+  ],apply,label};
+  const rowSel=r=>`.cdx-row[data-r="${r}"]`,past='.cdx-row.past';
+  let s1=null;
+  const zero=rows.findIndex((g,r)=>st.f[r][0]+st.f[r][1]===0);
+  if(zero>=0){
+    const cols=[...new Set(rows[zero])];
+    s1={text:`D’après l’essai ${zero+1}, aucune de ses couleurs n’est dans le code : écartez ${pegs(cols)}.`,selZone:rowSel(zero)};
+  }else{
+    const full=rows.findIndex((g,r)=>st.f[r][0]+st.f[r][1]===p.k);
+    if(full>=0)s1={text:`D’après l’essai ${full+1}, ses couleurs sont toutes les bonnes : il ne reste qu’à trouver leur ordre.`,selZone:rowSel(full)};
+  }
+  if(!s1){
+    const absent=range(p.c).filter(x=>!C.some(code=>code.includes(x)));
+    if(absent.length){
+      /* une couleur écartée par un seul essai : aucune combinaison compatible avec cet essai ne la contient */
+      for(let r=0;r<L&&!s1;r++){
+        let mask=0;
+        for(const code of all)if(fits(code,rows[r],st.f[r]))for(const v of code)mask|=1<<v;
+        const X=absent.filter(x=>!(mask>>x&1));
+        if(X.length)s1={text:`D’après l’essai ${r+1}, ${X.length>1?`les couleurs ${pegs(X)} ne sont pas`:`la couleur ${pegs(X)} n’est pas`} dans le code.`,selZone:rowSel(r)};
+      }
+      if(!s1)s1={text:`En combinant les essais, ${absent.length>1?`les couleurs ${pegs(absent)} ne sont pas`:`la couleur ${pegs(absent)} n’est pas`} dans le code.`,selZone:past};
+    }
+  }
+  if(!s1)s1={text:`Comparez les retours des essais : il reste ${C.length} combinaison${C.length>1?'s':''} compatible${C.length>1?'s':''} avec tous.`,selZone:past};
+  const cand=free.length?free:range(p.k);
+  let bi=cand[0];for(const i of cand)if(opts[i].length<opts[bi].length)bi=i;
+  const o=opts[bi];
+  const s2=o.length===1?{text:`La position ${bi+1} ne peut être que ${peg(o[0])}, d’après tous les retours.`,selZone:past,focus:[bi]}
+    :o.length<p.c?{text:`La position ${bi+1} n’a plus que ${o.length} couleurs possibles : ${pegs(o)}.`,selZone:past,focus:[bi]}
+    :{text:'Les essais ne fixent encore aucune position : chaque couleur reste possible partout. Cherchez d’abord quelles couleurs sont dans le code.',selZone:past};
+  const s3={text:C.length===1?`Une seule combinaison est encore possible : ${pegs(prop)}`:`Une combinaison compatible avec tous les retours : ${pegs(prop)}`};
+  return{steps:[s1,s2,s3],apply,label};
+}
+
 function render(S){
   const p=S.p,st=S.st,done=S.done,cur=done?-1:st.g.length;
   let o='<div class="cdx-code" aria-label="Code secret">';
@@ -23,8 +95,8 @@ function render(S){
   o+='</div><div class="cdx-rows">';
   for(let r=0;r<p.max;r++){
     let cl='cdx-row';
-    if(r===cur)cl+=' cur';else if(r>=st.g.length)cl+=' fut';
-    o+=`<div class="${cl}"><span class="cdx-n">${r+1}</span><div class="cdx-g">`;
+    if(r<st.g.length)cl+=' past';else if(r===cur)cl+=' cur';else cl+=' fut';
+    o+=`<div class="${cl}" data-r="${r}"><span class="cdx-n">${r+1}</span><div class="cdx-g">`;
     for(let i=0;i<p.k;i++){
       if(r<st.g.length)o+=peg(st.g[r][i]);
       else if(r===cur){const v=st.cur[i];o+=v>=0?peg(v,`data-i="${i}"`):`<span class="cdx-peg cdx-e" data-i="${i}"></span>`}
@@ -46,7 +118,7 @@ const spec={
   label:d=>{const [k,c,rep,max]=LV[d];return`${k} positions · ${c} couleurs${rep?'':' distinctes'} · ${max} essais`},
   labelName:'Code',
   rule:'Retrouvez la combinaison secrète de couleurs en un nombre limité d’essais.',
-  rules:`<ul><li>Un code secret de 4 ou 5 couleurs est caché en haut du plateau. En facile, ses couleurs sont toutes différentes ; ensuite, une couleur peut revenir.</li><li>Après chaque essai, une pastille pleine signale une couleur bien placée, une pastille creuse une couleur présente mais mal placée. L’ordre de ces pastilles ne dit pas de quelle position il s’agit.</li><li>Trouvez le code avant d’avoir épuisé vos essais.</li></ul><p>Touchez les couleurs de la palette pour remplir la ligne en cours, puis Valider. Touchez une pastille de la ligne en cours pour la vider ; Effacer retire la dernière posée. L’indice révèle une position du code.</p>`,
+  rules:`<ul><li>Un code secret de 4 ou 5 couleurs est caché en haut du plateau. En facile, ses couleurs sont toutes différentes ; ensuite, une couleur peut revenir.</li><li>Après chaque essai, une pastille pleine signale une couleur bien placée, une pastille creuse une couleur présente mais mal placée. L’ordre de ces pastilles ne dit pas de quelle position il s’agit.</li><li>Trouvez le code avant d’avoir épuisé vos essais.</li></ul><p>Touchez les couleurs de la palette pour remplir la ligne en cours, puis Valider. Touchez une pastille de la ligne en cours pour la vider ; Effacer retire la dernière posée. L’indice raisonne sur vos essais : couleurs écartées, puis couleurs possibles pour une position, puis une combinaison compatible ; en dernier recours, il révèle une position du code.</p>`,
   glyph:`<circle cx="11" cy="12" r="5" fill="#fff"/><circle cx="24" cy="12" r="5" fill="#fff" fill-opacity=".55"/><circle cx="37" cy="12" r="5" fill="#fff"/><circle cx="11" cy="25" r="5" fill="#fff" fill-opacity=".55"/><circle cx="24" cy="25" r="5" fill="#fff"/><circle cx="37" cy="25" r="5" fill="#fff" fill-opacity=".55"/><circle cx="11" cy="38" r="4" fill="none" stroke="#fff" stroke-width="2"/><circle cx="24" cy="38" r="4" fill="none" stroke="#fff" stroke-width="2"/><circle cx="37" cy="38" r="4" fill="none" stroke="#fff" stroke-width="2"/>`,
   setup(ct){
     CT=ct;
@@ -80,7 +152,8 @@ const spec={
 .cdx-pb .cdx-peg{--cs:30px;pointer-events:none}
 .cdx-pb:active{background:var(--surf2)}
 .cdx-pb:disabled{opacity:.3}
-.sheet .cdx-peg{--cs:26px;vertical-align:middle;margin:0 2px}`);
+.sheet .cdx-peg{--cs:26px;vertical-align:middle;margin:0 2px}
+.hb-txt .cdx-peg{--cs:20px;vertical-align:-5px;margin:0 1px}`);
   },
   gen(d){
     const [k,c,rep,max]=LV[d];
@@ -128,12 +201,7 @@ const spec={
     CT.snap();S.st.cur[i]=-1;
     CT.render();CT.save();
   },
-  hint(S){
-    const st=S.st,free=range(S.p.k).filter(i=>!st.rev.includes(i));
-    if(!free.length)return -1;
-    CT.snap();st.rev.push(free[Math.random()*free.length|0]);
-    return true;
-  },
+  explain,
   result(S){
     const st=S.st,L=st.f.length;
     if(L&&st.f[L-1][0]===S.p.k)return 'win';

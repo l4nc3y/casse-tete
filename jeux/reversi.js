@@ -184,6 +184,73 @@ function render(S){
   CT.sub(`${LV[S.diff]||S.diff} · Vous ${hc[0]} – ${hc[1]} Ordi · ${t}`);
 }
 
+/* ---------- aide graduée : danger d'abord (coin), puis l'idée, les candidats, le coup de l'IA ---------- */
+const pions=n=>`${n} pion${n>1?'s':''}`;
+function quad(i){
+  const r0=(i>>3)<4?0:4,c0=(i&7)<4?0:4,o=[];
+  for(let r=r0;r<r0+4;r++)for(let c=c0;c<c0+4;c++)o.push(r*8+c);
+  return o;
+}
+function explain(S){
+  const st=S.st;if(S.done||st.over||st.turn!==HUM)return null;
+  const b=st.b,ms=movesOf(b,HUM);if(!ms.length)return null;
+  const best=bestMove(b,HUM,8,ms,evExp,300),label='Jouer ce coup';
+  const apply=S=>{
+    const s=S.st;if(S.done||s.over||s.turn!==HUM||!canPlay(s.b,best,HUM))return false;
+    CT.snap();play(s,best,HUM);after(S);return best;
+  };
+  if(ms.length===1)return{steps:[{text:'Vous n’avez qu’<b>un seul coup</b> possible.',focus:[best]}],apply,label};
+  /* pour chaque coup : pions retournés, coups laissés à l'ordinateur, coin offert */
+  const info=new Map(),t=b.slice();
+  for(const m of ms){
+    const f=flipsOf(t,m,HUM);t[m]=HUM;for(const x of f)t[x]=HUM;
+    const cm=movesOf(t,CPU);
+    info.set(m,{fl:f.length,mob:cm.length,corner:cm.some(x=>CORN.includes(x))});
+    t[m]=0;for(const x of f)t[x]=CPU;
+  }
+  const bi=info.get(best),minMob=Math.min(...ms.map(m=>info.get(m).mob));
+  const pick=list=>{const o=[best];for(const m of list.slice().sort((x,y)=>info.get(x).mob-info.get(y).mob))if(o.length<3&&!o.includes(m))o.push(m);return o};
+  let why=`Jouez ici : vous retournez ${pions(bi.fl)}`;
+  if(bi.mob===0)why+=' et l’ordinateur devra passer son tour.';
+  else if(bi.mob===minMob)why+=` et l’ordinateur n’aura que ${bi.mob} coup${bi.mob>1?'s':''} possible${bi.mob>1?'s':''}, le moins de choix possible.`;
+  else why+=`. L’ordinateur aura ${bi.mob} coups possibles ; d’après l’analyse sur plusieurs coups d’avance, c’est le coup le plus solide.`;
+  if(bi.corner)why+=' Il lui ouvre un coin, mais les autres coups sont jugés pires.';
+  /* 1. un coin à prendre */
+  if(CORN.includes(best)){
+    const mine=ms.filter(m=>CORN.includes(m));
+    return{steps:[
+      {text:'Regardez les <b>coins</b> : un pion posé dans un coin ne peut plus jamais être retourné.',zone:CORN.slice()},
+      {text:mine.length>1?'Plusieurs coins vous sont accessibles : lequel est le plus utile ?':'Un coin vous est accessible dès maintenant.',zone:CORN.slice(),focus:mine},
+      {text:`Prenez ce coin : il retourne ${pions(bi.fl)} et restera à vous jusqu’à la fin.`,focus:[best]}
+    ],apply,label};
+  }
+  /* 2. l'ordinateur menace déjà un coin, et le coup choisi le lui retire */
+  const cpuNow=movesOf(b,CPU).filter(x=>CORN.includes(x));
+  if(cpuNow.length&&!bi.corner){
+    const saves=ms.filter(m=>!info.get(m).corner);
+    return{steps:[
+      {text:`L’ordinateur <b>menace</b> de prendre ${cpuNow.length>1?'des coins':'un coin'} au prochain coup.`,zone:cpuNow},
+      {text:'Certains de vos coups lui retirent cette possibilité, en retournant les pions qu’il voudrait encadrer. Les voici.',zone:cpuNow,focus:pick(saves)},
+      {text:why+' Surtout, il ne lui laisse plus de coin.',focus:[best]}
+    ],apply,label};
+  }
+  /* 3. des coups qui offriraient un coin */
+  const risky=ms.filter(m=>info.get(m).corner),safe=ms.filter(m=>!info.get(m).corner);
+  if(risky.length&&!bi.corner){
+    return{steps:[
+      {text:`Attention : ${risky.length>1?`<b>${risky.length} de vos coups</b> offriraient`:'<b>un de vos coups</b> offrirait'} un coin à l’ordinateur (souvent les cases voisines d’un coin vide).`,zone:risky},
+      {text:'Préférez un de ces coups : ils ne lui ouvrent aucun coin.',zone:risky,focus:pick(safe)},
+      {text:why,focus:[best]}
+    ],apply,label};
+  }
+  /* 4. cas général : limiter les coups de l'adversaire */
+  return{steps:[
+    {text:'Cherchez un coup qui laisse <b>peu de choix</b> à l’ordinateur, dans cette partie du plateau. Retourner beaucoup de pions n’est pas forcément bon : cela lui donne des pions à encadrer.',zone:quad(best)},
+    {text:'Ces coups sont les plus intéressants : comparez combien de coups chacun laisse à l’ordinateur.',focus:pick(safe.length?safe:ms)},
+    {text:why,focus:[best]}
+  ],apply,label};
+}
+
 const CSS=`
 .rvs{display:grid;grid-template-columns:repeat(8,var(--cs));grid-auto-rows:var(--cs);gap:2px;padding:6px;border-radius:14px;background:light-dark(#3b5418,#1c280b)}
 .rvs .cell{position:relative;display:grid;place-items:center;border-radius:calc(var(--cs)*.12);background:light-dark(#6b8c34,#3a5120)}
@@ -214,11 +281,7 @@ const spec={
     const i=+t.dataset.i;if(!canPlay(st.b,i,HUM))return;
     CT.snap();play(st,i,HUM);after(S);
   },
-  hint(S){
-    const st=S.st;if(st.turn!==HUM)return false;
-    const ms=movesOf(st.b,HUM);if(!ms.length)return false;
-    return bestMove(st.b,HUM,8,ms,evExp,350);
-  },
+  explain,
   result(S){
     if(!S.st.over)return null;
     const hc=count(S.st.b);

@@ -94,6 +94,27 @@ h1{font:600 clamp(40px,8vw,54px)/1.02 Outfit,system-ui,sans-serif;letter-spacing
 .gs{font-size:13px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .timer{font:500 17px Outfit,system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:6px 10px;border-radius:10px;background:var(--surf)}
 .stage{flex:1;min-height:0;position:relative;display:grid;place-items:center;padding:8px 16px}
+/* aide graduée : bandeau au-dessus des outils, zone teintée et case cerclée sur le plateau */
+:root{--hint:light-dark(#2f6fd6,#6aa7ff)}
+.hintbar{padding-top:4px}
+.hbox{max-width:640px;margin:0 auto;border-radius:16px;padding:10px 10px 10px 14px;background:color-mix(in srgb,var(--hint) 9%,var(--bg));border:1px solid color-mix(in srgb,var(--hint) 32%,transparent);display:grid;gap:8px;animation:hbin .2s ease-out}
+@keyframes hbin{from{opacity:0;transform:translateY(6px)}}
+.hb-top{display:flex;gap:10px;align-items:flex-start}
+.hb-top>.ic{width:22px;height:22px;flex:none;color:var(--hint);margin-top:1px}
+.hb-txt{flex:1;font-size:14.5px;line-height:1.42}
+.hb-txt b{font-weight:600}
+.hb-n{display:block;font-size:12px;font-weight:600;color:var(--hint);margin-bottom:1px}
+.hb-x{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex:none;color:var(--muted);margin:-4px -2px 0 0}
+.hb-x .ic{width:18px;height:18px}
+.hb-x:active{background:var(--surf2)}
+.hb-act{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.hbb{min-height:38px;padding:0 14px;border-radius:11px;font-size:14px;font-weight:600;background:var(--bg);border:1px solid var(--line)}
+.hbb.pri{background:var(--hint);color:#fff;border-color:transparent}
+.hbb:active{opacity:.8}
+#board .ct-hz{box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--hint) 20%,transparent)!important;outline:2px solid color-mix(in srgb,var(--hint) 50%,transparent);outline-offset:-2px}
+#board .ct-hc{box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--hint) 28%,transparent)!important;outline:3px solid var(--hint);outline-offset:-2px;animation:hcp 1.3s ease-in-out infinite}
+@keyframes hcp{50%{outline-color:color-mix(in srgb,var(--hint) 35%,transparent)}}
+@media(prefers-reduced-motion:reduce){#board .ct-hc,.hbox{animation:none}}
 .tools{padding-block:8px 14px;display:grid;gap:10px;width:100%;max-width:640px;margin:0 auto}
 .trow{display:grid;gap:8px;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 .tbtn{height:56px;border-radius:14px;background:var(--surf);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;font-weight:500}

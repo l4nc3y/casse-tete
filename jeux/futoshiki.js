@@ -129,7 +129,7 @@ function genFuto(d){
       if(!pool.length)break;
       const c=pool[Math.random()*pool.length|0];giv[c]=sol[c];
     }
-    if(!fallback)fallback={n,sol,giv:giv.slice(),h:h.slice(),v:vv.slice()};
+    if(!fallback)fallback={n,sol,giv:giv.slice(),h:h.slice(),v:vv.slice(),uniq:false};
     if(!ok){if(late())break;continue}
     /* retrait des inégalités, dans un ordre aléatoire, tant que la solution reste unique */
     const rel=shuffle([...range(N).filter(c=>h[c]).map(c=>[0,c]),...range(N).filter(c=>vv[c]).map(c=>[1,c])]);
@@ -139,9 +139,105 @@ function genFuto(d){
       const r=futoSolve(n,giv,h,vv,2,30000);
       if(r.aborted||r.sols.length!==1)A[c]=old;
     }
-    return{n,sol,giv,h,v:vv};
+    return{n,sol,giv,h,v:vv,uniq:true};
   }
   return fallback;
+}
+
+/* ---------- aide graduée ----------
+   Erreurs (si la solution est unique), puis sur l'état du joueur : case dont la ligne et la colonne ont déjà
+   les autres chiffres, plus grand ou plus petit chiffre à une seule place (les signes l'interdisent ailleurs),
+   case à un seul candidat grâce aux signes, autre chiffre à une seule place ; sinon piste par les notes. */
+function relsOf(p){
+  const {n,h,v}=p,N=n*n,gt=range(N).map(()=>[]),lt=range(N).map(()=>[]);
+  const rel=(a,b)=>{gt[a].push(b);lt[b].push(a)};
+  for(let c=0;c<N;c++){
+    if(c%n<n-1){if(h[c]===1)rel(c,c+1);else if(h[c]===-1)rel(c+1,c)}
+    if(c+n<N){if(v[c]===1)rel(c,c+n);else if(v[c]===-1)rel(c+n,c)}
+  }
+  const lo=new Array(N).fill(0),hi=new Array(N).fill(0),on=new Array(N).fill(0);
+  const dLo=c=>{if(lo[c])return lo[c];if(on[c])return 1;on[c]=1;let m=0;for(const x of lt[c])m=Math.max(m,dLo(x));on[c]=0;return lo[c]=m+1};
+  const dHi=c=>{if(hi[c])return hi[c];if(on[c])return 1;on[c]=1;let m=0;for(const x of gt[c])m=Math.max(m,dHi(x));on[c]=0;return hi[c]=m+1};
+  for(let c=0;c<N;c++){dLo(c);dHi(c)}
+  return{gt,lt,lo,hi};
+}
+const digitsOf=(n,m)=>range(n).map(i=>i+1).filter(d=>m&(1<<d));
+function futoExplain(S){
+  const {n,sol,giv}=S.p,N=n*n,vals=CT.digVals(S),P=peersOf(n),full=(1<<(n+1))-2,{gt,lt,lo,hi}=relsOf(S.p);
+  if(S.p.uniq!==false){
+    const wrong=range(N).filter(c=>!giv[c]&&S.m[c]&&S.m[c]!==sol[c]);
+    if(wrong.length)return CT.wrongHint(S,wrong,(S,c)=>CT.digitPut(S,c));
+  }
+  /* candidats : ligne et colonne, voisins remplis reliés par un signe, longueur des chaînes de signes */
+  const info=range(N).map(c=>{
+    if(vals[c])return null;
+    let rc=full;for(const x of P[c])if(vals[x])rc&=~(1<<vals[x]);
+    let U=n+1-hi[c],uw=U<n?'chain':null,L=lo[c],lw=L>1?'chain':null;
+    for(const x of gt[c])if(vals[x]&&vals[x]-1<=U){U=vals[x]-1;uw=x}
+    for(const x of lt[c])if(vals[x]&&vals[x]+1>=L){L=vals[x]+1;lw=x}
+    let b=0;for(let d=Math.max(1,L);d<=Math.min(n,U);d++)b|=1<<d;
+    return{rc,U,L,uw,lw,m:rc&b};
+  });
+  const put=(c,d)=>S=>CT.digitPut(S,c,d);
+  const lineName=L=>L<n?`la <b>ligne ${L+1}</b>`:`la <b>colonne ${L-n+1}</b>`;
+  const lineCells=L=>L<n?CT.rowCells(S,L):CT.colCells(S,L-n);
+  /* 1. ligne et colonne suffisent */
+  for(let c=0;c<N;c++){
+    const it=info[c];if(!it||!it.rc||(it.rc&(it.rc-1)))continue;
+    const r=c/n|0;
+    return{steps:[
+      {text:`Une case de la <b>ligne ${r+1}</b> n’a plus qu’un chiffre possible : regardez sa ligne et sa colonne.`,zone:CT.rowCells(S,r)},
+      {text:`Cette case : sa ligne et sa colonne contiennent déjà ${digitsOf(n,full&~it.rc).join(', ')}. Quel chiffre manque ?`,zone:P[c],focus:[c]}
+    ],apply:put(c,digitsOf(n,it.rc)[0])};
+  }
+  /* chiffre à une seule place dans une ligne ou une colonne (ext : seulement n et 1) */
+  const hidden=ext=>{
+    for(let L=0;L<2*n;L++){
+      const cells=lineCells(L);
+      for(let d=1;d<=n;d++){
+        if(ext&&d!==1&&d!==n)continue;
+        if(cells.some(c=>vals[c]===d))continue;
+        const places=cells.filter(c=>info[c]&&info[c].m&(1<<d));
+        if(places.length!==1)continue;
+        const c=places[0],bySign=cells.filter(x=>x!==c&&info[x]&&(info[x].rc&(1<<d))&&!(info[x].m&(1<<d)));
+        const why=d===n&&n>1?`une case plus petite qu’une autre (pointe d’un signe tournée vers elle, directement ou par une chaîne de signes) ne peut pas valoir ${n}`
+          :d===1?'une case plus grande qu’une autre ne peut pas valoir 1'
+          :`un signe l’interdit, compte tenu des chiffres voisins ou de la longueur des chaînes de signes`;
+        return{steps:[
+          {text:`Dans ${lineName(L)}, un chiffre n’a plus qu’une place possible.`,zone:cells},
+          {text:`C’est le <b>${d}</b>. Sur les autres cases vides, soit leur ${L<n?'colonne':'ligne'} le contient déjà, soit ${why}.`,zone:cells,focus:bySign},
+          {text:`Il ne reste que cette case pour le ${d}.`,zone:cells,focus:[c]}
+        ],apply:put(c,d)};
+      }
+    }
+    return null;
+  };
+  let hh=hidden(true);if(hh)return hh;
+  /* 2. case à un seul candidat grâce aux signes */
+  for(let c=0;c<N;c++){
+    const it=info[c];if(!it||!it.m||(it.m&(it.m-1)))continue;
+    const r=c/n|0,parts=[],near=[];
+    if(it.uw==='chain')parts.push(`${hi[c]>2?`par une chaîne de signes, elle est plus petite que ${hi[c]-1} cases de plus en plus grandes`:'elle est plus petite qu’une case voisine'} : elle vaut au plus <b>${it.U}</b>`);
+    else if(it.uw!==null){parts.push(`elle est plus petite que le ${vals[it.uw]} voisin : elle vaut au plus <b>${it.U}</b>`);near.push(it.uw)}
+    if(it.lw==='chain')parts.push(`${lo[c]>2?`par une chaîne de signes, elle est plus grande que ${lo[c]-1} cases de plus en plus petites`:'elle est plus grande qu’une case voisine'} : elle vaut au moins <b>${it.L}</b>`);
+    else if(it.lw!==null){parts.push(`elle est plus grande que le ${vals[it.lw]} voisin : elle vaut au moins <b>${it.L}</b>`);near.push(it.lw)}
+    const ex=digitsOf(n,full&~it.rc);
+    if(ex.length)parts.push(`sa ligne et sa colonne contiennent déjà ${ex.join(', ')}`);
+    return{steps:[
+      {text:`Une case de la <b>ligne ${r+1}</b> n’a plus qu’un chiffre possible, grâce aux signes qui l’entourent.`,zone:CT.rowCells(S,r)},
+      {text:`Cette case : ${parts.join(' ; ')}. Quel chiffre reste-t-il ?`,zone:P[c],focus:[c,...near]}
+    ],apply:put(c,digitsOf(n,it.m)[0])};
+  }
+  hh=hidden(false);if(hh)return hh;
+  /* 3. piste générale */
+  let best=-1;
+  for(let c=0;c<N;c++)if(info[c]&&info[c].m&&(best<0||pop(info[c].m)<pop(info[best].m)))best=c;
+  if(best<0){best=range(N).find(c=>!vals[c]);if(best===undefined)return null}
+  const r=best/n|0;
+  return{steps:[
+    {text:`Pas de déduction simple. Notez les candidats (mode Notes) de la <b>ligne ${r+1}</b> : une case plus petite qu’une voisine ne peut pas valoir ${n}, une case plus grande ne peut pas valoir 1.`,zone:CT.rowCells(S,r)},
+    {text:info[best]&&info[best].m?`Cette case n’a que ${pop(info[best].m)} possibilités : ${digitsOf(n,info[best].m).join(', ')}.`:'Commencez par cette case.',zone:CT.rowCells(S,r),focus:[best]}
+  ],apply:S=>CT.digitPut(S,best)};
 }
 
 /* ---------- règles et rendu ---------- */
@@ -228,7 +324,7 @@ const spec={
 .futo .fg svg{width:calc(var(--g)*1.3);height:calc(var(--g)*1.3);overflow:visible;fill:none;stroke:var(--ink);stroke-opacity:.75;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
 .futo .fg svg.x{stroke:var(--err);stroke-opacity:1}`);
   },
-  gen:genFuto,render:renderFuto,fit:fitFuto,
+  gen:genFuto,render:renderFuto,fit:fitFuto,explain:futoExplain,
   bad:(S,vals)=>futoBad(S,vals,null),
   cellMax:S=>S.p.n,
   peers:(S,c)=>peersOf(S.p.n)[c],
