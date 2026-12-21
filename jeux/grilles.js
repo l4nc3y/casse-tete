@@ -300,23 +300,75 @@ function tectSolve(n,reg,regs,givens,limit,maxNodes,rand){
   rec();
   return{count,sol,aborted};
 }
-function genTect(n,keep){
-  const N=n*n;
+/* résolution « comme un joueur » sur des masques de candidats (bit d = chiffre d possible) :
+   règles simples = chiffre posé (zone et voisines), chiffre à une seule place dans sa zone, chiffre d'une zone dont toutes
+   les places touchent une même case (cette case ne peut pas le porter). Renvoie 1 résolue, 0 bloquée, -1 contradiction. */
+function tectProp(n,reg,regs,cand){
+  const A=CT.nb(n).a,N=n*n;
+  for(let ch=true;ch;){
+    ch=false;
+    for(let c=0;c<N;c++){
+      const m=cand[c];if(!m)return -1;
+      if(m&(m-1))continue;
+      for(const x of A[c])if(cand[x]&m){cand[x]&=~m;if(!cand[x])return -1;ch=true}
+      for(const x of regs[reg[c]])if(x!==c&&cand[x]&m){cand[x]&=~m;if(!cand[x])return -1;ch=true}
+    }
+    for(const z of regs)for(let d=1;d<=z.length;d++){
+      const b=1<<d,P=[];let placed=false;
+      for(const c of z)if(cand[c]&b){P.push(c);if(cand[c]===b)placed=true}
+      if(!P.length)return -1;
+      if(placed)continue;
+      if(P.length===1){cand[P[0]]=b;ch=true;continue}
+      for(const x of A[P[0]]){
+        if(reg[x]===reg[P[0]]||!(cand[x]&b))continue;
+        if(P.every(p=>A[p].includes(x))){cand[x]&=~b;if(!cand[x])return -1;ch=true}
+      }
+    }
+  }
+  for(let c=0;c<N;c++)if(cand[c]&(cand[c]-1))return 0;
+  return 1;
+}
+/* règles simples, puis au plus `depth` niveaux d'hypothèse : une hypothèse (case = d) dont les conséquences,
+   par les règles du niveau inférieur, mènent à une contradiction élimine d */
+function tectLogic(n,reg,regs,cand,depth){
+  for(;;){
+    const r=tectProp(n,reg,regs,cand);
+    if(r!==0||!(depth>0))return r;
+    let prog=false;
+    for(let k=2;k<=5;k++)for(let c=0;c<cand.length;c++){
+      const m=cand[c];if(pop(m)!==k)continue;
+      for(let d=1;d<=5;d++){
+        if(!(cand[c]&(1<<d)))continue;
+        const t=cand.slice();t[c]=1<<d;
+        if(tectLogic(n,reg,regs,t,depth-1)===-1){cand[c]&=~(1<<d);prog=true;if(!cand[c])return -1}
+      }
+    }
+    if(!prog)return 0;
+  }
+}
+const tectCand=(n,reg,regs,g)=>Int32Array.from({length:n*n},(_,c)=>g[c]?1<<g[c]:(1<<(regs[reg[c]].length+1))-2);
+const tectLevel=(n,reg,regs,g,depth)=>tectLogic(n,reg,regs,tectCand(n,reg,regs,g),depth)===1;
+/* depth : nombre maximal de niveaux d'hypothèse nécessaires (0 = logique seule). Une grille résolue ainsi a une solution unique.
+   En expert (depth 1), on cherche une grille qui demande vraiment une hypothèse. */
+function genTect(n,keep,depth=0){
+  const N=n*n,T0=Date.now();let fallback=null;
   for(let at=0;at<300;at++){
     const {reg,regs}=partition(n);
     const f=tectSolve(n,reg,regs,new Array(N).fill(0),1,30000,true);
     if(!f.sol)continue;
-    const sol=f.sol,g=sol.slice(),minKeep=Math.ceil(keep*N),t0=Date.now();
+    const sol=f.sol,g=sol.slice(),minKeep=Math.ceil(keep*N),t0=Date.now(),lim=depth>0?1500:2200;
     let given=N;
     for(const c of shuffle(range(N))){
-      if(given<=minKeep||Date.now()-t0>2500)break;
+      if(given<=minKeep||Date.now()-t0>lim)break;
       const v=g[c];g[c]=0;
-      const r=tectSolve(n,reg,regs,g,2,30000,false);
-      if(r.count===1&&!r.aborted)given--;else g[c]=v;
+      if(tectLevel(n,reg,regs,g,depth))given--;else g[c]=v;
     }
-    return{n,reg,regs,col:CT.colorRegions(n,reg,regs),sol,giv:g};
+    const p={n,reg,regs,col:CT.colorRegions(n,reg,regs),sol,giv:g};
+    if(!(depth>0)||!tectLevel(n,reg,regs,g,0))return p;
+    if(!fallback)fallback=p;
+    if(Date.now()-T0>3000)break;
   }
-  return null;
+  return fallback;
 }
 function tectBad(S,vals){
   const {n,reg,regs}=S.p,A=CT.nb(n).a,bad=new Set();
@@ -393,6 +445,38 @@ function tectExplain(S){
       {text:'Cette case : regardez les chiffres de sa zone et ceux des cases qui la touchent, même en diagonale. Un seul chiffre reste permis.',zone:[...new Set([...z,...A[c]])],focus:[c]}
     ],apply:S=>CT.digitPut(S,c)};
   }
+  /* 5. chiffre enfermé : toutes ses places dans une zone touchent une même case, qui ne peut donc pas le porter */
+  const c2=cand.slice(),why=new Map();
+  for(const z of regs)for(let d=1;d<=z.length;d++){
+    if(z.some(c=>vals[c]===d))continue;
+    const P=z.filter(c=>cand[c]&(1<<d));if(P.length<2)continue;
+    for(const x of A[P[0]])if(reg[x]!==reg[P[0]]&&c2[x]&(1<<d)&&P.every(p=>A[p].includes(x))){c2[x]&=~(1<<d);if(!why.has(x))why.set(x,{d,P})}
+  }
+  for(const [x,w] of why){
+    if(pop(c2[x])!==1||sol[x]!==31-Math.clz32(c2[x]))continue;
+    return{steps:[
+      {text:`Dans la zone teintée, le <b>${w.d}</b> ne peut aller que dans ces cases-là. Toutes touchent une même case voisine, hors de la zone.`,zone:w.P},
+      {text:`Cette case touche toutes les places possibles du ${w.d} : quel que soit son emplacement, il la toucherait. Elle ne peut donc pas être un ${w.d}. Que lui reste-t-il ?`,zone:w.P,focus:[x]}
+    ],apply:S=>CT.digitPut(S,x)};
+  }
+  /* 6. hypothèse : une case à deux chiffres dont l'un mène, par les règles simples, à une impossibilité */
+  const base=Int32Array.from(cand.map((m,c)=>vals[c]?1<<vals[c]:m));
+  for(let c=0;c<N;c++){
+    if(vals[c]||pop(cand[c])!==2)continue;
+    const ds=digits(cand[c]);
+    for(const d of ds){
+      const other=ds[0]===d?ds[1]:ds[0];
+      if(sol[c]!==other)continue;
+      const t=base.slice();t[c]=1<<d;
+      if(tectProp(n,reg,regs,t)!==-1)continue;
+      const z=regs[reg[c]];
+      return{steps:[
+        {text:'Plus de déduction directe : c’est le moment d’une <b>hypothèse</b>. Dans cette zone, une case n’a que deux chiffres possibles.',zone:z},
+        {text:`Cette case ne peut valoir que ${ds[0]} ou ${ds[1]}. Activez « Hypothèse », posez le <b>${d}</b>, puis déroulez les conséquences : un chiffre finira par n’avoir plus de place.`,zone:z,focus:[c]},
+        {text:`Le ${d} mène à une impossibilité : touchez « Tout retirer ». Cette case vaut donc ${other}.`,focus:[c]}
+      ],apply:S=>CT.digitPut(S,c)};
+    }
+  }
   /* dernier recours : la case la plus contrainte */
   let best=-1;for(let c=0;c<N;c++)if(cand[c]&&(best<0||pop(cand[c])<pop(cand[best])))best=c;
   if(best<0)return null;
@@ -402,14 +486,14 @@ function tectExplain(S){
     {text:`Cette case n’a que ${pop(cand[best])} possibilités : ${digits(cand[best]).join(', ')}.`,zone:z,focus:[best]}
   ],apply:S=>CT.digitPut(S,best)};
 }
-const TECT_SZ={facile:5,moyen:6,difficile:7,expert:8},TECT_KEEP={facile:.5,moyen:.36,difficile:0,expert:0};
+const TECT_SZ={facile:5,moyen:6,difficile:7,expert:8},TECT_KEEP={facile:.5,moyen:.36,difficile:0,expert:0},TECT_HYP={facile:0,moyen:0,difficile:0,expert:1};
 const tectonic={
   name:'Tectonic',alias:'Suguru, Kemaru',fam:'grilles',ord:2,pal:'basalt',kind:'digit',max:5,
   rule:'Une zone de n cases contient les chiffres 1 à n. Deux chiffres égaux ne se touchent jamais, même en diagonale.',
-  rules:`<ul><li>La grille est découpée en zones de 1 à 5 cases.</li><li>Une zone de n cases contient chacun des chiffres de 1 à n, une seule fois.</li><li>Deux cases voisines, même en diagonale, ne portent jamais le même chiffre.</li></ul><p>Mode Notes : notez les chiffres possibles d’une case. Un chiffre posé efface les notes devenues impossibles autour de lui et dans sa zone.</p>`,
+  rules:`<ul><li>La grille est découpée en zones de 1 à 5 cases.</li><li>Une zone de n cases contient chacun des chiffres de 1 à n, une seule fois.</li><li>Deux cases voisines, même en diagonale, ne portent jamais le même chiffre.</li></ul><p>Mode Notes : notez les chiffres possibles d’une case. Un chiffre posé efface les notes devenues impossibles autour de lui et dans sa zone.</p><p>Mode Hypothèse : les chiffres posés s’affichent en orange et en italique, sans toucher aux notes. « Tout retirer » les efface d’un coup si l’essai mène à une impossibilité, « Garder » les valide.</p><p>Niveaux : de facile à difficile, la grille se résout par la seule logique. En expert, elle demande au plus un niveau d’hypothèse : un essai dont on déroule les conséquences jusqu’à une impossibilité, jamais d’essai dans l’essai.</p>`,
   glyph:`<rect x="6" y="6" width="36" height="36" rx="6" fill="none" stroke="#fff" stroke-width="3"/><path d="M24 6v18H6M24 24h18M24 24v18" stroke="#fff" stroke-width="3" fill="none"/><text x="15" y="20" font-size="11" ${T}>1</text><text x="33" y="20" font-size="11" ${T} fill-opacity=".7">2</text><text x="15" y="38" font-size="11" ${T} fill-opacity=".7">3</text><text x="33" y="38" font-size="11" ${T}>1</text>`,
   label:sq(TECT_SZ),setup,art:artTect,explain:tectExplain,
-  gen:d=>genTect(TECT_SZ[d],TECT_KEEP[d]),bad:tectBad,
+  gen:d=>genTect(TECT_SZ[d],TECT_KEEP[d],TECT_HYP[d]),bad:tectBad,
   cellMax:(S,c)=>S.p.regs[S.p.reg[c]].length,peers:(S,c)=>new Set([...CT.nb(S.p.n).a[c],...S.p.regs[S.p.reg[c]]]),zone:(S,c)=>new Set(S.p.regs[S.p.reg[c]])
 };
 
@@ -542,7 +626,7 @@ function sudoExplain(S){
 const sudoku={
   name:'Sudoku',alias:'Classique',fam:'grilles',ord:3,pal:'brick',kind:'digit',max:9,fullAt:9,
   rule:'Les chiffres de 1 à 9, une seule fois par ligne, par colonne et par bloc de 3 × 3.',
-  rules:`<ul><li>La grille de 9 × 9 est divisée en neuf blocs de 3 × 3.</li><li>Chaque ligne, chaque colonne et chaque bloc contient les chiffres de 1 à 9, une seule fois.</li></ul><p>Mode Notes : notez les chiffres possibles d’une case. Un chiffre posé efface les notes devenues impossibles dans sa ligne, sa colonne et son bloc. Sur le pavé, un chiffre déjà posé neuf fois pâlit.</p>`,
+  rules:`<ul><li>La grille de 9 × 9 est divisée en neuf blocs de 3 × 3.</li><li>Chaque ligne, chaque colonne et chaque bloc contient les chiffres de 1 à 9, une seule fois.</li></ul><p>Mode Notes : notez les chiffres possibles d’une case. Un chiffre posé efface les notes devenues impossibles dans sa ligne, sa colonne et son bloc. Sur le pavé, un chiffre déjà posé neuf fois pâlit.</p><p>Mode Hypothèse : les chiffres posés s’affichent en orange et en italique, sans toucher aux notes. « Tout retirer » les efface d’un coup, « Garder » les valide.</p>`,
   glyph:`<rect x="6" y="6" width="36" height="36" rx="5" fill="none" stroke="#fff" stroke-width="3"/><path d="M18 6v36M30 6v36M6 18h36M6 30h36" stroke="#fff" stroke-opacity=".55" stroke-width="2"/><text x="12" y="16" font-size="9" ${T}>5</text><text x="24" y="28" font-size="9" ${T}>3</text><text x="36" y="40" font-size="9" ${T}>9</text><text x="36" y="16" font-size="9" ${T} fill-opacity=".6">1</text>`,
   label:()=>'9 × 9',setup,art:artSudoku,
   gen:genSudoku,explain:sudoExplain,bad:(S,vals)=>{const bad=new Set();for(let c=0;c<81;c++){const v=vals[c];if(v&&PEER9[c].some(x=>vals[x]===v))bad.add(c)}return bad},

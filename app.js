@@ -60,6 +60,7 @@ const UI=`<symbol id="u-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></sy
 <symbol id="u-new" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></symbol>
 <symbol id="u-restart" viewBox="0 0 24 24"><path d="M4 13a8 8 0 1 0 2.3-5.7L4 9.5"/><path d="M4 4v5.5h5.5"/></symbol>
 <symbol id="u-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .9-1 1.6v.6"/><circle cx="12" cy="17" r=".7" fill="currentColor"/></symbol>
+<symbol id="u-hypo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="2.6 2.8"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .9-1 1.6v.6"/><circle cx="12" cy="17" r=".7" fill="currentColor"/></symbol>
 <symbol id="u-flag" viewBox="0 0 24 24"><path d="M6 21V4"/><path d="M6 4.5h11l-2.5 4 2.5 4H6" fill="currentColor"/></symbol>
 <symbol id="u-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
 <symbol id="u-stack" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2.5"/><path d="M9 9h6M9 13h6"/></symbol>`;
@@ -203,7 +204,7 @@ function restart(){
   if(busy)return; /* l'ordinateur joue : son coup différé viserait la partie remise à zéro */
   const G=GAMES[S.g];
   closeHint();
-  Object.assign(S,{el:0,hints:0,aides:0,hist:[],done:false,result:null},initState(G,S.p,S.diff));
+  Object.assign(S,{el:0,hints:0,aides:0,hist:[],done:false,result:null,hyp:null,hypMode:false},initState(G,S.p,S.diff));
   tStart=0;db.cur[S.g]=S;resume();renderTools();fit();save();
   if(G.resumed)G.resumed(S);
 }
@@ -274,6 +275,7 @@ function renderDigits(S){
   for(let c=0;c<N;c++){
     const r=c/n|0,k=c%n;let cl='cell t'+(col?col[reg[c]]:0),inner='';
     if(giv[c])cl+=' giv';
+    else if(S.hyp&&S.hyp[c]&&vals[c])cl+=' hyp';
     if(c===sel)cl+=' sel';else if(zone&&zone.has(c))cl+=' same-r';
     if(bad.has(c))cl+=' bad';
     if(c===flashC)cl+=' flash';
@@ -291,15 +293,30 @@ function digitSet(d){
   const G=GAMES[S.g];if(G.kind!=='digit')return;
   const c=S.sel;if(c==null||c<0||S.p.giv[c])return;
   if(d>G.cellMax(S,c))return;
-  const grp=[[c,S.m[c],S.notes[c]]];
+  const H=hypArr(S),grp=[[c,S.m[c],S.notes[c],H[c]]];
   if(S.notesMode&&d){if(S.m[c])return;S.notes[c]^=1<<d}
   else{
-    const nv=d&&S.m[c]===d?0:d;
-    if(nv===S.m[c]&&!S.notes[c])return;
-    S.m[c]=nv;S.notes[c]=0;
-    if(nv)for(const x of G.peers(S,c))if(x!==c&&S.notes[x]&(1<<nv)){grp.push([x,S.m[x],S.notes[x]]);S.notes[x]&=~(1<<nv)}
+    const nv=d&&S.m[c]===d?0:d,nh=nv&&S.hypMode?1:0;
+    if(nv===S.m[c]&&nh===H[c]&&(nh||!S.notes[c]))return;
+    const wasH=H[c];
+    S.m[c]=nv;H[c]=nh;
+    /* un chiffre d'hypothèse garde les notes (de sa case et des voisines) : l'effacer remet la grille comme avant */
+    if(!nh&&!(wasH&&!nv))S.notes[c]=0;
+    if(nv&&!nh)for(const x of G.peers(S,c))if(x!==c&&S.notes[x]&(1<<nv)){grp.push([x,S.m[x],S.notes[x]]);S.notes[x]&=~(1<<nv)}
   }
   pushHist(grp);render();save();check();
+}
+/* hypothèse (jeux à chiffres) : S.hyp[c]=1 pour un chiffre posé en mode Hypothèse ; « Tout retirer » les efface, « Garder » les valide */
+function hypArr(S){if(!S.hyp||S.hyp.length!==S.m.length)S.hyp=new Array(S.m.length).fill(0);return S.hyp}
+const hypCount=S=>S.hyp?S.hyp.reduce((a,b)=>a+(b?1:0),0):0;
+const hypOk=G=>G.kind==='digit'&&(G.hypo===true||(G.hypo!==false&&G.render===renderDigits));
+function hypEnd(keep){
+  if(!S||S.done)return;
+  const H=hypArr(S),grp=[];
+  H.forEach((h,c)=>{if(h){grp.push([c,S.m[c],S.notes[c],1]);H[c]=0;if(!keep)S.m[c]=0}});
+  S.hypMode=false;
+  if(grp.length)pushHist(grp);
+  render();renderTools();save();check();
 }
 function digitWon(S){const v=digVals(S);return v.every(Boolean)&&!GAMES[S.g].bad(S,v).size}
 function digitHint(S){
@@ -314,9 +331,9 @@ function digitHint(S){
 }
 /* pose la valeur de la solution en c (jeux à chiffres), notes voisines nettoyées, annulable ; renvoie c */
 function digitPut(S,c,v){
-  const G=GAMES[S.g];if(v===undefined)v=S.p.sol[c];
-  const grp=[[c,S.m[c],S.notes[c]]];
-  S.m[c]=v;S.notes[c]=0;
+  const G=GAMES[S.g],H=hypArr(S);if(v===undefined)v=S.p.sol[c];
+  const grp=[[c,S.m[c],S.notes[c],H[c]]];
+  S.m[c]=v;S.notes[c]=0;H[c]=0;
   if(v)for(const x of G.peers(S,c))if(x!==c&&S.notes[x]&(1<<v)){grp.push([x,S.m[x],S.notes[x]]);S.notes[x]&=~(1<<v)}
   pushHist(grp);S.sel=c;
   return c;
@@ -333,7 +350,7 @@ function undo(){
   if(!S||S.done||busy)return;
   const G=GAMES[S.g],grp=S.hist.pop();if(!grp)return;
   if(grp.snap)Object.assign(S,JSON.parse(grp.snap));
-  else for(let i=grp.length-1;i>=0;i--){const [c,pm,pn]=grp[i];S.m[c]=pm;if(pn!==undefined)S.notes[c]=pn}
+  else for(let i=grp.length-1;i>=0;i--){const [c,pm,pn,ph]=grp[i];S.m[c]=pm;if(pn!==undefined)S.notes[c]=pn;if(ph!==undefined)hypArr(S)[c]=ph}
   if(G.afterUndo)G.afterUndo(S);
   render();renderTools();save();
 }
@@ -374,6 +391,10 @@ function hint(){
   if(!S||S.done||busy)return;
   if(HS&&HS.S===S&&HS.sig===sigOf()){if(HS.i<HS.steps.length-1){HS.i++;showHint()}return}
   const G=GAMES[S.g];
+  if(hypOk(G)&&hypCount(S)){
+    HS={S,sig:sigOf(),i:0,steps:[{text:'Une hypothèse est en cours (chiffres en orange). Les pistes partent des chiffres sûrs : touchez « Tout retirer » ou « Garder » avant de demander une piste.',focus:S.hyp.map((h,c)=>h?c:-1).filter(c=>c>=0)}],apply:null};
+    showHint();return;
+  }
   let h=null;
   if(G.explain){try{h=G.explain(S)}catch(e){console.error(e);h=null}}
   else if(G.hint)h={steps:[],apply:G.hint};
@@ -433,6 +454,7 @@ function renderTools(){
   if(!S)return;
   const G=GAMES[S.g];
   tools.classList.toggle('notes-on',G.kind==='digit'&&!!S.notesMode&&!S.done);
+  tools.classList.toggle('hyp-on',G.kind==='digit'&&!!S.hypMode&&!S.notesMode&&!S.done);
   if(S.done){
     const again=S.result!=='win'&&G.retry!==false?`<button class="btn sec" data-act="sheet-restart">${ic('u-restart')}Rejouer</button>`:'';
     tools.innerHTML=`<div class="acts">${again}<button class="btn pri" data-act="sheet-new">${ic('u-new')}Nouvelle ${noun(G)}</button></div>`;
@@ -452,8 +474,10 @@ function renderTools(){
   }else if(G.kind==='digit'){
     const c=S.sel,size=c>=0?G.cellMax(S,c):G.max,locked=c<0||S.p.giv[c],cnt=new Array(G.max+1).fill(0);
     digVals(S).forEach(v=>{if(v)cnt[v]++});
-    tools.innerHTML=`<div class="pad${G.max>5?' p9':''}" style="--k:${G.max}">${range(G.max).map(i=>i+1).map(d=>`<button data-act="digit" data-v="${d}"${cnt[d]>=(G.fullAt||99)?' class="full"':''} ${d>size||locked?'disabled':''}>${d}</button>`).join('')}</div>
-      <div class="trow">${tb('notes','u-pencil','Notes',`aria-pressed="${!!S.notesMode}"`)}${tb('erase','u-erase','Effacer')}${ub}${hb}</div>`;
+    const hy=hypOk(G),hc=hy?hypCount(S):0;
+    const hrow=hy&&(S.hypMode||hc)?`<div class="hyprow"><span>${hc?`Hypothèse : <b>${hc}</b> chiffre${hc>1?'s':''}`:'Hypothèse : les chiffres posés seront marqués'}</span>${hc?'<button class="hbb" data-act="hyp-keep">Garder</button><button class="hbb pri" data-act="hyp-drop">Tout retirer</button>':''}</div>`:'';
+    tools.innerHTML=hrow+`<div class="pad${G.max>5?' p9':''}" style="--k:${G.max}">${range(G.max).map(i=>i+1).map(d=>`<button data-act="digit" data-v="${d}"${cnt[d]>=(G.fullAt||99)?' class="full"':''} ${d>size||locked?'disabled':''}>${d}</button>`).join('')}</div>
+      <div class="trow${hy&&hb?' t5':''}">${tb('notes','u-pencil','Notes',`aria-pressed="${!!S.notesMode}"`)}${hy?tb('hypo','u-hypo','Hypothèse',`aria-pressed="${!!S.hypMode}"`):''}${tb('erase','u-erase','Effacer')}${ub}${hb}</div>`;
   }else tools.innerHTML=`<div class="trow">${ub}${hb}</div>`;
   if(G.afterTools)G.afterTools(S);
 }
@@ -557,7 +581,10 @@ document.addEventListener('click',e=>{
     case 'hint-more':if(HS&&HS.i<HS.steps.length-1){HS.i++;showHint()}break;
     case 'hint-apply':if(HS&&HS.apply)applyHint(HS.apply);break;
     case 'hint-close':closeHint();break;
-    case 'notes':if(S){S.notesMode=!S.notesMode;renderTools()}break;
+    case 'notes':if(S){S.notesMode=!S.notesMode;if(S.notesMode)S.hypMode=false;renderTools()}break;
+    case 'hypo':if(S){S.hypMode=!S.hypMode;if(S.hypMode)S.notesMode=false;renderTools();save()}break;
+    case 'hyp-keep':hypEnd(true);break;
+    case 'hyp-drop':hypEnd(false);break;
     case 'erase':digitSet(0);break;
     case 'digit':digitSet(+b.dataset.v);break;
     case 'g':if(S&&!busy){const G=GAMES[S.g];if(G.act)G.act(S,b.dataset.x,b)}break;
@@ -606,7 +633,8 @@ document.addEventListener('keydown',e=>{
   const n=S.p.n,d=e.key.length===1?+e.key:NaN;
   if(d>=1&&d<=G.max)digitSet(d);
   else if(e.key==='Backspace'||e.key==='Delete'||e.key==='0')digitSet(0);
-  else if(e.key==='n'){S.notesMode=!S.notesMode;renderTools()}
+  else if(e.key==='n'){S.notesMode=!S.notesMode;if(S.notesMode)S.hypMode=false;renderTools()}
+  else if(e.key==='h'&&hypOk(G)){S.hypMode=!S.hypMode;if(S.hypMode)S.notesMode=false;renderTools()}
   else if(e.key.startsWith('Arrow')){
     const c=S.sel>=0?S.sel:0,r=c/n|0,k=c%n,dd={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];
     if(!dd)return;

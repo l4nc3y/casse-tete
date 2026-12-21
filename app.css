@@ -167,8 +167,22 @@ h1{font:600 clamp(40px,8vw,54px)/1.02 Outfit,system-ui,sans-serif;letter-spacing
 .gm-sudoku .t1{background:light-dark(#fbf3f3,#1f1719)}
 .tect .giv{color:var(--ink);font-weight:600}
 .tect .cell::before{content:"";position:absolute;inset:0;pointer-events:none}
-.tect .same-r::before{background:color-mix(in srgb,var(--acc-ink) 9%,transparent)}
-.tect .sel::before{background:color-mix(in srgb,var(--acc-ink) 20%,transparent);box-shadow:inset 0 0 0 2.5px var(--acc-ink)}
+/* sélection discrète : légère teinte de la case et petit trait sous le chiffre, sans cadre (un cadre ressemblait à une zone d'une case) */
+.tect .same-r::before{background:color-mix(in srgb,var(--acc-ink) 6%,transparent)}
+.tect .sel::before{background:color-mix(in srgb,var(--acc-ink) 13%,transparent)}
+.tect .sel::after{content:"";position:absolute;left:30%;right:30%;bottom:11%;height:max(2px,calc(var(--cs)*.05));border-radius:2px;background:var(--acc-ink);opacity:.7;pointer-events:none}
+/* chiffres posés en hypothèse */
+:root{--hyp:light-dark(#b4530a,#f2a35e)}
+.tect .hyp{color:var(--hyp)}
+.tect .hyp b{font-style:italic}
+.tect .hyp.sel::after{background:var(--hyp)}
+.hyp-on .pad button{color:var(--hyp);font-style:italic;border:1.5px dashed color-mix(in srgb,var(--hyp) 55%,transparent)}
+.tbtn[data-act=hypo][aria-pressed=true]{background:var(--hyp)}
+.trow.t5 .tbtn{font-size:12px}
+.hyprow{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:12px;background:color-mix(in srgb,var(--hyp) 11%,var(--bg));border:1px solid color-mix(in srgb,var(--hyp) 35%,transparent);font-size:14px}
+.hyprow span{flex:1;color:var(--hyp)}
+.hyprow b{font-weight:600}
+.hyprow .hbb.pri{background:var(--hyp)}
 .tect .bad{color:var(--err)}
 .tect .bad::before{background:color-mix(in srgb,var(--err) 15%,transparent)}
 .tect b{font-weight:inherit;position:relative}
