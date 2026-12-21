@@ -1,9 +1,9 @@
 // Service worker de Casse-tête : réseau d'abord, cache en secours (jeu jouable hors ligne).
 // Une mise à jour publiée sur GitHub Pages est prise dès que le téléphone a du réseau.
-const CACHE = 'casse-tete-v4';
+const CACHE = 'casse-tete-v5';
 const JEUX = ['grilles', 'nonogramme', 'calcudoku', 'futoshiki', 'hitori', 'akari', 'nurikabe', 'paires', 'hashi',
   'klondike', 'freecell', 'mahjong', 'reversi', 'puissance4', 'dames',
-  'demineur', 'billes', 'allume', 'taquin', 'code'];
+  'demineur', 'billes', 'allume', 'taquin', 'code', 'phoenix'];
 const FILES = ['./', './index.html', './app.css', './app.js', './manifest.webmanifest',
   './apple-touch-icon.png', './icon-192.png', './icon-512.png', ...JEUX.map(j => `./jeux/${j}.js`)];
 

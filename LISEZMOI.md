@@ -1,0 +1,78 @@
+# Casse-tête : version autonome pour GitHub Pages
+
+Projet personnel, sans lien avec MesDim ni avec les données de l'entreprise.
+
+## Contenu du dossier
+
+| Fichier | Rôle | À publier |
+|---|---|---|
+| `index.html` | Page d'entrée : en-tête de l'application installable, chargement des fichiers ci-dessous | oui |
+| `app.css` | Styles communs (accueil en tuiles, fiche, barre de jeu, outils, grilles) | oui |
+| `app.js` | Moteur commun : accueil, fiche, parties, outils, annulation, records. Le contrat d'un jeu est décrit en tête du fichier | oui |
+| `jeux/*.js` | Un fichier par jeu ; `grilles.js` regroupe les six premiers (Camping, Tectonic, Sudoku, Binairo, Bataille d'étoiles, Bataille navale) | oui, tout le dossier |
+| `manifest.webmanifest` | Nom, couleurs et icônes de l'application installée | oui |
+| `sw.js` | Service worker : jeu jouable hors ligne, réseau d'abord | oui |
+| `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` | Icônes, à générer avec `icone.html` | oui |
+| `icone.html` | Génère les trois icônes PNG | non |
+| `LISEZMOI.md` | Ce document | non |
+
+Les 26 jeux : grilles logiques (Camping, Tectonic, Sudoku, Binairo, Bataille d'étoiles,
+Bataille navale, Nonogramme, Calcudoku, Futoshiki, Hitori, Akari, Nurikabe, Relier les
+paires, Hashi), cartes et tuiles (Klondike, FreeCell, Mahjong solitaire), contre l'ordinateur
+(Reversi, Quatre en ligne, Dames), petits jeux (Démineur, Solitaire des billes,
+Allume-tout, Taquin, Code couleurs) et arcade (Phoenix Platinum).
+
+**Phoenix Platinum** est le portage du jeu « Platinum Edition » 0.83 pour TI-89 et
+TI-92 Plus, écrit en assembleur 68000 par Patrick Davidson (3 août 2001) et placé par lui
+dans le domaine public. Il demande que les versions modifiées le citent, restent librement
+distribuables et fournissent leur source : l'en-tête de `jeux/phoenix.js` et les règles du
+jeu le mentionnent, à conserver. Le son et le style (moderne ou TI-89) sont gardés à part,
+sous la clé `casse-tete.phoenix` du `localStorage`.
+
+## Mise en ligne
+
+1. **Icônes** : ouvrir `icone.html` dans Edge ou Chrome sur le PC, télécharger les
+   trois images et les déposer dans ce dossier, sans changer leurs noms.
+2. **Dépôt** : sur github.com, avec un compte **personnel**, créer un dépôt
+   (par exemple `casse-tete`). Il doit être **public** avec un compte gratuit
+   (un dépôt privé n'a GitHub Pages qu'avec un abonnement payant).
+3. **Fichiers** : « Add file », puis « Upload files ». Glisser `index.html`, `app.css`,
+   `app.js`, `manifest.webmanifest`, `sw.js`, les trois PNG **et le dossier `jeux`
+   entier** (le glisser-déposer d'un dossier garde son arborescence), puis
+   « Commit changes ».
+4. **Pages** : Settings, puis Pages. Dans « Build and deployment », choisir la source
+   « Deploy from a branch », la branche `main` et le dossier `/ (root)`, puis Save.
+   L'adresse s'affiche après une à deux minutes :
+   `https://<compte>.github.io/casse-tete/`.
+5. **iPhone** : ouvrir l'adresse dans Safari, toucher Partager, puis
+   « Sur l'écran d'accueil ». Le jeu s'ouvre alors en plein écran, avec l'icône à la
+   tente orange.
+
+## Bon à savoir
+
+- Les parties et les records restent sur le téléphone (`localStorage`). L'application
+  installée sur l'écran d'accueil a **son propre stockage**, séparé de celui de Safari :
+  les records faits dans Safari ne s'y retrouvent pas.
+- Mise à jour : remplacer dans le dépôt les fichiers qui ont changé, en gardant
+  l'arborescence (`jeux/…`). Le téléphone prend la nouvelle version à la prochaine
+  ouverture avec du réseau. Hors ligne, il garde la dernière version chargée.
+- Un jeu ajouté : déposer `jeux/<nom>.js`, ajouter sa ligne `<script>` dans les deux
+  `index.html` et son nom dans la liste `JEUX` de `sw.js` (et changer `CACHE`).
+- Un fichier de jeu manquant ou en erreur fait seulement disparaître ce jeu de
+  l'accueil ; les autres restent jouables.
+- Les polices (Outfit, Inter) viennent de Google Fonts. Hors ligne, le téléphone
+  utilise sa police système.
+- Ne rien déposer d'autre dans ce dépôt public : ni donnée, ni document, ni
+  identifiant de l'entreprise.
+
+## Deux pages, un seul code
+
+- `Personnel/index.html` : page publiée sur claude.ai
+  (https://claude.ai/artifact/6SJsL2kSJzuazyVYXxSnQ7). Contenu seul, sans en-tête
+  HTML ; `app.css`, `app.js` et `jeux/*.js` sont publiés avec elle, depuis ce dossier.
+- `Personnel/github-pages/index.html` : document complet. Il ajoute les marges de
+  sécurité haut et bas de l'iPhone, le manifeste, les icônes statiques et le service
+  worker.
+
+Le code des jeux n'existe qu'une fois, dans ce dossier : les deux pages se limitent à
+leur en-tête et à la liste des fichiers à charger (même liste, même ordre).

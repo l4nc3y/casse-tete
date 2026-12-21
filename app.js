@@ -8,9 +8,10 @@
 
    Champs de la spec (S = état de la partie, toujours passé en premier argument) :
      name, alias, rule (une phrase), rules (HTML <ul>…</ul><p>…</p>), glyph (contenu SVG, viewBox 0 0 48 48, blanc sur la couleur)
-     fam : 'grilles' | 'cartes' | 'duel' | 'petits' ; ord : rang dans la famille ; pal : forest basalt brick ochre plum sea slate moss
+     fam : 'grilles' | 'cartes' | 'duel' | 'petits' | 'arcade' ; ord : rang dans la famille ; pal : forest basalt brick ochre plum sea slate moss
      levels : [[clé,libellé],…] (défaut : facile, moyen, difficile, expert) ; label(d) : taille affichée dans la fiche ; labelName (défaut 'Grille')
      noun : 'grille' | 'partie' (défaut : 'grille' si kind, sinon 'partie') ; versus : true pour un duel (victoires et défaites, pas de record de temps)
+     score(S) → nombre : le record est alors le meilleur score, gagné ou perdu, au lieu du meilleur temps (facultatif)
      art() : SVG d'illustration de la fiche (facultatif)
      gen(d) → p : partie générée (objet JSON pur : tableaux ordinaires, jamais de tableau typé), ou null
      init(p,d) → champs ajoutés à S (défaut : m et notes de p.n×p.n cases, pen, notesMode, sel)
@@ -43,11 +44,12 @@ const range=n=>Array.from({length:n},(_,i)=>i);
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;const t=a[i];a[i]=a[j];a[j]=t}return a};
 const pop=m=>{let k=0;while(m){m&=m-1;k++}return k};
 const pad2=x=>String(x).padStart(2,'0');
+const nf=n=>String(Math.round(n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,'\u202f'); /* 12 500 */
 const fmt=s=>{s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s/60)%60;return h?`${h}:${pad2(m)}:${pad2(s%60)}`:`${m}:${pad2(s%60)}`};
 const ic=id=>`<svg class="ic" aria-hidden="true"><use href="#${id}"/></svg>`;
 const pic=id=>`<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#${id}"/></svg>`;
 const DIFFS=[['facile','Facile'],['moyen','Moyen'],['difficile','Difficile'],['expert','Expert']];
-const FAMS=[['grilles','Grilles logiques'],['cartes','Cartes et tuiles'],['duel','Contre l’ordinateur'],['petits','Petits jeux']];
+const FAMS=[['grilles','Grilles logiques'],['cartes','Cartes et tuiles'],['duel','Contre l’ordinateur'],['petits','Petits jeux'],['arcade','Arcade']];
 
 /* ---------- gabarit ---------- */
 const UI=`<symbol id="u-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
@@ -89,8 +91,8 @@ const sprite=t=>$('#sprites').insertAdjacentHTML('beforeend',t);
 
 /* ---------- stockage ---------- */
 const STORE='casse-tete.v1';
-let db={pref:{},best:{},wins:{},loss:{},draw:{},cur:{}};
-function loadDb(){try{const t=localStorage.getItem(STORE);if(t){const d=JSON.parse(t);db={pref:d.pref||{},best:d.best||{},wins:d.wins||{},loss:d.loss||{},draw:d.draw||{},cur:d.cur||{}}}}catch(e){}}
+let db={pref:{},best:{},hi:{},wins:{},loss:{},draw:{},cur:{}};
+function loadDb(){try{const t=localStorage.getItem(STORE);if(t){const d=JSON.parse(t);db={pref:d.pref||{},best:d.best||{},hi:d.hi||{},wins:d.wins||{},loss:d.loss||{},draw:d.draw||{},cur:d.cur||{}}}}catch(e){}}
 function saveDb(){try{localStorage.setItem(STORE,JSON.stringify(db))}catch(e){}}
 
 /* ---------- voisinages et zones ---------- */
@@ -437,10 +439,11 @@ function end(res){
   const G=GAMES[S.g];
   closeHint();pause();S.done=true;S.result=res;
   if(G.finish)try{G.finish(S,res)}catch(e){console.error(e)}
-  const key=S.g+'-'+S.diff,t=Math.floor(S.el),prev=db.best[key];let rec=false;
+  const key=S.g+'-'+S.diff,t=Math.floor(S.el),prev=G.score?db.hi[key]:db.best[key];let rec=false;
+  if(G.score){const v=G.score(S);if(v>(prev||0)){db.hi[key]=v;rec=true}}
   if(res==='win'){
     db.wins[key]=(db.wins[key]||0)+1;
-    if(!G.versus&&!S.hints&&(!prev||t<prev)){db.best[key]=t;rec=true}
+    if(!G.score&&!G.versus&&!S.hints&&(!prev||t<prev)){db.best[key]=t;rec=true}
   }else if(res==='lose')db.loss[key]=(db.loss[key]||0)+1;
   else db.draw[key]=(db.draw[key]||0)+1;
   delete db.cur[S.g];saveDb();
@@ -502,7 +505,11 @@ function menuSheet(){
 function endSheet(t,rec,prev){
   const G=GAMES[S.g],key=S.g+'-'+S.diff,lvl=LL(G,S.diff).toLowerCase(),extra=G.endText?G.endText(S):'';
   let title,msg='',big='';
-  if(S.result==='win'){
+  if(G.score){
+    title=S.result==='win'?G.winTitle||'Partie gagnée':G.loseTitle||'Perdu';
+    big=nf(G.score(S));
+    msg=rec?(prev?`Nouveau record en niveau ${lvl}. L’ancien était de ${nf(prev)}.`:`Premier record en niveau ${lvl}.`):db.hi[key]?`Record en niveau ${lvl} : ${nf(db.hi[key])}.`:'';
+  }else if(S.result==='win'){
     title=G.winTitle||(noun(G)==='grille'?'Grille résolue':'Partie gagnée');
     if(G.versus){const w=db.wins[key]||0;msg=`${w} victoire${w>1?'s':''} en niveau ${lvl}.`}
     else{
@@ -524,13 +531,13 @@ function blocked(text){
 }
 function fiche(g){
   const G=GAMES[g];if(!G)return;
-  const d=pref(g),lv=levels(G),key=g+'-'+d,cur=db.cur[g],best=db.best[key],wins=db.wins[key]||0;
+  const d=pref(g),lv=levels(G),key=g+'-'+d,cur=db.cur[g],best=G.score?db.hi[key]:db.best[key],wins=db.wins[key]||0;
   let art='';try{art=G.art?G.art():''}catch(e){art=''}
   if(!art)art=`<svg class="fglyph" viewBox="0 0 48 48" aria-hidden="true">${G.glyph||''}</svg>`;
   const nn=noun(G);
   const stat=G.versus
     ?`<span>Victoires <b>${wins}</b></span><span>Défaites <b>${db.loss[key]||0}</b></span>${db.draw[key]?`<span>Nuls <b>${db.draw[key]}</b></span>`:''}`
-    :`${G.label?`<span>${G.labelName||'Grille'} <b>${G.label(d)}</b></span>`:''}<span>Record <b>${best?fmt(best):'aucun'}</b></span><span><b>${wins}</b> ${nn==='grille'?(wins>1?'grilles résolues':'grille résolue'):(wins>1?'parties gagnées':'partie gagnée')}</span>`;
+    :`${G.label?`<span>${G.labelName||'Grille'} <b>${G.label(d)}</b></span>`:''}<span>Record <b>${best?(G.score?nf:fmt)(best):'aucun'}</b></span><span><b>${wins}</b> ${nn==='grille'?(wins>1?'grilles résolues':'grille résolue'):(wins>1?'parties gagnées':'partie gagnée')}</span>`;
   const resume=cur&&!cur.done?`<button class="btn sec" data-act="resume" data-g="${g}">Reprendre · ${LL(G,cur.diff)} ${fmt(cur.el)}</button>`:'';
   openSheet(`<div class="fart">${art}</div>
     <div class="gh"><h3>${G.name}</h3><span class="alias">${G.alias||''}</span><button class="ib" data-act="rules" data-g="${g}" aria-label="Règles de ${G.name}">${ic('u-help')}</button></div>
@@ -546,13 +553,14 @@ function tileHtml(G){
   let s;
   if(going)s=`En cours · ${LL(G,cur.diff)}`;
   else if(G.versus){const w=db.wins[key]||0;s=w?`${w} victoire${w>1?'s':''} · ${LL(G,d)}`:(G.alias||LL(G,d))}
+  else if(G.score)s=db.hi[key]?`Record ${nf(db.hi[key])} · ${LL(G,d)}`:(G.alias||LL(G,d));
   else s=db.best[key]?`Record ${fmt(db.best[key])} · ${LL(G,d)}`:(G.alias||LL(G,d));
   return `<button class="tile pal-${G.pal||'forest'}" data-act="open" data-g="${g}"><span class="tart"><svg viewBox="0 0 48 48" aria-hidden="true">${G.glyph||''}</svg>${going?'<i class="tdot"></i>':''}</span><span class="tname">${G.name}</span><span class="tsub">${s}</span></button>`;
 }
 function renderHome(){
   const tot=Object.values(db.wins).reduce((a,b)=>a+b,0),all=Object.values(GAMES);
   $('#tot').innerHTML=tot?`<b>${tot}</b><span>${tot>1?'parties gagnées':'partie gagnée'}</span>`:'';
-  $('#lead').textContent=`${all.length} jeux de réflexion, à jouer au doigt.`;
+  $('#lead').textContent=`${all.length} jeux, à jouer au doigt.`;
   $('#games').innerHTML=FAMS.map(([f,label])=>{
     const list=all.filter(G=>(G.fam||'grilles')===f).sort((a,b)=>(a.ord||99)-(b.ord||99));
     return list.length?`<h2 class="fam">${label}</h2><div class="tiles">${list.map(tileHtml).join('')}</div>`:'';
