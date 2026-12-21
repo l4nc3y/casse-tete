@@ -1,7 +1,7 @@
 {
   "name": "Casse-tête",
   "short_name": "Casse-tête",
-  "description": "Vingt-quatre jeux de réflexion : grilles logiques, cartes et tuiles, duels contre l’ordinateur et petits jeux, avec niveaux de difficulté.",
+  "description": "Vingt-cinq jeux de réflexion : grilles logiques, cartes et tuiles, duels contre l’ordinateur et petits jeux, avec niveaux de difficulté.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
