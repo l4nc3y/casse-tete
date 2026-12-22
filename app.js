@@ -9,7 +9,7 @@
    Champs de la spec (S = état de la partie, toujours passé en premier argument) :
      name, alias, rule (une phrase), rules (HTML <ul>…</ul><p>…</p>), glyph (contenu SVG, viewBox 0 0 48 48, blanc sur la couleur),
      vignette (contenu SVG, viewBox 0 0 96 96, scène en couleurs de l'accueil et de la fiche ; identifiants de dégradés préfixés v-<jeu>-)
-     fam : 'grilles' | 'cartes' | 'duel' | 'petits' | 'arcade' ; ord : rang dans la famille ; pal : forest basalt brick ochre plum sea slate moss
+     fam : 'grilles' | 'cartes' | 'duel' | 'petits' | 'lettres' | 'arcade' ; ord : rang dans la famille ; pal : forest basalt brick ochre plum sea slate moss
      levels : [[clé,libellé],…] (défaut : facile, moyen, difficile, expert) ; label(d) : taille affichée dans la fiche ; labelName (défaut 'Grille')
      noun : 'grille' | 'partie' (défaut : 'grille' si kind, sinon 'partie') ; versus : true pour un duel (victoires et défaites, pas de record de temps)
      score(S) → nombre : le record est alors le meilleur score, gagné ou perdu, au lieu du meilleur temps (facultatif)
@@ -52,7 +52,7 @@ const fmt=s=>{s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.f
 const ic=id=>`<svg class="ic" aria-hidden="true"><use href="#${id}"/></svg>`;
 const pic=id=>`<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#${id}"/></svg>`;
 const DIFFS=[['facile','Facile'],['moyen','Moyen'],['difficile','Difficile'],['expert','Expert']];
-const FAMS=[['grilles','Grilles logiques'],['cartes','Cartes et tuiles'],['duel','Contre l’ordinateur'],['petits','Petits jeux'],['arcade','Arcade']];
+const FAMS=[['grilles','Grilles logiques'],['cartes','Cartes et tuiles'],['duel','Contre l’ordinateur'],['petits','Petits jeux'],['lettres','Jeux de lettres'],['arcade','Arcade']];
 
 /* ---------- gabarit ---------- */
 const UI=`<symbol id="u-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
