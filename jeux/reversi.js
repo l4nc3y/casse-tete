@@ -252,23 +252,25 @@ function explain(S){
 }
 
 const CSS=`
-.rvs{display:grid;grid-template-columns:repeat(8,var(--cs));grid-auto-rows:var(--cs);gap:2px;padding:6px;border-radius:14px;background:light-dark(#3b5418,#1c280b)}
-.rvs .cell{position:relative;display:grid;place-items:center;border-radius:calc(var(--cs)*.12);background:light-dark(#6b8c34,#3a5120)}
-.rvs .cell i{width:80%;height:80%;border-radius:50%;pointer-events:none}
-.rvs .d1{background:radial-gradient(circle at 34% 30%,#5b625e,#141817 62%);box-shadow:0 1.5px 2px rgba(0,0,0,.45)}
-.rvs .d2{background:radial-gradient(circle at 34% 30%,#ffffff,#dde2d6 62%);box-shadow:0 1.5px 2px rgba(0,0,0,.35)}
-.rvs .mv b{width:22%;height:22%;border-radius:50%;background:rgba(0,0,0,.32);pointer-events:none}
-.rvs .last::after{content:"";position:absolute;left:43%;top:43%;width:14%;height:14%;border-radius:50%;background:#e5733c;pointer-events:none}
+.rvs{display:grid;grid-template-columns:repeat(8,var(--cs));grid-auto-rows:var(--cs);gap:2px;padding:6px;border-radius:10px;background:#123b22;box-shadow:inset 0 2px 7px rgba(0,0,0,.6),0 0 0 8px #54331b,0 0 0 9.5px #2f1b0c,0 24px 44px -4px rgba(0,0,0,.75)}
+.rvs::after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--tx-feutre);pointer-events:none}
+.rvs .cell{position:relative;display:grid;place-items:center;border-radius:3px;background:linear-gradient(160deg,#2f8f56,#247446)}
+.rvs .cell i{position:relative;width:82%;height:82%;border-radius:50%;pointer-events:none;z-index:1}
+.rvs .d1{background:radial-gradient(circle at 34% 24%,#8d979c 0,#3a4145 26%,#121517 66%);box-shadow:0 1.5px 0 #e9ece6,0 4px 5px rgba(0,0,0,.55),inset 0 0 0 calc(var(--cs)*.05) rgba(255,255,255,.06)}
+.rvs .d2{background:radial-gradient(circle at 34% 24%,#fff 0,#f4f5ef 34%,#c9cec2 78%);box-shadow:0 1.5px 0 #1a1d1f,0 4px 5px rgba(0,0,0,.5),inset 0 0 0 calc(var(--cs)*.05) rgba(120,130,110,.13)}
+.rvs .mv b{width:26%;height:26%;border-radius:50%;background:rgba(255,255,255,.3);box-shadow:0 0 0 2px rgba(0,0,0,.14);pointer-events:none}
+.rvs .last::after{content:"";position:absolute;left:41%;top:41%;width:18%;height:18%;border-radius:50%;background:#ff7a3a;box-shadow:0 0 6px #ff7a3a;pointer-events:none;z-index:2}
 .rvs .fl i{animation:rvf .36s ease both}
 .rvs .nw i{animation:rvn .22s ease-out both}
 @keyframes rvf{0%{transform:scaleX(1)}45%{transform:scaleX(.08)}100%{transform:scaleX(1)}}
-@keyframes rvn{from{transform:scale(.4);opacity:.3}}
+@keyframes rvn{from{transform:scale(1.35);opacity:.3}}
 @media(prefers-reduced-motion:reduce){.rvs .fl i,.rvs .nw i{animation:none}}`;
 
 const spec={
   name:'Reversi',alias:'Pions à retourner',fam:'duel',ord:1,pal:'moss',versus:true,noun:'partie',
   rule:'Encadrez les pions adverses pour les retourner. Le plus de pions à la fin l’emporte.',
   rules:`<ul><li>Vous avez les pions foncés et vous commencez ; l’ordinateur a les pions clairs.</li><li>Posez un pion de façon à encadrer, en ligne droite (horizontale, verticale ou diagonale), un ou plusieurs pions adverses entre ce pion et l’un des vôtres : ils sont retournés et changent de camp.</li><li>Un coup doit toujours retourner au moins un pion. Sans coup possible, on passe son tour.</li><li>La partie s’arrête quand aucun des deux ne peut plus jouer : le plus grand nombre de pions l’emporte.</li></ul><p>Les petits points montrent vos coups possibles. Le pion marqué d’un point orange est le dernier posé par l’ordinateur.</p>`,
+  vignette:`<defs><linearGradient id="v-reversi-b" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#7d5230"/><stop offset="1" stop-color="#3a200e"/></linearGradient><linearGradient id="v-reversi-f" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#36a064"/><stop offset="1" stop-color="#1c6a3c"/></linearGradient><radialGradient id="v-reversi-n" cx=".36" cy=".28" r=".8"><stop stop-color="#9aa4a9"/><stop offset=".45" stop-color="#33393d"/><stop offset="1" stop-color="#0d1012"/></radialGradient><radialGradient id="v-reversi-w" cx=".36" cy=".28" r=".8"><stop stop-color="#ffffff"/><stop offset=".45" stop-color="#f2f3ec"/><stop offset="1" stop-color="#bfc5b6"/></radialGradient></defs><rect x="0" y="0" width="96" height="96" rx="0" fill="url(#v-reversi-b)"/><rect x="10" y="10" width="76" height="76" rx="5" fill="#0f3a20"/><rect x="12.5" y="12.5" width="22.6" height="22.6" rx="2" fill="url(#v-reversi-f)"/><rect x="36.7" y="12.5" width="22.6" height="22.6" rx="2" fill="url(#v-reversi-f)"/><rect x="60.9" y="12.5" width="22.6" height="22.6" rx="2" fill="url(#v-reversi-f)"/><rect x="12.5" y="36.7" width="22.6" height="22.6" rx="2" fill="url(#v-reversi-f)"/><rect x="36.7" y="36.7" width="22.6" height="22.6" rx="2" fill="url(#v-reversi-f)"/><rect x="60.9" y="36.7" width="22.6" height="22.6" rx="2" fill="url(#v-reversi-f)"/><rect x="12.5" y="60.9" width="22.6" height="22.6" rx="2" fill="url(#v-reversi-f)"/><rect x="36.7" y="60.9" width="22.6" height="22.6" rx="2" fill="url(#v-reversi-f)"/><rect x="60.9" y="60.9" width="22.6" height="22.6" rx="2" fill="url(#v-reversi-f)"/><ellipse cx="48" cy="49.98" rx="9.3" ry="9.3" fill="#000" fill-opacity=".35"/><circle cx="48" cy="48.3" r="9.3" fill="#e9ece6"/><circle cx="48" cy="47" r="9.3" fill="url(#v-reversi-n)"/><ellipse cx="72.2" cy="49.98" rx="9.3" ry="9.3" fill="#000" fill-opacity=".35"/><circle cx="72.2" cy="48.3" r="9.3" fill="#1a1d1f"/><circle cx="72.2" cy="47" r="9.3" fill="url(#v-reversi-w)"/><ellipse cx="48" cy="74.18" rx="9.3" ry="9.3" fill="#000" fill-opacity=".35"/><circle cx="48" cy="72.5" r="9.3" fill="#1a1d1f"/><circle cx="48" cy="71.2" r="9.3" fill="url(#v-reversi-w)"/><ellipse cx="23.8" cy="74.18" rx="9.3" ry="9.3" fill="#000" fill-opacity=".35"/><circle cx="23.8" cy="72.5" r="9.3" fill="#e9ece6"/><circle cx="23.8" cy="71.2" r="9.3" fill="url(#v-reversi-n)"/><ellipse cx="23.8" cy="25.78" rx="9.3" ry="9.3" fill="#000" fill-opacity=".35"/><circle cx="23.8" cy="24.1" r="9.3" fill="#1a1d1f"/><circle cx="23.8" cy="22.8" r="9.3" fill="url(#v-reversi-w)"/>`,
   glyph:`<rect x="5" y="5" width="38" height="38" rx="6" fill="#fff" fill-opacity=".16"/><path d="M24 5v38M5 24h38" stroke="#fff" stroke-opacity=".4" stroke-width="2"/><circle cx="14.5" cy="14.5" r="6.5" fill="#fff"/><circle cx="33.5" cy="33.5" r="6.5" fill="#fff"/><circle cx="33.5" cy="14.5" r="6.5" fill="#fff" fill-opacity=".38"/><circle cx="14.5" cy="33.5" r="6.5" fill="#fff" fill-opacity=".38"/>`,
   setup(ct){CT=ct;ct.css(CSS)},
   gen:()=>({v:1}),

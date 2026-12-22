@@ -29,119 +29,58 @@ function latin(n){
   const rows=shuffle(range(n)),cols=shuffle(range(n)),sym=shuffle(range(n).map(i=>i+1));
   return range(n*n).map(c=>sym[(rows[c/n|0]+cols[c%n])%n]);
 }
-/* solveur : carré latin + inégalités. Bornes statiques par chaînes d'inégalités, bornes dynamiques
-   entre voisins, singletons cachés par ligne et colonne, case la plus contrainte d'abord. */
-function futoSolve(n,giv,h,vv,limit,maxNodes){
-  const N=n*n,v=Int8Array.from(giv),R=new Int32Array(n),C=new Int32Array(n),sols=[];
-  const gt=range(N).map(()=>[]),lt=range(N).map(()=>[]);
-  const rel=(a,b)=>{gt[a].push(b);lt[b].push(a)}; /* a < b */
-  for(let c=0;c<N;c++){
-    if(h[c]===1)rel(c,c+1);else if(h[c]===-1)rel(c+1,c);
-    if(vv[c]===1)rel(c,c+n);else if(vv[c]===-1)rel(c+n,c);
-  }
-  const lo=new Int32Array(N),hi=new Int32Array(N);
-  const dLo=c=>{if(lo[c])return lo[c];let m=0;for(const x of lt[c])m=Math.max(m,dLo(x));return lo[c]=m+1};
-  const dHi=c=>{if(hi[c])return hi[c];let m=0;for(const x of gt[c])m=Math.max(m,dHi(x));return hi[c]=m+1};
-  const base=new Int32Array(N);
-  for(let c=0;c<N;c++){
-    const a=dLo(c),b=n+1-dHi(c);let m=0;
-    for(let d=a;d<=b;d++)m|=1<<d;
-    base[c]=m;
-  }
-  for(let c=0;c<N;c++)if(v[c]){
-    const b=1<<v[c],r=c/n|0,k=c%n;
-    if((R[r]|C[k])&b||!(base[c]&b))return{sols,aborted:false};
-    R[r]|=b;C[k]|=b;
-  }
-  const cm=new Int32Array(N);
-  let nodes=0,aborted=false;
-  const rec=()=>{
-    if(++nodes>maxNodes){aborted=true;return true}
-    let any=false;
-    for(let c=0;c<N;c++){
-      if(v[c]){cm[c]=0;continue}
-      let m=base[c]&~(R[c/n|0]|C[c%n]);
-      for(const x of gt[c])if(v[x])m&=(1<<v[x])-1;
-      for(const x of lt[c])if(v[x])m&=~((1<<(v[x]+1))-1);
-      if(!m)return false;
-      cm[c]=m;any=true;
-    }
-    if(!any){
-      for(let c=0;c<N;c++){for(const x of gt[c])if(v[c]>=v[x])return false}
-      sols.push(Array.from(v));return sols.length>=limit;
-    }
-    for(let c=0;c<N;c++){
-      if(v[c])continue;
-      for(const x of gt[c]){
-        if(v[x])continue;
-        const mx=31-Math.clz32(cm[x]);cm[c]&=(1<<mx)-1;
-        if(!cm[c])return false;
-        const mn=31-Math.clz32(cm[c]&-cm[c]);cm[x]&=~((1<<(mn+1))-1);
-        if(!cm[x])return false;
+/* modèle de déduction (CT.cdRun) : lignes, colonnes, et la règle des signes */
+function futoModel(p){
+  const {n}=p,N=n*n,full=(1<<(n+1))-2,{gt,lo,hi}=relsOf(p);
+  const init=range(N).map(c=>{let m=0;for(let d=lo[c];d<=n+1-hi[c];d++)m|=1<<d;return m});
+  const units=[...range(n).map(r=>({c:range(n).map(j=>r*n+j),d:full,k:'r',nm:`la <b>ligne ${r+1}</b>`})),...range(n).map(k=>({c:range(n).map(j=>j*n+k),d:full,k:'c',nm:`la <b>colonne ${k+1}</b>`}))];
+  return{N,units,peers:peersOf(n),init,
+    extra(cand,done,tier){
+      if(tier!==2)return null;
+      for(let a=0;a<N;a++)for(const b of gt[a]){ /* a < b */
+        const mx=31-Math.clz32(cand[b]),mn=31-Math.clz32(cand[a]&-cand[a]);
+        const ra=done[a]?0:cand[a]&~((1<<mx)-1),rb=done[b]?0:cand[b]&((1<<(mn+1))-1);
+        if(ra)return{t:2,kind:'signe',a,b,v:mx,lt:true,rem:[[a,ra]],need:[[b,~cand[b]]]};
+        if(rb)return{t:2,kind:'signe',a,b,v:mn,lt:false,rem:[[b,rb]],need:[[a,~cand[a]]]};
       }
-    }
-    let best=-1,bc=99;
-    for(let c=0;c<N;c++)if(!v[c]){const k=pop(cm[c]);if(k<bc){bc=k;best=c;if(k===1)break}}
-    let bm=cm[best];
-    if(bc>1){
-      for(let L=0;L<2*n&&bc>1;L++){
-        const used=L<n?R[L]:C[L-n];
-        for(let d=1;d<=n;d++){
-          if(used&(1<<d))continue;
-          let cnt=0,at=-1;
-          for(let j=0;j<n;j++){const c=L<n?L*n+j:j*n+(L-n);if(!v[c]&&cm[c]&(1<<d)){cnt++;at=c;if(cnt>1)break}}
-          if(!cnt)return false;
-          if(cnt===1){best=at;bm=1<<d;bc=1;break}
-        }
-      }
-    }
-    const r=best/n|0,k=best%n;
-    for(let d=1;d<=n;d++){
-      if(!(bm&(1<<d)))continue;
-      const b=1<<d;
-      v[best]=d;R[r]|=b;C[k]|=b;
-      const st=rec();
-      v[best]=0;R[r]&=~b;C[k]&=~b;
-      if(st)return true;
-    }
-    return false;
-  };
-  rec();
-  return{sols,aborted};
+      return null;
+    },
+    say:e=>e.lt?{text:`La case cerclée est plus petite que la case teintée, qui vaut au plus ${e.v}. Barrez ${CT.cdBits(e.rem[0][1]).join(', ')} dans la case cerclée.`,zone:[e.b],focus:[e.a]}
+      :{text:`La case cerclée est plus grande que la case teintée, qui vaut au moins ${e.v}. Barrez ${CT.cdBits(e.rem[0][1]).join(', ')} dans la case cerclée.`,zone:[e.a],focus:[e.b]}};
 }
+const RG={facile:[2,1,2],moyen:[2,2,2],difficile:[3,2,4],expert:[4,3,6]}; /* rang des techniques admises, rang réellement demandé, éliminations d'affilée au plus */
 function genFuto(d){
-  const n=SZ[d],N=n*n,t0=Date.now(),late=()=>Date.now()-t0>2600;
-  let fallback=null;
-  for(let at=0;at<20;at++){
-    const sol=latin(n),giv=new Array(N).fill(0),h=new Array(N).fill(0),vv=new Array(N).fill(0);
+  const n=SZ[d],N=n*n,[max,min,cap]=RG[d],t0=Date.now();let best=null,bt=-1;
+  for(let at=0;at<80;at++){
+    const sol=latin(n),giv=new Array(N).fill(0),h=new Array(N).fill(0),v=new Array(N).fill(0),p={n,sol,giv,h,v,uniq:true};
     for(const c of shuffle(range(N)).slice(0,Math.round(GIV[d]*N)))giv[c]=sol[c];
     for(let c=0;c<N;c++){
       if(c%n<n-1)h[c]=sol[c]<sol[c+1]?1:-1;
-      if(c+n<N)vv[c]=sol[c]<sol[c+n]?1:-1;
+      if(c+n<N)v[c]=sol[c]<sol[c+n]?1:-1;
     }
-    /* unicité de départ (toutes les inégalités) : sinon on dévoile une case où une autre solution diffère */
-    let ok=false;
-    for(let it=0;it<N;it++){
-      const r=futoSolve(n,giv,h,vv,2,80000);
-      if(!r.aborted&&r.sols.length===1){ok=true;break}
-      const alt=r.aborted?null:r.sols.find(s=>s.some((x,c)=>x!==sol[c]));
-      const pool=range(N).filter(c=>!giv[c]&&(!alt||alt[c]!==sol[c]));
-      if(!pool.length)break;
+    /* tous les signes d'abord ; si les déductions bloquent, on donne une case de plus */
+    let r=CT.cdRun(futoModel(p),giv,max);
+    for(let it=0;it<N&&!r.ok;it++){
+      const pool=range(N).filter(c=>!r.st.done[c]);if(!pool.length)break;
       const c=pool[Math.random()*pool.length|0];giv[c]=sol[c];
+      r=CT.cdRun(futoModel(p),giv,max);
     }
-    if(!fallback)fallback={n,sol,giv:giv.slice(),h:h.slice(),v:vv.slice(),uniq:false};
-    if(!ok){if(late())break;continue}
-    /* retrait des inégalités, dans un ordre aléatoire, tant que la solution reste unique */
-    const rel=shuffle([...range(N).filter(c=>h[c]).map(c=>[0,c]),...range(N).filter(c=>vv[c]).map(c=>[1,c])]);
-    for(const [t,c] of rel){
-      if(late())break;
-      const A=t?vv:h,old=A[c];A[c]=0;
-      const r=futoSolve(n,giv,h,vv,2,30000);
-      if(r.aborted||r.sols.length!==1)A[c]=old;
+    if(!r.ok)continue;
+    /* retrait des signes, dans un ordre aléatoire, tant que les déductions suffisent */
+    let t=r.t;
+    for(const [q,c] of shuffle([...range(N).filter(c=>h[c]).map(c=>[0,c]),...range(N).filter(c=>v[c]).map(c=>[1,c])])){
+      if(Date.now()-t0>3200)break;
+      const A=q?v:h,old=A[c];A[c]=0;
+      const r2=CT.cdRun(futoModel(p),giv,max);
+      if(r2.ok)t=r2.t;else A[c]=old;
     }
-    return{n,sol,giv,h,v:vv,uniq:true};
+    if(t<=bt){if(Date.now()-t0>2500)break;continue}
+    for(let w;(w=CT.cdHeavy(futoModel(p),giv,max,cap));)giv[w.c]=sol[w.c];
+    t=CT.cdRun(futoModel(p),giv,max).t;
+    if(t>bt){bt=t;best=p}
+    if(bt>=min||Date.now()-t0>2500)break;
   }
-  return fallback;
+  return best;
 }
 
 /* ---------- aide graduée ----------
@@ -229,7 +168,9 @@ function futoExplain(S){
     ],apply:put(c,digitsOf(n,it.m)[0])};
   }
   hh=hidden(false);if(hh)return hh;
-  /* 3. piste générale */
+  /* 3. signes entre cases vides, paires, triplets, rectangles, pivots : moteur commun */
+  {const x=CT.cdExplain(S,futoModel(S.p));if(x)return x}
+  /* 4. piste générale */
   let best=-1;
   for(let c=0;c<N;c++)if(info[c]&&info[c].m&&(best<0||pop(info[c].m)<pop(info[best].m)))best=c;
   if(best<0){best=range(N).find(c=>!vals[c]);if(best===undefined)return null}
@@ -305,24 +246,26 @@ const spec={
   get max(){const S=CT&&CT.S;return S&&S.g==='futoshiki'&&S.p?S.p.n:7},
   get fullAt(){return this.max},
   rule:'Un chiffre de 1 à n par ligne et par colonne, en respectant les signes plus grand et plus petit entre les cases.',
-  rules:`<ul><li>Une grille de n × n cases reçoit les chiffres de 1 à n, une seule fois par ligne et par colonne.</li><li>Un signe entre deux cases voisines indique laquelle porte le plus grand chiffre : la pointe du signe est tournée vers le plus petit.</li><li>Certains chiffres sont donnés au départ, de moins en moins selon le niveau.</li></ul><p>Touchez une case puis un chiffre du pavé. Mode Notes : notez les chiffres possibles ; un chiffre posé efface les notes devenues impossibles dans sa ligne et sa colonne. Un signe non respecté passe en rouge.</p>`,
+  rules:`<ul><li>Une grille de n × n cases reçoit les chiffres de 1 à n, une seule fois par ligne et par colonne.</li><li>Un signe entre deux cases voisines indique laquelle porte le plus grand chiffre : la pointe du signe est tournée vers le plus petit.</li><li>Certains chiffres sont donnés au départ, de moins en moins selon le niveau.</li></ul><p>Touchez une case puis un chiffre du pavé. Mode Notes : notez les chiffres possibles ; un chiffre posé efface les notes devenues impossibles dans sa ligne et sa colonne. Un signe non respecté passe en rouge.</p><p>Toutes les grilles se résolvent par la seule logique, sans jamais deviner ; l’indice explique chaque déduction.</p>`,
+  vignette:`<defs><linearGradient id="v-futoshiki-b" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#7480d6"/><stop offset="1" stop-color="#30397c"/></linearGradient><linearGradient id="v-futoshiki-w" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#dfe3fb"/></linearGradient><linearGradient id="v-futoshiki-y" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff0c4"/><stop offset="1" stop-color="#f0cf80"/></linearGradient></defs><rect x="0" y="0" width="96" height="96" rx="0" fill="url(#v-futoshiki-b)"/><rect x="11" y="13.03" width="29" height="29" rx="5.22" fill="rgba(0,0,0,.28)"/><rect x="11" y="11" width="29" height="29" rx="5.22" fill="url(#v-futoshiki-w)"/><rect x="13.32" y="12.45" width="24.36" height="2.9" rx="1.45" fill="#fff" fill-opacity=".45"/><rect x="56" y="13.03" width="29" height="29" rx="5.22" fill="rgba(0,0,0,.28)"/><rect x="56" y="11" width="29" height="29" rx="5.22" fill="url(#v-futoshiki-y)"/><rect x="58.32" y="12.45" width="24.36" height="2.9" rx="1.45" fill="#fff" fill-opacity=".45"/><rect x="11" y="58.03" width="29" height="29" rx="5.22" fill="rgba(0,0,0,.28)"/><rect x="11" y="56" width="29" height="29" rx="5.22" fill="url(#v-futoshiki-y)"/><rect x="13.32" y="57.45" width="24.36" height="2.9" rx="1.45" fill="#fff" fill-opacity=".45"/><rect x="56" y="58.03" width="29" height="29" rx="5.22" fill="rgba(0,0,0,.28)"/><rect x="56" y="56" width="29" height="29" rx="5.22" fill="url(#v-futoshiki-w)"/><rect x="58.32" y="57.45" width="24.36" height="2.9" rx="1.45" fill="#fff" fill-opacity=".45"/><text x="25.5" y="33" font-size="20" font-family="Outfit,system-ui,sans-serif" font-weight="700" text-anchor="middle" fill="#3a44a0">2</text><text x="70.5" y="33" font-size="20" font-family="Outfit,system-ui,sans-serif" font-weight="700" text-anchor="middle" fill="#5a3d08">5</text><text x="25.5" y="78" font-size="20" font-family="Outfit,system-ui,sans-serif" font-weight="700" text-anchor="middle" fill="#5a3d08">4</text><text x="70.5" y="78" font-size="20" font-family="Outfit,system-ui,sans-serif" font-weight="700" text-anchor="middle" fill="#3a44a0">1</text><g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M51 19.5 45 25.5l6 6M45 64.5l6 6-6 6M19.5 51l6-6 6 6"/></g>`,
   glyph:`<rect x="5" y="5" width="15" height="15" rx="3.5" fill="#fff" fill-opacity=".9"/><rect x="28" y="5" width="15" height="15" rx="3.5" fill="#fff" fill-opacity=".35"/><rect x="5" y="28" width="15" height="15" rx="3.5" fill="#fff" fill-opacity=".35"/><rect x="28" y="28" width="15" height="15" rx="3.5" fill="#fff" fill-opacity=".9"/>`+
     `<path d="M26 9.5l-3.5 3 3.5 3M9 25.5l3.5-3 3.5 3" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`+
     `<g ${T}><text x="12.5" y="16.5" font-size="11" style="fill:var(--field)">1</text><text x="35.5" y="39.5" font-size="11" style="fill:var(--field)">3</text></g>`,
   label:d=>`${SZ[d]} × ${SZ[d]}`,
   setup(ct){
     CT=ct;if(ready)return;ready=true;
-    ct.css(`.futo{display:grid;position:relative}
-.futo .cell{position:relative;background:var(--tile);border-radius:calc(var(--cs)*.16);display:grid;place-items:center;font:500 calc(var(--cs)*.55)/1 Outfit,system-ui,sans-serif;color:var(--acc-ink)}
+    ct.css(`.futo{display:grid;position:relative;isolation:isolate}
+.futo::before{content:"";position:absolute;inset:-9px;z-index:-1;border-radius:18px;background:var(--tx-grain),linear-gradient(160deg,light-dark(#7480cf,#2f3873),light-dark(#4b56a4,#1a2049));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 20px 36px -10px var(--shd)}
+.futo .cell{position:relative;background:linear-gradient(165deg,light-dark(#ffffff,#3a4378),light-dark(#e4e7fa,#2b3362));border-radius:calc(var(--cs)*.2);display:grid;place-items:center;font:600 calc(var(--cs)*.55)/1 Outfit,system-ui,sans-serif;color:light-dark(#3a44a0,#c3c9ff);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 0 light-dark(rgba(40,50,130,.18),rgba(0,0,0,.3)),0 2px 4px rgba(10,15,60,.32)}
 .futo .cell b{font-weight:inherit;position:relative}
-.futo .giv{background:var(--surf2);color:var(--ink);font-weight:600}
-.futo .same-r{background:color-mix(in srgb,var(--acc-ink) 9%,var(--tile))}
-.futo .giv.same-r{background:color-mix(in srgb,var(--acc-ink) 9%,var(--surf2))}
-.futo .sel{background:color-mix(in srgb,var(--acc-ink) 18%,var(--tile));box-shadow:inset 0 0 0 2.5px var(--acc-ink)}
-.futo .bad{color:var(--err);background:color-mix(in srgb,var(--err) 15%,var(--tile))}
+.futo .giv{background:linear-gradient(165deg,light-dark(#fdf3d6,#8c93c9),light-dark(#f0dca6,#6c74ad));color:light-dark(#3a2c08,#0f1330)}
+.futo .same-r{background:linear-gradient(165deg,light-dark(#dfe4ff,#4b569c),light-dark(#c6cefa,#3b4585))}
+.futo .giv.same-r{background:linear-gradient(165deg,light-dark(#f6e4b0,#a0a7dc),light-dark(#e6ca82,#7f87c2))}
+.futo .sel{background:linear-gradient(165deg,light-dark(#cfd7ff,#6370c2),light-dark(#b0bbfb,#5260ae));box-shadow:0 0 0 2.5px light-dark(#ffcf4d,#ffd970),0 3px 8px rgba(10,15,60,.45)}
+.futo .bad{color:var(--err);background:color-mix(in srgb,var(--err) 26%,light-dark(#fff,#2b3362))}
 .futo .fg{display:grid;place-items:center;pointer-events:none}
-.futo .fg svg{width:calc(var(--g)*1.3);height:calc(var(--g)*1.3);overflow:visible;fill:none;stroke:var(--ink);stroke-opacity:.75;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
-.futo .fg svg.x{stroke:var(--err);stroke-opacity:1}`);
+.futo .fg svg{width:calc(var(--g)*1.35);height:calc(var(--g)*1.35);overflow:visible;fill:none;stroke:#fff;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 0 rgba(10,15,60,.6))}
+.futo .fg svg.x{stroke:light-dark(#ffb1a8,#ff8c82)}`);
   },
   gen:genFuto,render:renderFuto,fit:fitFuto,explain:futoExplain,
   bad:(S,vals)=>futoBad(S,vals,null),

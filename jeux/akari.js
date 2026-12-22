@@ -34,66 +34,47 @@ function akAllLit(N,wall,bulb,vis){
   return true;
 }
 
-/* solveur : compte les solutions (jusqu'à limit). Branche sur la case non éclairée qui a le moins de places
-   possibles pour l'éclairer, en interdisant les places déjà essayées ; un mur chiffré qui n'a plus que juste
-   assez de places les impose. */
-function akSolve(n,wall,num,vis,limit,maxNodes,tEnd){
-  const N=n*n,O=CT.nb(n).o,whites=[],nw=[],wn=new Array(N);
-  for(let c=0;c<N;c++){
-    if(wall[c]){if(num[c]>=0)nw.push(c);wn[c]=[];continue}
-    whites.push(c);wn[c]=O[c].filter(y=>wall[y]&&num[y]>=0);
-  }
-  const bulb=new Uint8Array(N),forb=new Uint8Array(N),lit=new Int16Array(N),wb=new Int8Array(N),sols=[];
-  let nodes=0,aborted=false;
-  const can=c=>{if(lit[c]||forb[c])return false;for(const w of wn[c])if(wb[w]>=num[w])return false;return true};
-  const put=(c,d)=>{bulb[c]=d>0?1:0;lit[c]+=d;for(const x of vis[c])lit[x]+=d;for(const w of wn[c])wb[w]+=d};
-  const rec=()=>{
-    if(++nodes>maxNodes||((nodes&63)===0&&Date.now()>tEnd)){aborted=true;return true}
-    let forced=-1;
-    for(const w of nw){
-      const need=num[w]-wb[w];
-      if(need<0)return false;
-      if(!need)continue;
-      let av=0,first=-1;
-      for(const x of O[w])if(!wall[x]&&can(x)){av++;if(first<0)first=x}
-      if(av<need)return false;
-      if(av===need&&forced<0)forced=first;
-    }
-    let opts=null;
-    if(forced>=0)opts=[forced];
-    else{
-      let bc=1e9;
-      for(const u of whites){
-        if(lit[u])continue;
-        const o=[];
-        if(can(u))o.push(u);
-        for(const x of vis[u])if(can(x))o.push(x);
-        if(!o.length)return false;
-        if(o.length<bc){bc=o.length;opts=o;if(bc===1)break}
-      }
-      if(!opts){
-        for(const w of nw)if(wb[w]!==num[w])return false;
-        sols.push(Array.from(bulb));
-        return sols.length>=limit;
-      }
-    }
-    const fz=[];let stop=false;
-    for(const x of opts){
-      put(x,1);stop=rec();put(x,-1);
-      if(stop)break;
-      if(opts.length>1){forb[x]=1;fz.push(x)}
-    }
-    for(const x of fz)forb[x]=0;
-    return stop;
+/* règles directes et impossibilités (CT.mkRun, CT.mkExplain) */
+function akK(p,vis=visOf(p)){
+  const {n,wall,num}=p,N=n*n,O=CT.nb(n).o,nw=range(N).filter(c=>wall[c]&&num[c]>=0),wh=range(N).filter(c=>!wall[c]);
+  const wn=range(N).map(c=>wall[c]?[]:O[c].filter(y=>wall[y]&&num[y]>=0));
+  const st=m=>{
+    const lit=new Uint8Array(N);for(const c of wh)if(m[c]===1){lit[c]=1;for(const x of vis[c])lit[x]=1}
+    const nb=new Int8Array(N);for(const w of nw)for(const y of O[w])if(!wall[y]&&m[y]===1)nb[w]++;
+    return{lit,nb,can:c=>!m[c]&&!lit[c]&&!wn[c].some(w=>nb[w]>=num[w])};
   };
-  rec();
-  return{sols,aborted};
+  return{N,free:c=>!wall[c],vals:[1,2],nom:{1:'une ampoule',2:'un point'},near:c=>[...O[c],...vis[c]],
+    skip:m=>{const s=st(m);return c=>!s.can(c)},
+    ded(m){
+      const {lit,nb,can}=st(m);
+      for(const w of nw){
+        const q=num[w]-nb[w];if(q<0)continue;
+        const f=O[w].filter(y=>!wall[y]&&can(y));
+        if(q&&f.length===q)return{t:1,cells:f,v:1,zone:[w,...O[w]],p:`le mur ${num[w]} n’a plus que les places qu’il lui faut : ce sont des ampoules`};
+        if(!q){const e=O[w].filter(y=>!wall[y]&&!m[y]&&!lit[y]);if(e.length)return{t:1,cells:e,v:2,zone:[w,...O[w]],p:`le mur ${num[w]} a son compte : pas d’ampoule sur ses autres côtés`}}
+      }
+      for(const u of wh){
+        if(lit[u])continue;
+        let s=can(u)?u:-1,k=s<0?0:1;for(const x of vis[u])if(can(x)){k++;s=x;if(k>1)break}
+        if(k===1)return{t:1,cells:[s],v:1,zone:[u,...vis[u]],p:'une case dans l’ombre ne peut plus être éclairée que d’un seul endroit'};
+      }
+      return null;
+    },
+    non(m){
+      for(const c of wh)if(m[c]===1){const x=vis[c].find(x=>m[x]===1);if(x!==undefined)return{p:'deux ampoules s’éclaireraient',zone:[c,x]}}
+      const {lit,nb,can}=st(m);
+      for(const w of nw){if(nb[w]>num[w])return{p:`le mur ${num[w]} aurait trop d’ampoules`,zone:[w,...O[w]]};if(nb[w]+O[w].filter(y=>!wall[y]&&can(y)).length<num[w])return{p:`le mur ${num[w]} n’aurait plus assez de places pour ses ampoules`,zone:[w,...O[w]]}}
+      for(const u of wh)if(!lit[u]&&!can(u)&&!vis[u].some(can))return{p:'une case ne pourrait plus être éclairée de nulle part',zone:[u,...vis[u]]};
+      return null;
+    },
+    fini(m){const {lit,nb}=st(m);return wh.every(c=>lit[c])&&nw.every(w=>nb[w]===num[w])}};
 }
-
+const AT={facile:[1,0,1],moyen:[2,0,2],difficile:[2,0,2],expert:[3,4,4]}; /* rang admis, longueur de l'hypothèse (0 : aucune), rang réellement demandé */
 function akGen(d){
-  const n=SZ[d],N=n*n,O=CT.nb(n).o,t0=Date.now(),cap=n>8?12000:30000;
-  let fallback=null;
-  for(let at=0;at<50;at++){
+  const n=SZ[d],N=n*n,O=CT.nb(n).o,t0=Date.now(),[max,suite,min]=AT[d];
+  let best=null,bt=-1;
+  for(let at=0;at<20000;at++){
+    const el=Date.now()-t0;if(best&&(bt>=min||el>2400)||el>9000)break;
     /* murs, symétrie centrale */
     const wall=new Array(N).fill(0),target=Math.round(N*(.18+Math.random()*.04));
     let w=0;
@@ -111,37 +92,35 @@ function akGen(d){
       bulb[c]=1;lit[c]=1;for(const x of vis[c])lit[x]=1;
     }
     const numOf=()=>wall.map((v,c)=>v?O[c].reduce((s,y)=>s+bulb[y],0):-1);
-    /* unicité avec tous les chiffres ; sinon, un mur posé là où l'autre solution a une ampoule */
-    let uniq=false;
-    for(let it=0;it<20;it++){
-      const r=akSolve(n,wall,numOf(),vis,2,cap*2,t0+2400);
-      if(r.aborted)break;
-      if(r.sols.length<2){uniq=r.sols.length===1;break}
-      const alt=r.sols.find(s=>s.some((v,c)=>v!==bulb[c]));
-      if(!alt)break;
+    /* tous les chiffres d'abord ; un mur de plus dans une zone où les déductions bloquent */
+    const run=num=>CT.mkRun(akK({n,wall,num},vis),max,suite);
+    let r=run(numOf());
+    for(let it=0;it<14&&!r.ok;it++){
+      const pool=range(N).filter(c=>!wall[c]&&!bulb[c]&&!r.m[c]);if(!pool.length)break;
       let fixed=false;
-      for(const c of shuffle(range(N).filter(c=>alt[c]&&!bulb[c]))){
-        wall[c]=1;
-        const v2=akVis(n,wall);
+      for(const c of shuffle(pool).slice(0,8)){
+        wall[c]=1;const v2=akVis(n,wall);
         if(akAllLit(N,wall,bulb,v2)){vis=v2;fixed=true;break}
         wall[c]=0;
       }
-      if(!fixed||Date.now()-t0>2200)break;
+      if(!fixed)break;
+      r=run(numOf());
     }
-    const num=numOf(),p={n,wall,num,sol:bulb};
-    if(!uniq){if(!fallback)fallback=p;if(Date.now()-t0>2200)break;continue}
-    /* retrait des chiffres tant que l'unicité tient */
+    if(!r.ok||wall.reduce((a,b)=>a+b,0)>N*.3)continue;
+    const num=numOf();let t=r.t;
+    if(r.m.some((v,c)=>(v===1)!==(bulb[c]===1)))continue;
+    /* retrait des chiffres tant que les déductions suffisent */
     const walls=shuffle(range(N).filter(c=>wall[c])),minKeep=Math.ceil(KEEP[d]*walls.length);
     let given=walls.length;
     for(const c of walls){
-      if(given<=minKeep||Date.now()-t0>2700)break;
+      if(given<=minKeep||Date.now()-t0>3500)break;
       const v=num[c];num[c]=-1;
-      const r=akSolve(n,wall,num,vis,2,cap,t0+2800);
-      if(!r.aborted&&r.sols.length===1)given--;else num[c]=v;
+      const r2=run(num);
+      if(r2.ok){given--;t=r2.t}else num[c]=v;
     }
-    return p;
+    if(t>bt){bt=t;best={n,wall,num,sol:bulb}}
   }
-  return fallback;
+  return best;
 }
 
 function akState(S){
@@ -277,6 +256,8 @@ function akExplain(S){
       {text:s===u?'Il ne reste qu’elle-même : elle reçoit l’ampoule.':'Il ne reste que cette case : l’ampoule va ici.',zone:line,focus:[s]}
     ],apply:S=>akPut(S,[s],1)};
   }
+  /* case dont une des deux marques est impossible : moteur commun */
+  {const x=CT.mkExplain(S,akK(S.p));if(x)return x}
   const s=src.find(c=>sol[c]);
   if(s===undefined)return null;
   return{steps:[
@@ -288,24 +269,27 @@ function akExplain(S){
 const akari={
   name:'Akari',alias:'Éclairage',fam:'grilles',ord:11,pal:'ochre',kind:'mark',pens:[['ak-bulb','Ampoule'],['ak-dot','Point']],
   rule:'Placez des ampoules pour éclairer toutes les cases blanches. Deux ampoules ne s’éclairent jamais.',
-  rules:`<ul><li>Une ampoule éclaire sa case et, en ligne droite, toute sa ligne et toute sa colonne, jusqu’au premier mur.</li><li>Toutes les cases blanches doivent être éclairées.</li><li>Deux ampoules ne s’éclairent jamais l’une l’autre.</li><li>Le chiffre d’un mur indique combien d’ampoules le touchent, en haut, en bas, à gauche ou à droite. Un mur sans chiffre en touche autant qu’on veut.</li></ul><p>Touchez une case pour y poser une ampoule, encore une fois pour l’enlever. Outil Point : marquez les cases sans ampoule, en glissant le doigt pour aller plus vite. Les ampoules qui se voient et les murs qui ont trop d’ampoules passent en rouge ; un mur satisfait pâlit. Indice : une piste d’abord, puis une piste plus précise ; « Montrer le coup » le joue.</p>`,
+  rules:`<ul><li>Une ampoule éclaire sa case et, en ligne droite, toute sa ligne et toute sa colonne, jusqu’au premier mur.</li><li>Toutes les cases blanches doivent être éclairées.</li><li>Deux ampoules ne s’éclairent jamais l’une l’autre.</li><li>Le chiffre d’un mur indique combien d’ampoules le touchent, en haut, en bas, à gauche ou à droite. Un mur sans chiffre en touche autant qu’on veut.</li></ul><p>Touchez une case pour y poser une ampoule, encore une fois pour l’enlever. Outil Point : marquez les cases sans ampoule, en glissant le doigt pour aller plus vite. Les ampoules qui se voient et les murs qui ont trop d’ampoules passent en rouge ; un mur satisfait pâlit. Indice : une piste d’abord, puis une piste plus précise ; « Montrer le coup » le joue.</p><p>De facile à difficile, les règles suffisent, sans rien supposer ; une grille expert demande une hypothèse au plus. L’indice explique chaque déduction.</p>`,
+  vignette:`<defs><linearGradient id="v-akari-b" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2b2740"/><stop offset="1" stop-color="#141019"/></linearGradient><radialGradient id="v-akari-g"><stop stop-color="#ffd45e" stop-opacity=".95"/><stop offset=".45" stop-color="#ffb52e" stop-opacity=".4"/><stop offset="1" stop-color="#ffb52e" stop-opacity="0"/></radialGradient><radialGradient id="v-akari-l" cx=".36" cy=".28" r=".8"><stop stop-color="#fffdf0"/><stop offset=".45" stop-color="#ffe07a"/><stop offset="1" stop-color="#f5a51c"/></radialGradient></defs><rect x="0" y="0" width="96" height="96" rx="0" fill="url(#v-akari-b)"/><rect x="6" y="6" width="19.5" height="19.5" rx="3" fill="#fff" fill-opacity=".07"/><rect x="27.5" y="6" width="19.5" height="19.5" rx="3" fill="#0b090f"/><rect x="49" y="6" width="19.5" height="19.5" rx="3" fill="#fff" fill-opacity=".07"/><rect x="70.5" y="6" width="19.5" height="19.5" rx="3" fill="#fff" fill-opacity=".07"/><rect x="6" y="27.5" width="19.5" height="19.5" rx="3" fill="#fff" fill-opacity=".07"/><rect x="27.5" y="27.5" width="19.5" height="19.5" rx="3" fill="#fff" fill-opacity=".07"/><rect x="49" y="27.5" width="19.5" height="19.5" rx="3" fill="#fff" fill-opacity=".07"/><rect x="70.5" y="27.5" width="19.5" height="19.5" rx="3" fill="#fff" fill-opacity=".07"/><rect x="6" y="49" width="19.5" height="19.5" rx="3" fill="#fff" fill-opacity=".07"/><rect x="27.5" y="49" width="19.5" height="19.5" rx="3" fill="#fff" fill-opacity=".07"/><rect x="49" y="49" width="19.5" height="19.5" rx="3" fill="#fff" fill-opacity=".07"/><rect x="70.5" y="49" width="19.5" height="19.5" rx="3" fill="#0b090f"/><rect x="6" y="70.5" width="19.5" height="19.5" rx="3" fill="#0b090f"/><rect x="27.5" y="70.5" width="19.5" height="19.5" rx="3" fill="#fff" fill-opacity=".07"/><rect x="49" y="70.5" width="19.5" height="19.5" rx="3" fill="#fff" fill-opacity=".07"/><rect x="70.5" y="70.5" width="19.5" height="19.5" rx="3" fill="#fff" fill-opacity=".07"/><text x="37.3" y="21" font-size="13" font-family="Outfit,system-ui,sans-serif" font-weight="700" text-anchor="middle" fill="#ffd98a">1</text><circle cx="48" cy="46" r="46" fill="url(#v-akari-g)"/><path d="M48 21a19 19 0 0 0-11 34.5c2.2 1.7 3.5 4 3.5 6.5h15c0-2.5 1.3-4.8 3.5-6.5A19 19 0 0 0 48 21z" fill="url(#v-akari-l)"/><path d="M43 61l-3-15 4 3 4-4 4 4 4-3-3 15" fill="none" stroke="#c26a00" stroke-width="1.8" stroke-linejoin="round"/><rect x="40.5" y="63" width="15" height="4" rx="2" fill="#cfd3da"/><rect x="40.5" y="68" width="15" height="4" rx="2" fill="#9ea4ae"/><rect x="43.5" y="73" width="9" height="3.5" rx="1.7" fill="#6b717b"/>`,
   glyph:`<rect x="5" y="5" width="17" height="17" rx="3.5" fill="#fff"/><text x="13.5" y="18" font-size="12" ${TF} fill="var(--field)">1</text><path d="M32 17a8 8 0 0 0-4.7 14.5c.8.6 1.2 1.4 1.2 2.3V35h7v-1.2c0-.9.4-1.7 1.2-2.3A8 8 0 0 0 32 17z" fill="#fff"/><path d="M29 38.5h6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M32 8.5v3.2M44.5 25h-3.2M19.5 25h3.2M41 15.5l-2.3 2.3" stroke="#fff" stroke-opacity=".6" stroke-width="2.4" stroke-linecap="round"/>`,
   label:d=>`${SZ[d]} × ${SZ[d]}`,
   setup(ct){
     CT=ct;
     ct.sprite(`<symbol id="ak-bulb" viewBox="0 0 24 24"><path d="M12 2.6a6.6 6.6 0 0 0-3.9 11.9c.7.5 1.1 1.3 1.1 2.1v1h5.6v-1c0-.8.4-1.6 1.1-2.1A6.6 6.6 0 0 0 12 2.6z" fill="var(--gold)" stroke="var(--gold2)" stroke-width="1" stroke-linejoin="round"/><path d="M9.4 19.1h5.2M10.2 21.3h3.6" stroke="var(--gold2)" stroke-width="1.6" stroke-linecap="round"/><circle cx="9.7" cy="8" r="1.5" fill="#fff" fill-opacity=".55"/></symbol>
 <symbol id="ak-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="var(--muted)"/></symbol>`);
-    ct.css(`.akari{--akw:light-dark(#2d2a24,#4a463d);display:grid;grid-template-columns:repeat(var(--n),var(--cs));grid-auto-rows:var(--cs);gap:1px;background:color-mix(in srgb,var(--muted) 30%,var(--bg));border-radius:10px;overflow:hidden;box-shadow:0 0 0 1.5px color-mix(in srgb,var(--muted) 30%,var(--bg))}
-.akari .cell{position:relative;display:grid;place-items:center;background:var(--bg);transition:background-color .15s}
-.akari .lit{background:color-mix(in srgb,var(--gold) 24%,var(--bg))}
-.akari .wall{background:var(--akw);color:#fff;font:600 calc(var(--cs)*.5)/1 Outfit,system-ui,sans-serif}
+    ct.css(`.akari{display:grid;grid-template-columns:repeat(var(--n),var(--cs));grid-auto-rows:var(--cs);gap:1px;background:#14121b;border-radius:9px;overflow:hidden;box-shadow:0 0 0 1px #14121b,0 0 0 8px #5b4630,0 0 0 9.5px #33261a,0 22px 44px -4px rgba(0,0,0,.75)}
+.akari .cell{position:relative;display:grid;place-items:center;background:linear-gradient(160deg,#4a4a63,#3e3e55);transition:background-color .15s}
+.akari .lit{background:radial-gradient(circle,#ffdf94,#eeb546)}
+.akari .bulb{background:radial-gradient(circle,#fff 10%,#ffd24a 60%,#f39a1c)}
+.akari .wall{background:linear-gradient(160deg,#2b2833,#17151d);color:#fff;font:700 calc(var(--cs)*.52)/1 Outfit,system-ui,sans-serif;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -2px 0 rgba(0,0,0,.4)}
 .akari .wall b{font-weight:inherit}
-.akari .wall.ok b{opacity:.42}
-.akari .wall.bad{background:color-mix(in srgb,var(--err) 65%,var(--akw))}
-.akari .cell>svg{width:76%;height:76%;pointer-events:none}
-.akari .bulb.bad{background:color-mix(in srgb,var(--err) 22%,var(--bg))}
-.akari .bulb.bad svg{--gold:var(--err);--gold2:color-mix(in srgb,var(--err) 65%,#000)}
-.akari .dot i{width:16%;height:16%;border-radius:50%;background:var(--muted);opacity:.75}`);
+.akari .wall.ok b{color:#ffcf5e;opacity:.55}
+.akari .wall.bad{background:#b3342a}
+.akari .cell>svg{width:88%;height:88%;pointer-events:none;--gold:#fffbe0;--gold2:#8a4a00;filter:drop-shadow(0 1px 2px rgba(140,60,0,.65))}
+.akari .bulb.bad{background:radial-gradient(circle,#ffd6d0,#e8655a)}
+.akari .bulb.bad svg{--gold:#ff6e62;--gold2:#8f1e15}
+.akari .dot i{width:18%;height:18%;border-radius:50%;background:#a7a7c4}
+.akari .lit.dot i{background:#a4701a}`);
   },
   gen:akGen,locked:(S,c)=>!!S.p.wall[c],render:akRender,won:akWon,explain:akExplain,
   finish:S=>{S.m=S.m.map(v=>v===1?1:0)}

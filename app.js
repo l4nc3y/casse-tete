@@ -7,12 +7,13 @@
    setup(ct) est appelé une fois à l'enregistrement : y garder ct, y appeler ct.css(...) et ct.sprite(...).
 
    Champs de la spec (S = état de la partie, toujours passé en premier argument) :
-     name, alias, rule (une phrase), rules (HTML <ul>…</ul><p>…</p>), glyph (contenu SVG, viewBox 0 0 48 48, blanc sur la couleur)
+     name, alias, rule (une phrase), rules (HTML <ul>…</ul><p>…</p>), glyph (contenu SVG, viewBox 0 0 48 48, blanc sur la couleur),
+     vignette (contenu SVG, viewBox 0 0 96 96, scène en couleurs de l'accueil et de la fiche ; identifiants de dégradés préfixés v-<jeu>-)
      fam : 'grilles' | 'cartes' | 'duel' | 'petits' | 'arcade' ; ord : rang dans la famille ; pal : forest basalt brick ochre plum sea slate moss
      levels : [[clé,libellé],…] (défaut : facile, moyen, difficile, expert) ; label(d) : taille affichée dans la fiche ; labelName (défaut 'Grille')
      noun : 'grille' | 'partie' (défaut : 'grille' si kind, sinon 'partie') ; versus : true pour un duel (victoires et défaites, pas de record de temps)
      score(S) → nombre : le record est alors le meilleur score, gagné ou perdu, au lieu du meilleur temps (facultatif)
-     art() : SVG d'illustration de la fiche (facultatif)
+     art() : SVG d'illustration de la fiche, pour un jeu sans vignette (facultatif)
      gen(d) → p : partie générée (objet JSON pur : tableaux ordinaires, jamais de tableau typé), ou null
      init(p,d) → champs ajoutés à S (défaut : m et notes de p.n×p.n cases, pen, notesMode, sel)
      kind : 'mark' (deux marques au doigt, glisser), 'digit' (pavé de chiffres, notes), 'cycle' (toucher fait tourner 0,1,2) ou absent (jeu libre)
@@ -35,6 +36,8 @@
      CT.sheet(html,cls), CT.closeSheet, CT.blocked(texte), CT.tb(act,icône,libellé), CT.gb(nom,icône,libellé,actif), CT.cs, CT.flash, CT.busy, CT.S,
      CT.digitPut(S,c[,v]), CT.markPut(S,c[,v]) (posent la solution, annulables, renvoient c), CT.wrongHint(S,cases,fix), CT.cellName(S,c),
      CT.rowCells(S,r), CT.colCells(S,k), CT.closeHint,
+     CT.cdRun(M,vals,rang) et CT.cdExplain(S,M,rang) (jeux à chiffres : résolution par déductions, sans essai ; voir « déductions à la main »),
+     CT.mkRun(K,rang,suite) et CT.mkExplain(S,K,suite) (même chose pour les jeux à marques),
      CT.board, CT.stage, CT.range, CT.shuffle, CT.pop, CT.fmt, CT.ic, CT.pic, CT.nb(n), CT.nbr(w,h), CT.regsOf, CT.colorRegions, CT.regConnected, CT.regSvg */
 (()=>{
 'use strict';
@@ -138,7 +141,36 @@ function regSvg(n,reg){
     if(k<n-1&&reg[c]!==reg[c+1]){const x=(k+1)*st-.5;d+=`M${x} ${r*st-1}V${(r+1)*st}`}
     if(r<n-1&&reg[c]!==reg[c+n]){const y=(r+1)*st-.5;d+=`M${k*st-1} ${y}H${(k+1)*st}`}
   }
-  return `<svg class="ov" viewBox="0 0 ${W} ${W}" aria-hidden="true"><path d="${d}" stroke="var(--rline)" stroke-width="2.6" stroke-linecap="square" fill="none"/></svg>`;
+  return `<svg class="ov" viewBox="0 0 ${W} ${W}" aria-hidden="true"><path d="${d}" stroke="#000" stroke-opacity=".2" stroke-width="3" transform="translate(0 1.4)" stroke-linecap="square" fill="none"/><path d="${d}" stroke="var(--rline)" stroke-width="2.6" stroke-linecap="square" fill="none"/></svg>`;
+}
+
+/* ---------- textures du décor : dessinées une fois, en transparence, posées par le CSS sur n'importe quelle couleur (--tx-*) ---------- */
+let texOk=false;
+function textures(){
+  if(texOk)return;texOk=true;
+  try{
+    /* bruit lissé périodique : gx × gy mailles sur une image w × h */
+    const noise=(w,h,gx,gy)=>{
+      const g=Array.from({length:gx*gy},Math.random),s=t=>t*t*(3-2*t),o=new Float32Array(w*h);
+      for(let y=0;y<h;y++){const fy=y/h*gy,j=fy|0,v=s(fy-j),j2=(j+1)%gy;for(let x=0;x<w;x++){const fx=x/w*gx,i=fx|0,u=s(fx-i),i2=(i+1)%gx;
+        o[y*w+x]=(g[j*gx+i]*(1-u)+g[j*gx+i2]*u)*(1-v)+(g[j2*gx+i]*(1-u)+g[j2*gx+i2]*u)*v}}
+      return o;
+    };
+    /* f(x,y,i) entre −1 (ombre) et 1 (lumière) */
+    const make=(name,w,h,f)=>{
+      const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),d=x.createImageData(w,h);
+      for(let i=0;i<w*h;i++){const v=f(i%w,i/w|0,i),k=v>0?255:0;d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=k;d.data[i*4+3]=Math.min(255,Math.abs(v)*255)}
+      x.putImageData(d,0,0);document.documentElement.style.setProperty('--tx-'+name,`url(${c.toDataURL()}) 0 0/${w/2}px ${h/2}px`);
+    };
+    const r=()=>Math.random()*2-1;
+    make('grain',160,160,()=>r()*.055);
+    const p1=noise(192,192,24,24),p2=noise(192,192,96,96);
+    make('papier',192,192,(x,y,i)=>(p1[i]-.5)*.05+(p2[i]-.5)*.07+r()*.02);
+    const f1=noise(192,192,64,64),f2=noise(192,192,12,12);
+    make('feutre',192,192,(x,y,i)=>(f1[i]-.5)*.16+(f2[i]-.5)*.05+r()*.07);
+    const w1=noise(512,256,4,64),w2=noise(512,256,8,128),w3=noise(512,256,3,6);
+    make('bois',512,256,(x,y,i)=>{const a=Math.sin((w3[i]*5+y*14/256)*Math.PI*2);return(w1[i]-.5)*.24+(w2[i]-.5)*.2+a*.035-(w2[i]>.86?.1:0)});
+  }catch(e){}
 }
 
 /* ---------- registre des jeux ---------- */
@@ -194,7 +226,7 @@ function newGame(g,d){
 }
 const app=root;
 function openGame(st){if(!GAMES[st.g])return;closeSheet();busy=false;$('#gen').hidden=true;S=st;showGame(st.g);enterGame()}
-function showGame(g){const G=GAMES[g];view='game';app.className=`pal-${G.pal||'forest'} gm-${g}`;app.dataset.g=g;home.hidden=true;game.hidden=false}
+function showGame(g){textures();const G=GAMES[g];view='game';app.className=`pal-${G.pal||'forest'} gm-${g}`;app.dataset.g=g;home.hidden=true;game.hidden=false}
 function enterGame(){closeHint();$('#gtitle').textContent=GAMES[S.g].name;renderTools();fit();resume();tick();const G=GAMES[S.g];if(G.resumed)G.resumed(S)}
 function goHome(){closeHint();pause();save();view='home';game.hidden=true;home.hidden=false;app.className='';delete app.dataset.g;renderHome()}
 function askNew(g,d){
@@ -345,6 +377,268 @@ function markPut(S,c,v){
   if(v===undefined){const G=GAMES[S.g];v=G.kind==='mark'?(S.p.sol[c]?1:2):S.p.sol[c]}
   pushHist([[c,S.m[c]]]);S.m[c]=v;
   return c;
+}
+
+/* ---------- déductions « à la main » sur des candidats (Tectonic, Sudoku, Calcudoku, Futoshiki) ----------
+   Modèle M : {N, units:[{c:cases, d:masque des chiffres à y placer, nm:nom, k:'r'|'c'|autre}], peers:[cases qui excluent un même chiffre],
+   init:[masque de départ], extra(cand,tier) → déduction propre au jeu ou null}. Bit d du masque = chiffre d possible.
+   Techniques, par rang : 1 case à un seul chiffre, chiffre à une seule place ; 2 chiffre enfermé, paire, règle propre au jeu ;
+   3 paire cachée, triplets ; 4 rectangle (X-Wing), pivot (XY-Wing). Jamais d'essai.
+   Le même moteur choisit les grilles (gen) et rédige l'aide : une grille acceptée se résout donc avec les seules pistes. */
+const bits=m=>{const o=[];for(let d=1;m>>d;d++)if(m>>d&1)o.push(d);return o};
+const one=m=>m&&!(m&(m-1));
+const low=m=>31-Math.clz32(m);
+function cdStart(M,vals){
+  const cand=new Int32Array(M.N),done=new Uint8Array(M.N);
+  for(let c=0;c<M.N;c++){cand[c]=vals[c]?1<<vals[c]:M.init[c];if(vals[c])done[c]=1}
+  for(let c=0;c<M.N;c++)if(done[c])for(const x of M.peers[c])if(!done[x])cand[x]&=~cand[c];
+  return{cand,done};
+}
+function cdPlace(M,st,c,d){st.cand[c]=1<<d;st.done[c]=1;for(const x of M.peers[c])if(!st.done[x])st.cand[x]&=~(1<<d)}
+function cdSets(M){ /* voisinages en ensembles, calculés une fois par modèle */
+  if(!M.ps)M.ps=M.peers.map(a=>new Set(a));
+  return M.ps;
+}
+/* prochaine déduction ; need : candidats dont l'absence est utilisée, rem : candidats retirés ; elim : passer outre les cases déjà remplissables */
+function cdNext(M,st,max,elim){
+  const {cand,done}=st,N=M.N,U=M.units;
+  for(let c=0;c<N;c++)if(!cand[c])return{bad:true};
+  for(const u of U){
+    let once=0,twice=0,dn=0;
+    for(const c of u.c){if(done[c]){dn|=cand[c];continue}twice|=once&cand[c];once|=cand[c]}
+    if(u.d&~(once|dn))return{bad:true};
+    const h=once&~twice&~dn&u.d;
+    if(h&&!elim){const b=h&-h,c=u.c.find(x=>!done[x]&&cand[x]&b);return{t:1,kind:'place',c,d:low(b),u,need:u.c.filter(x=>x!==c&&!done[x]).map(x=>[x,b])}}
+  }
+  if(!elim)for(let c=0;c<N;c++)if(!done[c]&&one(cand[c]))return{t:1,kind:'seul',c,d:low(cand[c]),need:[[c,~cand[c]]]};
+  if(max<2)return null;
+  const ps=cdSets(M);
+  /* retire le masque m des cases qui voient toutes les cases P */
+  const seen=(P,m)=>{const o=[];for(const x of M.peers[P[0]])if(!done[x]&&cand[x]&m&&!P.includes(x)&&P.every(p=>ps[p].has(x)))o.push([x,cand[x]&m]);return o};
+  if(M.extra){const e=M.extra(cand,done,2);if(e)return e}
+  /* chiffre enfermé */
+  for(const u of U){
+    let dn=0;for(const c of u.c)if(done[c])dn|=cand[c];
+    for(const d of bits(u.d&~dn)){
+      const b=1<<d,P=u.c.filter(c=>cand[c]&b);if(P.length>4)continue;
+      const rem=seen(P,b).filter(([x])=>!u.c.includes(x));
+      if(rem.length)return{t:2,kind:'enferme',d,u,P,rem,need:u.c.filter(x=>!P.includes(x)&&!done[x]).map(x=>[x,b])};
+    }
+  }
+  /* paire : deux cases qui se voient et n'ont que les deux mêmes chiffres */
+  const two=[];for(let c=0;c<N;c++)if(!done[c]&&pop(cand[c])===2)two.push(c);
+  for(const a of two)for(const b of two){
+    if(b<=a||cand[a]!==cand[b]||!ps[a].has(b))continue;
+    const rem=seen([a,b],cand[a]);
+    if(rem.length)return{t:2,kind:'paire',m:cand[a],P:[a,b],rem,need:[[a,~cand[a]],[b,~cand[a]]]};
+  }
+  if(max<3)return null;
+  if(M.extra){const e=M.extra(cand,done,3);if(e)return e}
+  for(const u of U){
+    const fr=u.c.filter(c=>!done[c]);let left=u.d;for(const c of u.c)if(done[c])left&=~cand[c];
+    if(fr.length<4)continue;
+    const ds=bits(left),where=ds.map(d=>fr.filter(c=>cand[c]&(1<<d)));
+    /* paire cachée */
+    for(let i=0;i<ds.length;i++)for(let j=i+1;j<ds.length;j++){
+      const P=[...new Set([...where[i],...where[j]])];if(P.length!==2)continue;
+      const m=(1<<ds[i])|(1<<ds[j]),rem=P.filter(c=>cand[c]&~m).map(c=>[c,cand[c]&~m]);
+      if(rem.length)return{t:3,kind:'cachee',m,u,P,rem,need:fr.filter(c=>!P.includes(c)).map(c=>[c,m])};
+    }
+    /* triplet : trois cases de l'unité pour trois chiffres */
+    const T=fr.filter(c=>pop(cand[c])<=3);
+    for(let i=0;i<T.length;i++)for(let j=i+1;j<T.length;j++)for(let k=j+1;k<T.length;k++){
+      const P=[T[i],T[j],T[k]],m=cand[P[0]]|cand[P[1]]|cand[P[2]];if(pop(m)!==3)continue;
+      const rem=seen(P,m);
+      if(rem.length)return{t:3,kind:'triplet',m,u,P,rem,need:P.map(c=>[c,~m])};
+    }
+    if(fr.length>=6)for(let i=0;i<ds.length;i++)for(let j=i+1;j<ds.length;j++)for(let k=j+1;k<ds.length;k++){
+      const P=[...new Set([...where[i],...where[j],...where[k]])];if(P.length!==3)continue;
+      const m=(1<<ds[i])|(1<<ds[j])|(1<<ds[k]),rem=P.filter(c=>cand[c]&~m).map(c=>[c,cand[c]&~m]);
+      if(rem.length)return{t:3,kind:'cache3',m,u,P,rem,need:fr.filter(c=>!P.includes(c)).map(c=>[c,m])};
+    }
+  }
+  if(max<4)return null;
+  /* rectangle : dans deux lignes, un chiffre n'a que les deux mêmes colonnes (et l'inverse) */
+  for(const [ka,kb] of [['r','c'],['c','r']]){
+    const A=U.filter(u=>u.k===ka),B=U.filter(u=>u.k===kb);if(!A.length||!B.length)continue;
+    for(let d=1;d<=9;d++){
+      const b=1<<d,L=[];
+      A.forEach((u,i)=>{const j=[];u.c.forEach((c,q)=>{if(cand[c]&b)j.push(q)});if(j.length===2&&!u.c.some(c=>done[c]&&cand[c]===b))L.push([i,j])});
+      for(let x=0;x<L.length;x++)for(let y=x+1;y<L.length;y++){
+        const [i1,j1]=L[x],[i2,j2]=L[y];if(j1[0]!==j2[0]||j1[1]!==j2[1])continue;
+        const P=[A[i1].c[j1[0]],A[i1].c[j1[1]],A[i2].c[j1[0]],A[i2].c[j1[1]]],rem=[];
+        for(const j of j1)for(const c of B[j].c)if(!P.includes(c)&&!done[c]&&cand[c]&b)rem.push([c,b]);
+        if(rem.length)return{t:4,kind:'rectangle',d,P,ua:[A[i1],A[i2]],ub:[B[j1[0]],B[j1[1]]],rem,need:[...A[i1].c,...A[i2].c].filter(c=>!P.includes(c)&&!done[c]).map(c=>[c,b])};
+      }
+    }
+  }
+  /* pivot : une case xy voit une case xz et une case yz ; ce qui voit les deux dernières n'est pas z */
+  for(const p of two)for(const a of two){
+    if(a===p||!ps[p].has(a)||pop(cand[p]&cand[a])!==1)continue;
+    for(const q of two){
+      if(q<=a||q===p||!ps[p].has(q))continue;
+      const z=cand[a]&cand[q];if(!one(z)||z&cand[p]||(cand[a]|cand[q])!==(cand[p]|z)||cand[a]===cand[q])continue;
+      const rem=seen([a,q],z).filter(([x])=>x!==p);
+      if(rem.length)return{t:4,kind:'pivot',P:[p,a,q],m:cand[p],d:low(z),rem,need:[p,a,q].map(c=>[c,~cand[c]])};
+    }
+  }
+  return null;
+}
+/* résolution complète : ok, plus haut rang utilisé, nombre de déductions de rang ≥ 2 */
+function cdRun(M,vals,max){
+  const st=cdStart(M,vals);let t=1,hard=0;
+  for(let k=0;k<4000;k++){
+    let left=false;for(let c=0;c<M.N;c++)if(!st.done[c]){left=true;break}
+    if(!left)return{ok:true,t,hard};
+    const e=cdNext(M,st,max);if(!e||e.bad)return{ok:false,t,hard,st};
+    if(e.t>t)t=e.t;
+    if(e.rem){hard++;for(const [c,m] of e.rem)st.cand[c]&=~m}else cdPlace(M,st,e.c,e.d);
+  }
+  return{ok:false,t,hard,st};
+}
+/* toutes les cases qui se remplissent sans autre élimination */
+function cdPuts(M,st){
+  const {cand,done}=st,o=[];
+  for(let c=0;c<M.N;c++)if(!done[c]&&one(cand[c]))o.push({t:1,kind:'seul',c,d:low(cand[c]),need:[[c,~cand[c]]]});
+  for(const u of M.units){
+    let once=0,twice=0,dn=0;
+    for(const c of u.c){if(done[c]){dn|=cand[c];continue}twice|=once&cand[c];once|=cand[c]}
+    for(const d of bits(once&~twice&~dn&u.d)){const b=1<<d,c=u.c.find(x=>!done[x]&&cand[x]&b);o.push({t:1,kind:'place',c,d,u,need:u.c.filter(x=>x!==c&&!done[x]).map(x=>[x,b])})}
+  }
+  return o;
+}
+/* case à remplir qui demande le moins d'éliminations, avec les seules éliminations qui y mènent ; null si le moteur est bloqué */
+function cdChain(M,vals,max){
+  const st=cdStart(M,vals),el=[],e0=cdNext(M,st,1);
+  if(e0)return e0.bad?null:{put:e0,keep:[]};
+  let best=null;const tried=new Set();
+  for(let k=0;k<150&&max>1;k++){
+    const e=cdNext(M,st,max,true);if(!e||e.bad)break;
+    el.push(e);for(const [c,m] of e.rem)st.cand[c]&=~m;
+    for(const p of cdPuts(M,st)){
+      const id=p.c*20+p.d;if(tried.has(id+'/'+p.kind+(p.u?p.u.nm:'')))continue;tried.add(id+'/'+p.kind+(p.u?p.u.nm:''));
+      const want=new Map(),ask=need=>{for(const [c,m] of need)want.set(c,(want.get(c)||0)|m)},keep=[];
+      ask(p.need);
+      for(let i=el.length-1;i>=0&&(!best||keep.length<best.keep.length);i--)if(el[i].rem.some(([c,m])=>(want.get(c)||0)&m)){keep.unshift(el[i]);ask(el[i].need)}
+      if(!best||keep.length<best.keep.length)best={put:p,keep};
+    }
+    if(best&&best.keep.length<=2)break;
+  }
+  return best;
+}
+/* première case qui demanderait plus de cap éliminations d'affilée (à donner d'office) ; null si la grille reste digeste */
+function cdHeavy(M,vals,max,cap){
+  const v=Array.from(vals);
+  for(let k=0;k<=M.N;k++){
+    const st=cdStart(M,v);let e;
+    while((e=cdNext(M,st,1))&&!e.bad)cdPlace(M,st,e.c,e.d);
+    for(let c=0;c<M.N;c++)if(st.done[c])v[c]=low(st.cand[c]);
+    if(v.every(Boolean))return null;
+    const r=cdChain(M,v,max);if(!r)return{c:v.findIndex(x=>!x)};
+    if(r.keep.length>cap)return r.put;
+    v[r.put.c]=r.put.d;
+  }
+  return null;
+}
+const listFr=(a,et='et')=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+` ${et} `+a[a.length-1];
+function cdText(M,e){
+  const T=e.rem.map(x=>x[0]),n=T.length,cer=n>1?'des cases cerclées':'de la case cerclée',D=e.d?`<b>${e.d}</b>`:'',L=e.m?`<b>${listFr(bits(e.m))}</b>`:'';
+  const com=P=>M.units.find(u=>u!==e.u&&P.every(c=>u.c.includes(c))&&T.every(c=>u.c.includes(c)));
+  switch(e.kind){
+    case 'enferme':{const v=com(e.P);return{text:`Dans ${e.u.nm}, le ${D} ne peut aller que dans les cases teintées. ${v?`Elles sont toutes dans ${v.nm}`:`${n>1?'Les cases cerclées les voient':'La case cerclée les voit'} toutes`} : barrez le ${e.d} ${cer}.`,zone:e.P,focus:T}}
+    case 'paire':return{text:`Les deux cases teintées n’acceptent que ${L} : elles se partagent ces deux chiffres. Barrez-les ${cer}, qui ${n>1?'les voient':'les voit'} toutes les deux.`,zone:e.P,focus:T};
+    case 'cachee':return{text:`Dans ${e.u.nm}, les chiffres ${L} ne tiennent que dans les deux cases cerclées : elles sont prises par eux. Barrez-y tout le reste.`,zone:e.u.c,focus:e.P};
+    case 'triplet':return{text:`Dans ${e.u.nm}, les trois cases teintées n’acceptent que ${L} : elles se partagent ces trois chiffres. Barrez-les ${cer}.`,zone:e.P,focus:T};
+    case 'cache3':return{text:`Dans ${e.u.nm}, les chiffres ${L} ne tiennent que dans les trois cases cerclées. Barrez-y tout le reste.`,zone:e.u.c,focus:e.P};
+    case 'rectangle':return{text:`Dans ${e.ua[0].nm} et dans ${e.ua[1].nm}, le ${D} n’a que les deux places teintées, face à face. Il occupe donc deux coins opposés du rectangle : barrez-le ailleurs dans ${e.ub[0].nm} et dans ${e.ub[1].nm}.`,zone:e.P,focus:T};
+    case 'pivot':return{text:`Prenez la case qui n’accepte que ${L} parmi les trois teintées. Qu’elle vaille l’un ou l’autre, une des deux autres vaudra <b>${e.d}</b>. Barrez le ${e.d} ${cer}, qui ${n>1?'voient':'voit'} ces deux-là.`,zone:e.P,focus:T};
+    default:return M.say(e);
+  }
+}
+/* aide graduée issue du moteur : une étape par élimination utile, puis la case à remplir ; null si la grille n'y suffit pas */
+function cdExplain(S,M,max=4){
+  const r=cdChain(M,digVals(S),max);if(!r)return null;
+  const {put,keep}=r,{c,d,u}=put,steps=[];
+  if(keep.length)steps.push({text:`Notez les chiffres possibles (mode Notes). ${keep.length>1?`${keep.length} déductions mènent`:'Une déduction mène'} à une nouvelle case : commencez par cette zone.`,zone:keep[0].u?keep[0].u.c:keep[0].P||[]});
+  for(const e of keep)steps.push(cdText(M,e));
+  steps.push(put.kind==='place'?{text:`Dans ${u.nm}, le <b>${d}</b> n’a plus qu’une place possible : la case cerclée.`,zone:u.c,focus:[c]}
+    :{text:`La case cerclée n’a plus qu’un chiffre possible : le <b>${d}</b>.`,zone:[...M.peers[c]],focus:[c]});
+  return{steps,apply:S=>digitPut(S,c,d),kind:keep.length?keep.map(e=>e.kind).join('+'):put.kind};
+}
+
+/* ---------- déductions « à la main » pour les jeux à marques ----------
+   Un jeu fournit K = {N, free(c), vals:[1,2], nom:{1:'une tente',2:'de l’herbe'}, ded(m,t) → {t,cells,v,p,zone} (règle directe de rang ≤ t ; p : phrase),
+   non(m) → {p,zone} ou null (impossibilité visible d'un coup d'œil), fini(m),
+   ombre(m,c,v) → cases que la marque v posée en c exclut aussitôt (facultatif : cases autour d'une étoile, reste d'une ligne complète)}.
+   Quand aucune règle directe ne s'applique :
+   1. élimination directe (rang 2) : la marque, avec son ombre, enfreint aussitôt une règle ; rien à supposer ni à suivre ;
+   2. hypothèse (rang 4) : il faut suivre une à `suite` conséquences pour voir l'impossibilité. UNE SEULE par grille, et seulement en expert.
+   Même moteur pour choisir les grilles et pour l'aide : une grille acceptée se finit avec les seules pistes. */
+const mkPut=(K,m,c,v)=>{const w=m.slice();w[c]=v;if(K.ombre)for(const x of K.ombre(w,c,v))if(!w[x])w[x]=3-v;return w};
+function mkLook(K,m){
+  const skip=K.skip?K.skip(m):null; /* cases dont la marque n'apprendrait rien */
+  for(let c=0;c<K.N;c++){
+    if(m[c]||!K.free(c)||(skip&&skip(c)))continue;
+    for(const v of K.vals){const r=K.non(mkPut(K,m,c,v));if(r)return{t:2,look:true,c,cells:[c],v:3-v,no:v,tr:[],r}}
+  }
+  return null;
+}
+/* hypothèses possibles, de la plus courte à la plus longue */
+function mkHyps(K,m,suite){
+  const skip=K.skip?K.skip(m):null,o=[];
+  for(let c=0;c<K.N;c++){
+    if(m[c]||!K.free(c)||(skip&&skip(c)))continue;
+    for(const v of K.vals){
+      const w=mkPut(K,m,c,v),tr=[];
+      while(tr.length<suite){
+        const d=K.ded(w,1);if(!d)break;
+        for(const x of d.cells)w[x]=d.v;tr.push(d);
+        const r=K.non(w);if(r){o.push({t:4,look:true,hyp:true,c,cells:[c],v:3-v,no:v,tr,r});break}
+      }
+    }
+  }
+  return o.sort((a,b)=>a.tr.length-b.tr.length);
+}
+/* l'hypothèse qui permet ensuite de finir sans en refaire une ; à défaut (partie mal engagée), la plus utile */
+function mkBest(K,m,max,suite){
+  let best=null,bn=-1;
+  for(const e of mkHyps(K,m,suite)){
+    const w=m.slice();w[e.c]=e.v;const r=mkRun(K,max,0,w);
+    if(r.ok)return{e,r};
+    const n=r.m.reduce((s,v)=>s+(v?1:0),0);if(n>bn){bn=n;best={e,r}}
+  }
+  return best;
+}
+/* résolution complète depuis m (grille vide par défaut) : t, plus haut rang utilisé (4 : une hypothèse) ; suite = 0 : sans hypothèse */
+function mkRun(K,max,suite=0,m0){
+  const m=m0?m0.slice():new Array(K.N).fill(0);let t=1,look=0;
+  for(let k=0;k<K.N*2;k++){
+    if(K.fini(m))return{ok:!K.non(m),m,t,look};
+    const e=K.ded(m,max)||(max>1?mkLook(K,m):null);
+    if(!e){
+      const b=suite?mkBest(K,m,max,suite):null;
+      return b?{ok:b.r.ok,m:b.r.m,t:4,look:look+1+b.r.look}:{ok:false,m,t,look};
+    }
+    if(e.t>t)t=e.t;if(e.look)look++;
+    for(const x of e.cells)m[x]=e.v;
+  }
+  return{ok:false,m,t,look};
+}
+function mkExplain(S,K,suite=4){
+  const m=S.m.map((v,c)=>K.free(c)?v:0);let e=K.ded(m,9)||mkLook(K,m);
+  if(!e){const b=mkBest(K,m,9,suite);e=b&&b.e}
+  if(!e)return null;
+  const apply=S=>{const g=e.cells.filter(c=>S.m[c]!==e.v);if(!g.length)return -1;pushHist(g.map(c=>[c,S.m[c]]));for(const c of g)S.m[c]=e.v;return g[0]};
+  const up=s=>s.charAt(0).toUpperCase()+s.slice(1);
+  if(!e.look)return{steps:[{text:'Une règle s’applique dans la zone teintée. Que peut-on en conclure ?',zone:e.zone||[]},{text:up(e.p)+'.',zone:e.zone||[],focus:e.cells}],apply,kind:'direct'+e.t};
+  const near=[...new Set([e.c,...K.near(e.c)])],omb=K.ombre&&K.dit&&K.dit[e.no]&&mkPut(K,m,e.c,e.no).some((v,c)=>v&&!m[c]&&c!==e.c)?` (${K.dit[e.no]})`:'';
+  if(!e.hyp)return{steps:[{text:'Regardez la zone teintée. Pour une de ses cases, l’une des deux marques est exclue d’office.',zone:near},
+    {text:`La case cerclée peut-elle recevoir ${K.nom[e.no]} ? Regardez ce que cela laisserait aux règles voisines.`,zone:near,focus:[e.c]},
+    {text:`Avec ${K.nom[e.no]} ici${omb}, ${e.r.p}. La case reçoit donc ${K.nom[e.v]}.`,zone:e.r.zone||[],focus:[e.c]}],apply,kind:'regard'};
+  const seq=e.tr.map(d=>d.p);
+  return{steps:[{text:'Les règles directes ne suffisent plus : c’est l’endroit de faire une hypothèse, la seule dont cette grille ait besoin. Cherchez dans la zone teintée.',zone:near},
+    {text:`Supposez ${K.nom[e.no]} dans la case cerclée${omb} et suivez les conséquences : ${seq[0]}…`,zone:near,focus:[e.c]},
+    {text:`Avec ${K.nom[e.no]} ici, ${seq.join(' ; puis ')} ; et ${e.r.p}. C’est impossible : la case reçoit donc ${K.nom[e.v]}.`,zone:e.r.zone||[],focus:[e.c,...new Set(e.tr.flatMap(d=>d.cells))]}],apply,kind:'hypothese'};
 }
 
 /* ---------- commun ---------- */
@@ -532,7 +826,7 @@ function blocked(text){
 function fiche(g){
   const G=GAMES[g];if(!G)return;
   const d=pref(g),lv=levels(G),key=g+'-'+d,cur=db.cur[g],best=G.score?db.hi[key]:db.best[key],wins=db.wins[key]||0;
-  let art='';try{art=G.art?G.art():''}catch(e){art=''}
+  let art='';if(G.vignette)art=`${vign(G,' preserveAspectRatio="xMidYMid slice"')}<span class="fvg">${vign(G)}</span>`;else try{art=G.art?G.art():''}catch(e){art=''}
   if(!art)art=`<svg class="fglyph" viewBox="0 0 48 48" aria-hidden="true">${G.glyph||''}</svg>`;
   const nn=noun(G);
   const stat=G.versus
@@ -548,6 +842,8 @@ function fiche(g){
 }
 
 /* ---------- accueil ---------- */
+/* vignette d'accueil (scène pleine tuile, 96 × 96) ; à défaut, le pictogramme blanc */
+const vign=(G,x='')=>G.vignette?`<svg class="vg" viewBox="0 0 96 96" aria-hidden="true"${x}>${G.vignette}</svg>`:`<svg viewBox="0 0 48 48" aria-hidden="true"${x}>${G.glyph||''}</svg>`;
 function tileHtml(G){
   const g=G.id,cur=db.cur[g],d=pref(g),key=g+'-'+d,going=cur&&!cur.done;
   let s;
@@ -555,7 +851,7 @@ function tileHtml(G){
   else if(G.versus){const w=db.wins[key]||0;s=w?`${w} victoire${w>1?'s':''} · ${LL(G,d)}`:(G.alias||LL(G,d))}
   else if(G.score)s=db.hi[key]?`Record ${nf(db.hi[key])} · ${LL(G,d)}`:(G.alias||LL(G,d));
   else s=db.best[key]?`Record ${fmt(db.best[key])} · ${LL(G,d)}`:(G.alias||LL(G,d));
-  return `<button class="tile pal-${G.pal||'forest'}" data-act="open" data-g="${g}"><span class="tart"><svg viewBox="0 0 48 48" aria-hidden="true">${G.glyph||''}</svg>${going?'<i class="tdot"></i>':''}</span><span class="tname">${G.name}</span><span class="tsub">${s}</span></button>`;
+  return `<button class="tile pal-${G.pal||'forest'}" data-act="open" data-g="${g}"><span class="tart">${vign(G)}${going?'<i class="tdot"></i>':''}</span><span class="tname">${G.name}</span><span class="tsub">${s}</span></button>`;
 }
 function renderHome(){
   const tot=Object.values(db.wins).reduce((a,b)=>a+b,0),all=Object.values(GAMES);
@@ -657,7 +953,7 @@ setInterval(tick,500);
 Object.assign(CT,{$,range,shuffle,pop,fmt,ic,pic,DIFFS,css,sprite,nb,nbr,regsOf,colorRegions,regConnected,regSvg,
   board,stage,tools,sub,render,tools:renderTools,save,check,end,snap,pushHist,capture,cellAt,
   sheet:openSheet,closeSheet,blocked,tb,gb,markHint,digitHint,digitWon,renderDigits,digVals,digitSet,LL,levels,GAMES,
-  digitPut,markPut,wrongHint,cellName,rowCells,colCells,closeHint});
+  digitPut,markPut,wrongHint,mkRun,mkExplain,cdRun,cdHeavy,cdExplain,cdBits:bits,cellName,rowCells,colCells,closeHint});
 CT.toolsEl=tools;
 Object.defineProperty(CT,'S',{get:()=>S});
 Object.defineProperty(CT,'cs',{get:()=>CS,set:v=>{CS=v}});

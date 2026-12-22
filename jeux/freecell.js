@@ -13,20 +13,24 @@ const SN=['pique','cœur','trèfle','carreau'];
 const SUITS=`<symbol id="cs-0" viewBox="0 0 24 24"><path d="M12 2C9 6.5 3 9.5 3 14.2a4.6 4.6 0 0 0 7.8 3.2L9.3 22h5.4l-1.5-4.6A4.6 4.6 0 0 0 21 14.2C21 9.5 15 6.5 12 2z"/></symbol>
 <symbol id="cs-1" viewBox="0 0 24 24"><path d="M12 21.5C6 16.5 2.5 13 2.5 8.6A5 5 0 0 1 12 6a5 5 0 0 1 9.5 2.6c0 4.4-3.5 7.9-9.5 12.9z"/></symbol>
 <symbol id="cs-2" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4.6"/><circle cx="6.9" cy="14.2" r="4.6"/><circle cx="17.1" cy="14.2" r="4.6"/><circle cx="12" cy="12.4" r="2.8"/><path d="M12 12l-2.4 10h4.8z"/></symbol>
-<symbol id="cs-3" viewBox="0 0 24 24"><path d="M12 1.8 20 12l-8 10.2L4 12z"/></symbol>`;
-const cardCss=P=>`.${P}{position:relative;border-radius:14px;background:color-mix(in srgb,var(--acc) 15%,var(--bg));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 22%,transparent)}
+<symbol id="cs-3" viewBox="0 0 24 24"><path d="M12 1.8 20 12l-8 10.2L4 12z"/></symbol>
+<symbol id="cs-10" viewBox="0 0 48 40"><path d="M9 27c0-9 6-15 15-15s15 6 15 15z" fill="currentColor"/><path d="M12 25c1-6 5-10 11-10" stroke="#fff" stroke-opacity=".5" stroke-width="2" fill="none" stroke-linecap="round"/><rect x="6" y="26" width="36" height="6.5" rx="3.2" fill="#dca535"/><path d="M33 16C34 7 40 3 45 3c0 7-4 13-11 15z" fill="#dca535"/><path d="M34 17c2-6 5-10 9-12" stroke="#8a5a0c" stroke-width="1.2" fill="none"/></symbol>
+<symbol id="cs-11" viewBox="0 0 48 40"><path d="M5 31C6 20 13 13 24 13s18 7 19 18l-6 1c-1-8-6-12-13-12s-12 4-13 12z" fill="#dca535"/><path d="M24 2l3.5 6.5L24 15l-3.5-6.5z" fill="currentColor"/><circle cx="12" cy="17" r="3.2" fill="currentColor"/><circle cx="36" cy="17" r="3.2" fill="currentColor"/><circle cx="6.5" cy="27" r="2.3" fill="currentColor"/><circle cx="41.5" cy="27" r="2.3" fill="currentColor"/><circle cx="24" cy="26" r="3" fill="currentColor"/></symbol>
+<symbol id="cs-12" viewBox="0 0 48 40"><path d="M6 10l9 8 9-14 9 14 9-8-4 20H10z" fill="#dca535"/><path d="M6 10l9 8 9-14v26H10z" fill="#f4cd6c"/><rect x="10" y="30.5" width="28" height="5" rx="1.5" fill="currentColor"/><circle cx="6" cy="9" r="2.6" fill="currentColor"/><circle cx="42" cy="9" r="2.6" fill="currentColor"/><circle cx="24" cy="4" r="3" fill="currentColor"/><circle cx="24" cy="23" r="3" fill="currentColor"/></symbol>`;
+const cardCss=P=>`.${P}{position:relative}
 .${P} .cd,.${P} .sl{position:absolute;width:var(--cw);height:var(--ch);border-radius:calc(var(--cw)*.12)}
-.${P} .cd{background:light-dark(#fffefa,#e9e5dc);color:#1d2024;overflow:hidden;box-shadow:0 0 0 1px light-dark(rgba(25,35,30,.22),rgba(0,0,0,.6)),0 1px 3px rgba(0,0,0,.18)}
-.${P} .rd{color:#c4232d}
+.${P} .cd{background:linear-gradient(155deg,#fffffb,#f6f1e2 70%,#e9e1cc);color:#1d2024;overflow:hidden;box-shadow:0 0 0 .8px rgba(20,25,20,.5),0 2px 5px rgba(0,0,0,.38)}
+.${P} .rd{color:#c8202b}
 .${P} .ix{position:absolute;left:calc(var(--cw)*.06);top:calc(var(--cw)*.05);display:flex;align-items:center;gap:calc(var(--cw)*.02);font:600 calc(var(--cw)*.34)/1 Outfit,system-ui,sans-serif;letter-spacing:-.04em;pointer-events:none}
 .${P} .ix b{font-weight:600}
 .${P} .ix .dx{font-size:.86em;letter-spacing:-.1em;margin-right:.08em}
 .${P} .ix svg{width:calc(var(--cw)*.25);height:calc(var(--cw)*.25);fill:currentColor;flex:none}
 .${P} .pp{position:absolute;left:calc(var(--cw)*.2);top:calc(var(--ch)*.4);width:calc(var(--cw)*.6);height:calc(var(--cw)*.6);fill:currentColor;pointer-events:none}
-.${P} .fg .pp{left:calc(var(--cw)*.3);top:calc(var(--ch)*.5);width:calc(var(--cw)*.4);height:calc(var(--cw)*.4)}
-.${P} .fg::after{content:"";position:absolute;left:14%;right:14%;top:38%;bottom:7%;border:1.5px solid currentColor;border-radius:calc(var(--cw)*.08);opacity:.4;pointer-events:none}
-.${P} .sl{border:1.5px dashed color-mix(in srgb,var(--ink) 26%,transparent);display:grid;place-items:center;color:color-mix(in srgb,var(--ink) 24%,transparent)}
-.${P} .sl.cell{border-style:solid;background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.${P} .fg .pp{left:calc(var(--cw)*.35);top:auto;bottom:calc(var(--cw)*.1);width:calc(var(--cw)*.3);height:calc(var(--cw)*.3)}
+.${P} .fg .co{position:absolute;left:14%;width:72%;top:33%;height:calc(var(--cw)*.6);pointer-events:none}
+.${P} .fg::after{content:"";position:absolute;left:9%;right:9%;top:31%;bottom:4%;border:1.2px solid #c69a3a;border-radius:calc(var(--cw)*.07);background:linear-gradient(160deg,rgba(255,214,110,.32),rgba(214,150,40,.12));pointer-events:none}
+.${P} .sl{background:rgba(0,0,0,.16);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.24),inset 0 3px 8px rgba(0,0,0,.25);display:grid;place-items:center;color:rgba(255,255,255,.34)}
+.${P} .sl.cell{background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1.5px rgba(255,226,150,.55),inset 0 3px 8px rgba(0,0,0,.25)}
 .${P} .sl svg{width:44%;height:44%;fill:currentColor;pointer-events:none}
 #board.${P} .cd.ct-hz{box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--hint) 24%,transparent),0 0 0 1px rgba(0,0,0,.3)!important}
 #board.${P} .cd.ct-hc{box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--hint) 34%,transparent),0 0 0 2.5px var(--hint)!important}
@@ -240,7 +244,7 @@ const cls=key=>NO&&NO===key?' no':'';
 const pos=(x,y)=>`left:${Math.round(x)}px;top:${Math.round(y)}px`;
 function face(c,x,y,attr,key){
   const s=c/13|0,r=c%13;
-  return `<div class="cd ${s&1?'rd':'nr'}${r>9?' fg':''}${cls(key)}" ${attr} data-q="${key}" style="${pos(x,y)}"><span class="ix">${r===9?'<b class="dx">10</b>':`<b>${RK[r]}</b>`}<svg aria-hidden="true"><use href="#cs-${s}"/></svg></span><svg class="pp" aria-hidden="true"><use href="#cs-${s}"/></svg></div>`;
+  return `<div class="cd ${s&1?'rd':'nr'}${r>9?' fg':''}${cls(key)}" ${attr} data-q="${key}" style="${pos(x,y)}"><span class="ix">${r===9?'<b class="dx">10</b>':`<b>${RK[r]}</b>`}<svg aria-hidden="true"><use href="#cs-${s}"/></svg></span>${r>9?`<svg class="co" aria-hidden="true"><use href="#cs-${r}"/></svg>`:''}<svg class="pp" aria-hidden="true"><use href="#cs-${s}"/></svg></div>`;
 }
 const slot=(x,y,attr,key,inner='',extra='')=>`<div class="sl${extra}${cls(key)}" ${attr} data-q="${key}" style="${pos(x,y)}">${inner}</div>`;
 function render(S){
@@ -281,15 +285,62 @@ function down(S,e){
   if(!S.done)blockCheck(S);
 }
 
+/* ---------- donnes gagnables ----------
+   Recherche guidée : la position la plus avancée d'abord. Une donne est retenue si une solution se trouve vite (peu de positions examinées),
+   signe qu'elle ne tient pas à un seul enchaînement caché. */
+function quickWin(deck,nc,maxPos){
+  const t=range(8).map(()=>[]);deck.forEach((c,i)=>t[i%8].push(c));
+  const st0={c:new Array(nc).fill(-1),f:[0,0,0,0],t,mv:0};autoPlay(st0);
+  const key=s=>s.c.slice().sort((a,b)=>a-b).join()+'/'+s.t.map(c=>c.join()).sort().join('|');
+  const cost=s=>{
+    let v=(52-doneCount(s))*4+(nc-freeC(s))*3-emptyT(s)*4;
+    for(const col of s.t){for(let i=0;i<col.length;i++){if(col[i]%13===s.f[col[i]/13|0])v+=(col.length-1-i)*3;if(i&&!onto(col[i],col[i-1])&&col.slice(0,i).some(x=>x%13<col[i]%13))v+=2}}
+    return v;
+  };
+  const Q=new Map(),seen=new Set([key(st0)]);let lo=cost(st0);
+  const add=(s,v)=>{const b=Q.get(v);if(b)b.push(s);else Q.set(v,[s]);if(v<lo)lo=v};
+  add(st0,lo);
+  for(let k=0;k<maxPos;k++){
+    let b;while(!(b=Q.get(lo))||!b.length){Q.delete(lo);if(!Q.size)return 0;lo=Math.min(...Q.keys())}
+    const s=b.pop();if(doneCount(s)===52)return k+1;
+    const M=[];
+    s.t.forEach((col,k)=>{
+      if(!col.length)return;const j=col.length-1;
+      if(canF(s,col[j]))M.push({fz:'T',fk:k,fj:j,tz:'F'});
+      let em=false;for(const m of colMoves(s,k,0)){if(m.empty){if(em)continue;em=true}M.push({fz:'T',fk:k,fj:m.s,tz:'T',tk:m.j})}
+      const ci=s.c.indexOf(-1);if(ci>=0)M.push({fz:'T',fk:k,fj:j,tz:'C',tk:ci});
+    });
+    s.c.forEach((c,i)=>{
+      if(c<0)return;if(canF(s,c))M.push({fz:'C',fk:i,tz:'F'});
+      let em=false;s.t.forEach((d,j)=>{if(d.length?onto(c,top(d)):!em){if(!d.length)em=true;M.push({fz:'C',fk:i,tz:'T',tk:j})}});
+    });
+    for(const m of M){
+      const w={c:s.c.slice(),f:s.f.slice(),t:s.t.map(c=>c.slice()),mv:0};put(w,m,take(w,m));autoPlay(w);
+      const q=key(w);if(seen.has(q))continue;seen.add(q);add(w,cost(w));
+    }
+  }
+  return 0;
+}
+function goodDeal(nc){
+  const t0=Date.now();
+  for(let at=0;at<400;at++){
+    const deck=shuffle(range(52));
+    if(quickWin(deck,nc,Date.now()-t0<3000?2500:8000))return deck;
+    if(Date.now()-t0>9000)break;
+  }
+  return null;
+}
+
 const spec={
   name:'FreeCell',alias:'Quatre cellules',fam:'cartes',ord:2,pal:'sea',noun:'partie',
   levels:[['c4','4 cellules'],['c3','3 cellules']],
   rule:'Toutes les cartes sont visibles : montez-les sur les fondations en vous aidant des cellules libres.',
-  rules:`<ul><li>Les 52 cartes sont réparties face visible en huit colonnes.</li><li>Dans les colonnes, une carte se pose sur une carte de rang immédiatement supérieur et de l’autre couleur (un 6 rouge sur un 7 noir). N’importe quelle carte peut occuper une colonne vide.</li><li>Chaque cellule libre accueille une carte, le temps de dégager le jeu : quatre cellules, ou trois au niveau le plus difficile.</li><li>Une suite rangée se déplace d’un bloc si la place le permet : autant de cartes que de cellules libres plus une, doublé pour chaque colonne vide.</li><li>Les fondations se montent par enseigne : as (A), 2 à 10, valet (V), dame (D), roi (R).</li><li>Presque toutes les donnes se gagnent, mais une erreur peut tout bloquer.</li></ul><p>Touchez une carte pour la jouer : elle part sur sa fondation si elle le peut, sinon sur la colonne qui accueille la plus longue suite, sinon dans une cellule libre. Les cartes qui ne servent plus montent seules aux fondations.</p><p>Indice : une piste d’abord (où regarder), puis la carte, puis sa destination ; « Montrer le coup » le joue, mais la partie ne compte plus pour le record.</p>`,
+  rules:`<ul><li>Les 52 cartes sont réparties face visible en huit colonnes.</li><li>Dans les colonnes, une carte se pose sur une carte de rang immédiatement supérieur et de l’autre couleur (un 6 rouge sur un 7 noir). N’importe quelle carte peut occuper une colonne vide.</li><li>Chaque cellule libre accueille une carte, le temps de dégager le jeu : quatre cellules, ou trois au niveau le plus difficile.</li><li>Une suite rangée se déplace d’un bloc si la place le permet : autant de cartes que de cellules libres plus une, doublé pour chaque colonne vide.</li><li>Les fondations se montent par enseigne : as (A), 2 à 10, valet (V), dame (D), roi (R).</li><li>Une erreur peut tout bloquer : pensez au bouton Annuler.</li></ul><p>Touchez une carte pour la jouer : elle part sur sa fondation si elle le peut, sinon sur la colonne qui accueille la plus longue suite, sinon dans une cellule libre. Les cartes qui ne servent plus montent seules aux fondations.</p><p>Indice : une piste d’abord (où regarder), puis la carte, puis sa destination ; « Montrer le coup » le joue, mais la partie ne compte plus pour le record.</p><p>Chaque donne proposée a une solution, vérifiée avant de vous être servie.</p>`,
+  vignette:`<defs><radialGradient id="v-freecell-b" cx=".5" cy=".35" r=".85"><stop stop-color="#2b91ab"/><stop offset="1" stop-color="#07303d"/></radialGradient><linearGradient id="v-freecell-c" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fffffb"/><stop offset="1" stop-color="#efe6d0"/></linearGradient></defs><rect x="0" y="0" width="96" height="96" rx="0" fill="url(#v-freecell-b)"/><rect x="8" y="9" width="18" height="21" rx="3" fill="#fff" fill-opacity="0.1" stroke="#ffe296" stroke-opacity=".75" stroke-width="1.5"/><rect x="28.7" y="9" width="18" height="21" rx="3" fill="#fff" fill-opacity="0.1" stroke="#ffe296" stroke-opacity=".75" stroke-width="1.5"/><rect x="49.4" y="9" width="18" height="21" rx="3" fill="#fff" fill-opacity="0" stroke="#ffe296" stroke-opacity=".75" stroke-width="1.5"/><rect x="70.1" y="9" width="18" height="21" rx="3" fill="#fff" fill-opacity="0.1" stroke="#ffe296" stroke-opacity=".75" stroke-width="1.5"/><g transform="translate(58.4 19.5) rotate(0)"><rect x="-8.5" y="-9.57" width="17" height="24.14" rx="4" fill="#000" fill-opacity=".35"/><rect x="-8.5" y="-12.07" width="17" height="24.14" rx="4" fill="url(#v-freecell-c)"/><text x="-4.5" y="0.43" font-size="7" font-family="Outfit,system-ui,sans-serif" font-weight="700" text-anchor="middle" fill="#1d2024">2</text><path transform="translate(-5.27 -2.21) scale(0.44)" d="M12 2.4a4.6 4.6 0 0 0-4 6.9 4.6 4.6 0 1 0 2.7 7.7L9.6 22h4.8l-1.1-5a4.6 4.6 0 1 0 2.7-7.7 4.6 4.6 0 0 0-4-6.9z" fill="#1d2024"/></g><g transform="translate(30 62) rotate(0)"><rect x="-16" y="-20.22" width="32" height="45.44" rx="4" fill="#000" fill-opacity=".35"/><rect x="-16" y="-22.72" width="32" height="45.44" rx="4" fill="url(#v-freecell-c)"/><text x="-8.5" y="-10.22" font-size="12" font-family="Outfit,system-ui,sans-serif" font-weight="700" text-anchor="middle" fill="#1d2024">9</text><path transform="translate(-9.92 -4.16) scale(0.83)" d="M12 2C9 6.5 3 9.5 3 14.2a4.6 4.6 0 0 0 7.8 3.2L9.3 22h5.4l-1.5-4.6A4.6 4.6 0 0 0 21 14.2C21 9.5 15 6.5 12 2z" fill="#1d2024"/></g><g transform="translate(65 60) rotate(0)"><rect x="-16" y="-20.22" width="32" height="45.44" rx="4" fill="#000" fill-opacity=".35"/><rect x="-16" y="-22.72" width="32" height="45.44" rx="4" fill="url(#v-freecell-c)"/><text x="-8.5" y="-10.22" font-size="12" font-family="Outfit,system-ui,sans-serif" font-weight="700" text-anchor="middle" fill="#cf2430">V</text><path transform="translate(-9.92 -4.16) scale(0.83)" d="M12 21.5C6 16.5 2.5 13 2.5 8.6A5 5 0 0 1 12 6a5 5 0 0 1 9.5 2.6c0 4.4-3.5 7.9-9.5 12.9z" fill="#cf2430"/></g>`,
   glyph:`<rect x="5" y="6" width="8" height="11" rx="2" fill="none" stroke="#fff" stroke-width="2"/><rect x="15" y="6" width="8" height="11" rx="2" fill="none" stroke="#fff" stroke-width="2"/><rect x="25" y="6" width="8" height="11" rx="2" fill="#fff" fill-opacity=".55"/><rect x="35" y="6" width="8" height="11" rx="2" fill="none" stroke="#fff" stroke-width="2"/><rect x="9" y="21" width="13" height="18" rx="2.5" fill="#fff" fill-opacity=".6"/><rect x="9" y="26" width="13" height="18" rx="2.5" fill="#fff"/><path d="M15.5 30l3.2 4-3.2 4-3.2-4z" fill="var(--field)"/><rect x="26" y="21" width="13" height="18" rx="2.5" fill="#fff" fill-opacity=".6"/><rect x="26" y="26" width="13" height="18" rx="2.5" fill="#fff"/>`,
   histMax:150,
   setup(ct){CT=ct;ct.css(cardCss('fc'));if(!document.getElementById('cs-0'))ct.sprite(SUITS)},
-  gen:d=>({deck:shuffle(range(52)),nc:d==='c3'?3:4}),
+  gen:d=>{const nc=d==='c3'?3:4,deck=goodDeal(nc);return deck&&{deck,nc}},
   init:p=>{
     const t=range(8).map(()=>[]);
     p.deck.forEach((c,i)=>t[i%8].push(c));

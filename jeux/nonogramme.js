@@ -69,7 +69,7 @@ function solveLine(v,cells,clue){
       let ok;
       if(s+len===L)ok=B[L*W+j+1];
       else ok=val[s+len]!==1&&B[(s+len+1)*W+j+1];
-      if(ok){diff[s]++;diff[s+len]--}
+      if(ok){diff[s]++;diff[s+len]--;if(s+len<L)canE[s+len]=1} /* la case de séparation après le bloc est vide */
     }
   }
   let ch=0,acc=0;
@@ -280,6 +280,7 @@ const spec={
   pens:[['nono-fill','Noircir'],['nono-x','Croix']],
   rule:'Noircissez les cases pour retrouver l’image : les nombres donnent, dans l’ordre, les longueurs des suites de cases noires.',
   rules:`<ul><li>Les nombres à gauche d’une ligne, ou au-dessus d’une colonne, donnent dans l’ordre la longueur de chaque suite de cases noires.</li><li>Deux suites d’une même ligne sont séparées par au moins une case blanche.</li><li>Un 0 signale une ligne ou une colonne entièrement blanche.</li><li>La grille se résout par la seule logique, sans deviner.</li></ul><p>Outil Croix : marquez les cases sûrement blanches. Glissez le doigt pour traiter plusieurs cases d’un coup. Touchez les nombres d’une ligne ou d’une colonne pour en couvrir de croix les cases vides (une seconde fois pour les retirer). Les nombres d’une ligne exacte pâlissent ; ils passent en rouge quand la ligne a trop de cases noires.</p>`,
+  vignette:`<defs><linearGradient id="v-nonogramme-b" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5f7fa8"/><stop offset="1" stop-color="#24344c"/></linearGradient></defs><rect x="0" y="0" width="96" height="96" rx="0" fill="url(#v-nonogramme-b)"/><rect x="12" y="13.5" width="72" height="72" rx="7" fill="#0b1420" fill-opacity=".28"/><rect x="12" y="11" width="72" height="72" rx="7" fill="#f4f8fc"/><rect x="16.6" y="19" width="7.2" height="7.2" rx="1.3" fill="#dbe5f0"/><rect x="24.5" y="19" width="7.2" height="7.2" rx="1.3" fill="#ff7a86"/><rect x="32.4" y="19" width="7.2" height="7.2" rx="1.3" fill="#ff7a86"/><rect x="40.3" y="19" width="7.2" height="7.2" rx="1.3" fill="#dbe5f0"/><rect x="48.2" y="19" width="7.2" height="7.2" rx="1.3" fill="#dbe5f0"/><rect x="56.1" y="19" width="7.2" height="7.2" rx="1.3" fill="#e8465a"/><rect x="64" y="19" width="7.2" height="7.2" rx="1.3" fill="#e8465a"/><rect x="71.9" y="19" width="7.2" height="7.2" rx="1.3" fill="#dbe5f0"/><rect x="16.6" y="26.9" width="7.2" height="7.2" rx="1.3" fill="#ff7a86"/><rect x="24.5" y="26.9" width="7.2" height="7.2" rx="1.3" fill="#ff7a86"/><rect x="32.4" y="26.9" width="7.2" height="7.2" rx="1.3" fill="#ff7a86"/><rect x="40.3" y="26.9" width="7.2" height="7.2" rx="1.3" fill="#ff7a86"/><rect x="48.2" y="26.9" width="7.2" height="7.2" rx="1.3" fill="#e8465a"/><rect x="56.1" y="26.9" width="7.2" height="7.2" rx="1.3" fill="#e8465a"/><rect x="64" y="26.9" width="7.2" height="7.2" rx="1.3" fill="#e8465a"/><rect x="71.9" y="26.9" width="7.2" height="7.2" rx="1.3" fill="#e8465a"/><rect x="16.6" y="34.8" width="7.2" height="7.2" rx="1.3" fill="#e8465a"/><rect x="24.5" y="34.8" width="7.2" height="7.2" rx="1.3" fill="#e8465a"/><rect x="32.4" y="34.8" width="7.2" height="7.2" rx="1.3" fill="#e8465a"/><rect x="40.3" y="34.8" width="7.2" height="7.2" rx="1.3" fill="#e8465a"/><rect x="48.2" y="34.8" width="7.2" height="7.2" rx="1.3" fill="#e8465a"/><rect x="56.1" y="34.8" width="7.2" height="7.2" rx="1.3" fill="#e8465a"/><rect x="64" y="34.8" width="7.2" height="7.2" rx="1.3" fill="#e8465a"/><rect x="71.9" y="34.8" width="7.2" height="7.2" rx="1.3" fill="#e8465a"/><rect x="16.6" y="42.7" width="7.2" height="7.2" rx="1.3" fill="#e8465a"/><rect x="24.5" y="42.7" width="7.2" height="7.2" rx="1.3" fill="#e8465a"/><rect x="32.4" y="42.7" width="7.2" height="7.2" rx="1.3" fill="#e8465a"/><rect x="40.3" y="42.7" width="7.2" height="7.2" rx="1.3" fill="#e8465a"/><rect x="48.2" y="42.7" width="7.2" height="7.2" rx="1.3" fill="#e8465a"/><rect x="56.1" y="42.7" width="7.2" height="7.2" rx="1.3" fill="#e8465a"/><rect x="64" y="42.7" width="7.2" height="7.2" rx="1.3" fill="#e8465a"/><rect x="71.9" y="42.7" width="7.2" height="7.2" rx="1.3" fill="#e8465a"/><rect x="16.6" y="50.6" width="7.2" height="7.2" rx="1.3" fill="#dbe5f0"/><rect x="24.5" y="50.6" width="7.2" height="7.2" rx="1.3" fill="#c22b45"/><rect x="32.4" y="50.6" width="7.2" height="7.2" rx="1.3" fill="#c22b45"/><rect x="40.3" y="50.6" width="7.2" height="7.2" rx="1.3" fill="#c22b45"/><rect x="48.2" y="50.6" width="7.2" height="7.2" rx="1.3" fill="#c22b45"/><rect x="56.1" y="50.6" width="7.2" height="7.2" rx="1.3" fill="#c22b45"/><rect x="64" y="50.6" width="7.2" height="7.2" rx="1.3" fill="#c22b45"/><rect x="71.9" y="50.6" width="7.2" height="7.2" rx="1.3" fill="#dbe5f0"/><rect x="16.6" y="58.5" width="7.2" height="7.2" rx="1.3" fill="#dbe5f0"/><rect x="24.5" y="58.5" width="7.2" height="7.2" rx="1.3" fill="#dbe5f0"/><rect x="32.4" y="58.5" width="7.2" height="7.2" rx="1.3" fill="#c22b45"/><rect x="40.3" y="58.5" width="7.2" height="7.2" rx="1.3" fill="#c22b45"/><rect x="48.2" y="58.5" width="7.2" height="7.2" rx="1.3" fill="#c22b45"/><rect x="56.1" y="58.5" width="7.2" height="7.2" rx="1.3" fill="#c22b45"/><rect x="64" y="58.5" width="7.2" height="7.2" rx="1.3" fill="#dbe5f0"/><rect x="71.9" y="58.5" width="7.2" height="7.2" rx="1.3" fill="#dbe5f0"/><rect x="16.6" y="66.4" width="7.2" height="7.2" rx="1.3" fill="#dbe5f0"/><rect x="24.5" y="66.4" width="7.2" height="7.2" rx="1.3" fill="#dbe5f0"/><rect x="32.4" y="66.4" width="7.2" height="7.2" rx="1.3" fill="#dbe5f0"/><rect x="40.3" y="66.4" width="7.2" height="7.2" rx="1.3" fill="#c22b45"/><rect x="48.2" y="66.4" width="7.2" height="7.2" rx="1.3" fill="#c22b45"/><rect x="56.1" y="66.4" width="7.2" height="7.2" rx="1.3" fill="#dbe5f0"/><rect x="64" y="66.4" width="7.2" height="7.2" rx="1.3" fill="#dbe5f0"/><rect x="71.9" y="66.4" width="7.2" height="7.2" rx="1.3" fill="#dbe5f0"/>`,
   glyph:`<g fill="#fff"><rect x="15" y="9" width="5.2" height="5.2" rx="1.2" fill-opacity=".9"/><rect x="27" y="9" width="5.2" height="5.2" rx="1.2" fill-opacity=".9"/>`+
     `<rect x="9" y="15" width="5.2" height="5.2" rx="1.2"/><rect x="15" y="15" width="5.2" height="5.2" rx="1.2"/><rect x="21" y="15" width="5.2" height="5.2" rx="1.2"/><rect x="27" y="15" width="5.2" height="5.2" rx="1.2"/><rect x="33" y="15" width="5.2" height="5.2" rx="1.2"/>`+
     `<rect x="9" y="21" width="5.2" height="5.2" rx="1.2"/><rect x="15" y="21" width="5.2" height="5.2" rx="1.2"/><rect x="21" y="21" width="5.2" height="5.2" rx="1.2"/><rect x="27" y="21" width="5.2" height="5.2" rx="1.2"/><rect x="33" y="21" width="5.2" height="5.2" rx="1.2"/>`+
@@ -291,19 +292,20 @@ const spec={
     CT=ct;if(ready)return;ready=true;
     ct.sprite(`<symbol id="nono-fill" viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="3" fill="currentColor"/></symbol>
 <symbol id="nono-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></symbol>`);
-    ct.css(`.nono{--ngl:light-dark(#c6ceda,#2e3947);--nfill:light-dark(#2b3a4d,#b3c6dd);display:grid;grid-template-columns:var(--lw) repeat(var(--n),var(--cs));grid-template-rows:var(--th) repeat(var(--n),var(--cs))}
-.nono .cell{background:var(--tile);display:grid;place-items:center}
-.nono .cell.on{background:var(--nfill)}
-.nono .cell.x{color:var(--muted)}
-.nono .cell svg{width:58%;height:58%;pointer-events:none}
+    ct.css(`.nono{--ngl:light-dark(#b9c6d8,#33445b);--nfill:light-dark(#24384f,#d9e7f8);--frc:light-dark(#6e8bb0,#3a4d66);--fre:light-dark(#41597a,#1c2838);display:grid;grid-template-columns:var(--lw) repeat(var(--n),var(--cs));grid-template-rows:var(--th) repeat(var(--n),var(--cs))}
+.nono::before{top:calc(var(--th) - 7px);left:calc(var(--lw) - 7px)}
+.nono .cell{background:light-dark(#fdfefe,#1c2735);display:grid;place-items:center}
+.nono .cell.on{background:linear-gradient(150deg,light-dark(#48658a,#f3f8ff),var(--nfill) 60%);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1.5px 0 rgba(0,0,0,.25),inset 0 0 0 .5px rgba(0,0,0,.12)}
+.nono .cell.x{color:light-dark(#8fa2bb,#5d7491);background:light-dark(#eaf0f7,#172130)}
+.nono .cell svg{width:52%;height:52%;pointer-events:none}
 .nono .nrw,.nono .ncl{font:600 var(--cf)/1 Outfit,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink);display:flex}
-.nono .nrw{justify-content:flex-end;align-items:center;padding-right:5px}
+.nono .nrw{justify-content:flex-end;align-items:center;padding-right:9px;border-radius:7px 0 0 7px}
 .nono .nrw span{width:var(--cu);text-align:center}
-.nono .ncl{flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:5px}
+.nono .ncl{flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:9px;border-radius:7px 7px 0 0}
 .nono .ncl span{height:calc(var(--cf)*1.12);display:grid;place-items:center}
-.nono .alt{background:color-mix(in srgb,var(--acc) 8%,transparent)}
-.nono .done{color:var(--muted);opacity:.45}
-.nono .bad{color:var(--err)}
+.nono .alt{background:light-dark(rgba(255,255,255,.42),rgba(255,255,255,.07))}
+.nono .done{opacity:.4}
+.nono .bad{color:light-dark(#b3261c,#ff8c82)}
 .nono .ngl{position:absolute;pointer-events:none}`);
   },
   gen:genNono,render:renderNono,fit:fitNono,won:wonNono,explain:nonoExplain,

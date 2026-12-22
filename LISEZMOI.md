@@ -29,6 +29,33 @@ distribuables et fournissent leur source : l'en-tête de `jeux/phoenix.js` et le
 jeu le mentionnent, à conserver. Le son et le style (moderne ou TI-89) sont gardés à part,
 sous la clé `casse-tete.phoenix` du `localStorage`.
 
+## Des parties faisables à la main
+
+- **Grilles logiques** : `app.js` contient deux moteurs de déduction, l'un pour les jeux à
+  chiffres (`cdRun`, `cdExplain`), l'autre pour les jeux à marques (`mkRun`, `mkExplain`).
+  Le même moteur valide la grille à sa création et rédige les indices : une grille n'est
+  proposée que si les indices suffisent à la finir. Relier les paires, Hashi et Nonogramme
+  suivent la même règle avec leur propre moteur.
+- **Hypothèses** : aucune de facile à difficile, une au plus en expert. Une élimination
+  directe (« une étoile ici ne laisserait plus de place à cette zone ») n'en est pas une ;
+  dès qu'il faut suivre une conséquence pour voir l'impossibilité, c'en est une. Le réglage
+  est dans la table de chaque jeu (`CAMP_T`, `STAR_T`, `NAV_T`, `AT`, `HT`, `NT`, `PT`, `CFG`).
+- **Cartes et tuiles** : au Klondike et au FreeCell, une donne n'est proposée que si un joueur
+  simulé l'a gagnée ; au Klondike, il ne voit que les cartes visibles. Au Mahjong, la
+  donne est construite à partir d'une solution.
+- Pour modifier une règle de déduction, changer le moteur ou la table du jeu, jamais
+  l'indice seul : les deux doivent rester d'accord.
+
+## Graphismes
+
+- **Décors** (`app.css`, section « décors ») : chaque jeu a son fond (`#app.gm-<jeu>`), en
+  clair et en sombre. Huit jeux gardent un fond sombre dans les deux thèmes (Bataille
+  d'étoiles, Akari, Relier les paires, Klondike, FreeCell, Mahjong, Reversi, Allume-tout).
+- **Matières** : bois, feutre, papier et grain sont dessinés par `textures()` dans `app.js` à
+  l'ouverture du premier jeu ; aucune image n'est téléchargée.
+- **Vignettes** : le champ `vignette` de chaque jeu (SVG de 96 × 96) sert à l'accueil et à la
+  fiche. Sans lui, l'ancien pictogramme `glyph` est utilisé.
+
 ## Mise en ligne
 
 1. **Icônes** : ouvrir `icone.html` dans Edge ou Chrome sur le PC, télécharger les

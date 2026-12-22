@@ -1,8 +1,8 @@
 /* Casse-tête : Hitori (noircir les doublons). Jeu à marques : S.m 1 = case noircie, 2 = rond « sûre ».
    p.num = chiffres de la grille, p.sol = 1 pour une case noire de la solution.
    Génération : carré latin, noires non adjacentes gardant les blanches connexes, chaque noire reçoit
-   un chiffre qui doublonne une blanche de sa ligne ou de sa colonne ; unicité vérifiée par un solveur
-   restreint aux cases en conflit (une noire doit toujours doublonner une blanche de sa ligne ou colonne). */
+   un chiffre qui doublonne une blanche de sa ligne ou de sa colonne ; grille gardée si des
+   déductions simples suffisent à la résoudre (CT.mkRun), donc solution unique, avec une hypothèse au plus en expert. */
 (()=>{
 let CT,ready=false;
 const range=n=>Array.from({length:n},(_,i)=>i);
@@ -52,55 +52,47 @@ function sameOf(n,num){
   }
   return same;
 }
-/* solveur : st 0 inconnu, 1 noir, 2 blanc. Une case sans doublon est blanche ; noire ⇒ voisines blanches ;
-   blanche ⇒ ses doublons noirs ; blanches et indécises connexes ; chaque noire doublonne une blanche. */
-function hitoriSolve(n,num,limit,maxNodes){
-  const N=n*n,O=CT.nb(n).o,same=sameOf(n,num),sols=[],seen=new Uint8Array(N),q=new Int32Array(N);
-  let nodes=0,aborted=false;
-  const st0=new Int8Array(N);
-  for(let c=0;c<N;c++)if(!same[c].length)st0[c]=2;
-  const prop=(st,stack)=>{
-    while(stack.length){
-      const c=stack.pop();
-      if(st[c]===1){for(const x of O[c]){if(st[x]===1)return false;if(!st[x]){st[x]=2;stack.push(x)}}}
-      else{for(const x of same[c]){if(st[x]===2)return false;if(!st[x]){st[x]=1;stack.push(x)}}}
-    }
-    return true;
-  };
-  const conn=st=>{
-    let start=-1,tot=0;
-    for(let c=0;c<N;c++)if(st[c]!==1){tot++;if(start<0)start=c}
-    if(start<0)return false;
-    seen.fill(0);let h=0,t=0;q[t++]=start;seen[start]=1;
-    while(h<t){const c=q[h++];for(const y of O[c])if(!seen[y]&&st[y]!==1){seen[y]=1;q[t++]=y}}
-    return t===tot;
-  };
-  const justified=st=>{
-    for(let c=0;c<N;c++)if(st[c]===1&&!same[c].some(x=>st[x]===2))return false;
-    return true;
-  };
-  const rec=st=>{
-    if(++nodes>maxNodes){aborted=true;return true}
-    if(!conn(st))return false;
-    const c=st.indexOf(0);
-    if(c<0){
-      if(!justified(st))return false;
-      sols.push(Array.from(st,x=>x===1?1:0));
-      return sols.length>=limit;
-    }
-    for(const val of [1,2]){
-      const s2=st.slice();s2[c]=val;
-      if(prop(s2,[c])&&rec(s2))return true;
-    }
-    return false;
-  };
-  rec(st0);
-  return{sols,aborted};
+/* règles directes et impossibilités (CT.mkRun, CT.mkExplain) */
+function hitoriK(p){
+  const {n,num}=p,N=n*n,O=CT.nb(n).o,same=sameOf(n,num);
+  const lines=[...range(n).map(r=>range(n).map(k=>r*n+k)),...range(n).map(k=>range(n).map(r=>r*n+k))],nm=i=>i<n?`la ligne ${i+1}`:`la colonne ${i-n+1}`;
+  const live=(m,c)=>same[c].some(x=>m[x]!==1);
+  const cutBy=(m,c)=>{const b=m.map(x=>x===1?1:0);if(!connected(n,b))return false;b[c]=1;return !connected(n,b)};
+  return{N,free:()=>true,vals:[1,2],nom:{1:'une case noire',2:'une case blanche'},dit:{1:'et ses voisines blanches',2:'et ses doubles noircis'},near:c=>[...O[c],...same[c]],
+    ombre:(m,c,v)=>v===1?O[c]:same[c],
+    skip:m=>c=>!live(m,c),
+    ded(m,max){
+      for(let c=0;c<N;c++){
+        if(m[c]===1){const e=O[c].filter(x=>!m[x]&&live(m,x));if(e.length)return{t:1,cells:e,v:2,zone:[c,...O[c]],p:'les voisines de la case noire sont blanches'}}
+        else if(m[c]===2){const e=same[c].filter(x=>!m[x]);if(e.length)return{t:1,cells:e,v:1,zone:[c,...e],p:`le ${num[c]} blanc rend noirs les autres ${num[c]} de sa ligne et de sa colonne`}}
+      }
+      for(let i=0;i<2*n;i++){
+        const L=lines[i];
+        for(let j=0;j+1<n;j++){
+          const a=num[L[j]];
+          if(num[L[j+1]]===a){const e=L.filter((c,q)=>q!==j&&q!==j+1&&num[c]===a&&!m[c]);if(e.length)return{t:1,cells:e,v:1,zone:L,p:`dans ${nm(i)}, un des deux ${a} voisins restera blanc : les autres ${a} sont noirs`}}
+          if(j+2<n&&num[L[j+2]]===a&&!m[L[j+1]]&&live(m,L[j+1]))return{t:1,cells:[L[j+1]],v:2,zone:L,p:`dans ${nm(i)}, une case est prise entre deux ${a} : l’un d’eux sera noir, elle est donc blanche`};
+        }
+      }
+      if(max>1)for(let c=0;c<N;c++)if(!m[c]&&live(m,c)&&cutBy(m,c))return{t:2,cells:[c],v:2,zone:[c,...O[c]],p:'noircie, cette case couperait les cases blanches en deux : elle est blanche'};
+      return null;
+    },
+    non(m){
+      for(let c=0;c<N;c++){
+        if(m[c]===1){const x=O[c].find(x=>m[x]===1);if(x!==undefined)return{p:'deux cases noires se toucheraient',zone:[c,x]}}
+        else if(m[c]===2){const x=same[c].find(x=>m[x]===2);if(x!==undefined)return{p:`deux ${num[c]} resteraient blancs sur une même ligne ou colonne`,zone:[c,x]}}
+      }
+      if(!connected(n,m))return{p:'des cases blanches seraient coupées du reste',zone:range(N).filter(c=>m[c]===1)};
+      return null;
+    },
+    fini:m=>range(N).every(c=>m[c]===1||!live(m,c))};
 }
+const HT={facile:[1,0,1],moyen:[2,0,1],difficile:[2,0,2],expert:[3,4,4]}; /* rang admis, longueur de l'hypothèse (0 : aucune), rang réellement demandé */
 function genHitori(d){
-  const n=SZ[d],N=n*n,O=CT.nb(n).o,t0=Date.now(),late=()=>Date.now()-t0>2600,maxNodes=n>8?60000:40000;
-  let fallback=null;
-  for(let at=0;at<500&&!late();at++){
+  const n=SZ[d],N=n*n,O=CT.nb(n).o,t0=Date.now(),[max,suite,min]=HT[d];
+  let best=null,bt=-1;
+  for(let at=0;at<20000;at++){
+    const el=Date.now()-t0;if(best&&(bt>=min||el>2200)||el>9000)break;
     const lat=latin(n),black=new Array(N).fill(0),target=Math.round(N*(.25+Math.random()*.05));let nbk=0;
     for(const c of shuffle(range(N))){
       if(nbk>=target)break;
@@ -116,20 +108,15 @@ function genHitori(d){
       if(opts.length)num[c]=opts[Math.random()*opts.length|0];
     };
     for(let c=0;c<N;c++)if(black[c])reroll(c);
-    for(let it=0;it<25&&!late();it++){
-      const r=hitoriSolve(n,num,2,maxNodes),u=!r.aborted&&r.sols.length===1,p={n,num:num.slice(),sol:black.slice(),uniq:u};
-      if(u)return p;
-      if(!fallback)fallback=p;
-      if(r.aborted)break;
-      const alt=r.sols.find(s=>s.some((x,c)=>x!==black[c]));
-      if(!alt)break;
-      /* nouveau chiffre pour des noires que l'autre solution laisse blanches */
-      let cand=range(N).filter(c=>black[c]&&!alt[c]);
-      if(!cand.length)cand=range(N).filter(c=>black[c]);
+    for(let it=0;it<25;it++){
+      const p={n,num:num.slice(),sol:black.slice(),uniq:true},r=CT.mkRun(hitoriK(p),max,suite);
+      if(r.ok&&r.m.every((v,c)=>(v===1)===(black[c]===1))){if(r.t>bt){bt=r.t;best=p}break}
+      /* nouveau chiffre pour des noires que les déductions ne trouvent pas */
+      const cand=range(N).filter(c=>black[c]&&r.m[c]!==1);if(!cand.length)break;
       shuffle(cand).slice(0,2).forEach(reroll);
     }
   }
-  return fallback;
+  return best;
 }
 
 /* ---------- état et rendu ---------- */
@@ -259,7 +246,9 @@ function hitoriExplain(S){
       {text:'Cette case : noircie, elle isolerait des cases blanches du reste de la grille. Elle est donc blanche.',zone:[c,...O[c]],focus:[c]}
     ],apply:setTo([c],2),label:'Entourer la case'};
   }
-  /* 6. piste générale */
+  /* 6. case dont une des deux marques est impossible : moteur commun */
+  {const x=CT.mkExplain(S,hitoriK(S.p));if(x)return x}
+  /* 7. piste générale */
   const left=range(N).filter(c=>sol[c]&&m[c]!==1);
   if(!left.length)return null;
   const c=left[Math.random()*left.length|0],L=c/n|0;
@@ -274,7 +263,8 @@ const spec={
   name:'Hitori',alias:'Noircir les doublons',fam:'grilles',ord:10,pal:'brick',kind:'mark',
   pens:[['hito-blk','Noircir'],['hito-ring','Sûre']],
   rule:'Noircissez des cases pour qu’aucun chiffre ne se répète dans une ligne ou une colonne, sans coller deux cases noires ni couper les blanches.',
-  rules:`<ul><li>Noircissez des cases de sorte qu’aucun chiffre ne figure deux fois parmi les cases blanches d’une même ligne ou d’une même colonne.</li><li>Deux cases noires ne se touchent jamais par un côté (en diagonale, c’est permis).</li><li>Les cases blanches forment un seul bloc : on passe de l’une à l’autre par les côtés, sans traverser de case noire.</li><li>On ne noircit une case que pour supprimer un doublon : un chiffre seul dans sa ligne et sa colonne reste blanc.</li></ul><p>Outil Sûre : entourez les cases qui restent blanches. Glissez le doigt pour traiter plusieurs cases d’un coup. Passent en rouge : deux cases noires côte à côte, deux cases entourées portant le même chiffre sur une ligne ou une colonne, et les cases blanches coupées du reste.</p>`,
+  rules:`<ul><li>Noircissez des cases de sorte qu’aucun chiffre ne figure deux fois parmi les cases blanches d’une même ligne ou d’une même colonne.</li><li>Deux cases noires ne se touchent jamais par un côté (en diagonale, c’est permis).</li><li>Les cases blanches forment un seul bloc : on passe de l’une à l’autre par les côtés, sans traverser de case noire.</li><li>On ne noircit une case que pour supprimer un doublon : un chiffre seul dans sa ligne et sa colonne reste blanc.</li></ul><p>Outil Sûre : entourez les cases qui restent blanches. Glissez le doigt pour traiter plusieurs cases d’un coup. Passent en rouge : deux cases noires côte à côte, deux cases entourées portant le même chiffre sur une ligne ou une colonne, et les cases blanches coupées du reste. De facile à difficile, les règles suffisent, sans rien supposer ; une grille expert demande une hypothèse au plus. L’indice explique chaque déduction.</p>`,
+  vignette:`<defs><linearGradient id="v-hitori-b" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#b95f66"/><stop offset="1" stop-color="#561c25"/></linearGradient><linearGradient id="v-hitori-w" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fffaf2"/><stop offset="1" stop-color="#f0dccf"/></linearGradient><linearGradient id="v-hitori-n" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5a4448"/><stop offset="1" stop-color="#120a0b"/></linearGradient></defs><rect x="0" y="0" width="96" height="96" rx="0" fill="url(#v-hitori-b)"/><rect x="12" y="13.54" width="22" height="22" rx="3.96" fill="rgba(0,0,0,.28)"/><rect x="12" y="12" width="22" height="22" rx="3.96" fill="url(#v-hitori-w)"/><rect x="13.76" y="13.1" width="18.48" height="2.2" rx="1.1" fill="#fff" fill-opacity=".45"/><text x="23" y="28.5" font-size="14.5" font-family="Outfit,system-ui,sans-serif" font-weight="700" text-anchor="middle" fill="#3a2427">3</text><rect x="37" y="13.54" width="22" height="22" rx="3.96" fill="rgba(0,0,0,.28)"/><rect x="37" y="12" width="22" height="22" rx="3.96" fill="url(#v-hitori-n)"/><rect x="38.76" y="13.1" width="18.48" height="2.2" rx="1.1" fill="#fff" fill-opacity=".45"/><text x="48" y="28.5" font-size="14.5" font-family="Outfit,system-ui,sans-serif" font-weight="700" text-anchor="middle" fill="#8a7477">1</text><rect x="62" y="13.54" width="22" height="22" rx="3.96" fill="rgba(0,0,0,.28)"/><rect x="62" y="12" width="22" height="22" rx="3.96" fill="url(#v-hitori-w)"/><rect x="63.76" y="13.1" width="18.48" height="2.2" rx="1.1" fill="#fff" fill-opacity=".45"/><text x="73" y="28.5" font-size="14.5" font-family="Outfit,system-ui,sans-serif" font-weight="700" text-anchor="middle" fill="#3a2427">3</text><rect x="12" y="38.54" width="22" height="22" rx="3.96" fill="rgba(0,0,0,.28)"/><rect x="12" y="37" width="22" height="22" rx="3.96" fill="url(#v-hitori-w)"/><rect x="13.76" y="38.1" width="18.48" height="2.2" rx="1.1" fill="#fff" fill-opacity=".45"/><text x="23" y="53.5" font-size="14.5" font-family="Outfit,system-ui,sans-serif" font-weight="700" text-anchor="middle" fill="#3a2427">2</text><rect x="37" y="38.54" width="22" height="22" rx="3.96" fill="rgba(0,0,0,.28)"/><rect x="37" y="37" width="22" height="22" rx="3.96" fill="url(#v-hitori-w)"/><rect x="38.76" y="38.1" width="18.48" height="2.2" rx="1.1" fill="#fff" fill-opacity=".45"/><text x="48" y="53.5" font-size="14.5" font-family="Outfit,system-ui,sans-serif" font-weight="700" text-anchor="middle" fill="#3a2427">3</text><rect x="62" y="38.54" width="22" height="22" rx="3.96" fill="rgba(0,0,0,.28)"/><rect x="62" y="37" width="22" height="22" rx="3.96" fill="url(#v-hitori-w)"/><rect x="63.76" y="38.1" width="18.48" height="2.2" rx="1.1" fill="#fff" fill-opacity=".45"/><text x="73" y="53.5" font-size="14.5" font-family="Outfit,system-ui,sans-serif" font-weight="700" text-anchor="middle" fill="#3a2427">1</text><circle cx="73" cy="48.5" r="8.8" fill="none" stroke="#c0392f" stroke-width="2"/><rect x="12" y="63.54" width="22" height="22" rx="3.96" fill="rgba(0,0,0,.28)"/><rect x="12" y="62" width="22" height="22" rx="3.96" fill="url(#v-hitori-w)"/><rect x="13.76" y="63.1" width="18.48" height="2.2" rx="1.1" fill="#fff" fill-opacity=".45"/><text x="23" y="78.5" font-size="14.5" font-family="Outfit,system-ui,sans-serif" font-weight="700" text-anchor="middle" fill="#3a2427">1</text><rect x="37" y="63.54" width="22" height="22" rx="3.96" fill="rgba(0,0,0,.28)"/><rect x="37" y="62" width="22" height="22" rx="3.96" fill="url(#v-hitori-n)"/><rect x="38.76" y="63.1" width="18.48" height="2.2" rx="1.1" fill="#fff" fill-opacity=".45"/><text x="48" y="78.5" font-size="14.5" font-family="Outfit,system-ui,sans-serif" font-weight="700" text-anchor="middle" fill="#8a7477">2</text><rect x="62" y="63.54" width="22" height="22" rx="3.96" fill="rgba(0,0,0,.28)"/><rect x="62" y="62" width="22" height="22" rx="3.96" fill="url(#v-hitori-w)"/><rect x="63.76" y="63.1" width="18.48" height="2.2" rx="1.1" fill="#fff" fill-opacity=".45"/><text x="73" y="78.5" font-size="14.5" font-family="Outfit,system-ui,sans-serif" font-weight="700" text-anchor="middle" fill="#3a2427">3</text>`,
   glyph:`<g fill="#fff"><rect x="5" y="5" width="11" height="11" rx="2.5"/><rect x="18.5" y="5" width="11" height="11" rx="2.5" fill-opacity=".25"/><rect x="32" y="5" width="11" height="11" rx="2.5"/>`+
     `<rect x="5" y="18.5" width="11" height="11" rx="2.5"/><rect x="18.5" y="18.5" width="11" height="11" rx="2.5"/><rect x="32" y="18.5" width="11" height="11" rx="2.5"/>`+
     `<rect x="5" y="32" width="11" height="11" rx="2.5"/><rect x="18.5" y="32" width="11" height="11" rx="2.5"/><rect x="32" y="32" width="11" height="11" rx="2.5" fill-opacity=".25"/></g>`+
@@ -285,14 +275,16 @@ const spec={
     CT=ct;if(ready)return;ready=true;
     ct.sprite(`<symbol id="hito-blk" viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="3.5" fill="currentColor"/></symbol>
 <symbol id="hito-ring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" stroke="currentColor" stroke-width="2.2" fill="none"/></symbol>`);
-    ct.css(`.hito{--hblk:light-dark(#3a2427,#8a3a44);display:grid;grid-template-columns:repeat(var(--n),var(--cs));grid-auto-rows:var(--cs);gap:var(--gap)}
-.hito .cell{position:relative;background:var(--tile);border-radius:calc(var(--cs)*.18);display:grid;place-items:center;font:500 calc(var(--cs)*.5)/1 Outfit,system-ui,sans-serif;color:var(--ink)}
+    ct.css(`.hito{display:grid;grid-template-columns:repeat(var(--n),var(--cs));grid-auto-rows:var(--cs);gap:var(--gap);isolation:isolate}
+.hito::before{content:"";position:absolute;inset:-9px;z-index:-1;border-radius:16px;background:var(--tx-bois),linear-gradient(160deg,light-dark(#a8505a,#5c2831),light-dark(#6f2630,#2e1217));box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 20px 36px -10px var(--shd)}
+.hito .cell{position:relative;background:linear-gradient(165deg,light-dark(#fffaf3,#5a4648),light-dark(#f3e3d8,#483639));border-radius:calc(var(--cs)*.16);display:grid;place-items:center;font:600 calc(var(--cs)*.5)/1 Outfit,system-ui,sans-serif;color:light-dark(#3a2427,#f6e9e6);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -2px 0 rgba(90,30,30,.16),0 1.5px 3px rgba(40,5,10,.35)}
 .hito .cell b{font-weight:inherit;position:relative;pointer-events:none}
-.hito .blk{background:var(--hblk);color:#fff}
-.hito .blk b{opacity:.4}
-.hito .ring i{position:absolute;inset:11%;border-radius:50%;box-shadow:inset 0 0 0 max(1.5px,calc(var(--cs)*.05)) var(--acc-ink);pointer-events:none}
-.hito .bad{background:color-mix(in srgb,var(--err) 22%,var(--tile));color:var(--err)}
-.hito .blk.bad{background:color-mix(in srgb,var(--err) 55%,var(--hblk));color:#fff}`);
+.hito .blk{background:radial-gradient(120% 90% at 30% 12%,light-dark(#5b4549,#1d1214),light-dark(#1f1315,#0a0607) 62%);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 3px 5px rgba(0,0,0,.6)}
+.hito .blk b{opacity:.38}
+.hito .ring{background:linear-gradient(165deg,light-dark(#fff3cf,#7a5f3c),light-dark(#f8dfa0,#64492a))}
+.hito .ring i{position:absolute;inset:9%;border-radius:50%;box-shadow:inset 0 0 0 max(1.5px,calc(var(--cs)*.055)) light-dark(#c0392f,#ffb08f);opacity:.85;pointer-events:none}
+.hito .bad{background:color-mix(in srgb,var(--err) 40%,light-dark(#fff,#483639));color:light-dark(#8c1610,#fff)}
+.hito .blk.bad{background:color-mix(in srgb,var(--err) 70%,#1f1315);color:#fff}`);
   },
   gen:genHitori,render:renderHitori,fit:fitHitori,won:wonHitori,explain:hitoriExplain,
   finish:S=>{S.m=S.m.map(v=>v===1?1:0)}

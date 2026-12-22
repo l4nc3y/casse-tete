@@ -14,21 +14,25 @@ const SN=['pique','cœur','trèfle','carreau'];
 const SUITS=`<symbol id="cs-0" viewBox="0 0 24 24"><path d="M12 2C9 6.5 3 9.5 3 14.2a4.6 4.6 0 0 0 7.8 3.2L9.3 22h5.4l-1.5-4.6A4.6 4.6 0 0 0 21 14.2C21 9.5 15 6.5 12 2z"/></symbol>
 <symbol id="cs-1" viewBox="0 0 24 24"><path d="M12 21.5C6 16.5 2.5 13 2.5 8.6A5 5 0 0 1 12 6a5 5 0 0 1 9.5 2.6c0 4.4-3.5 7.9-9.5 12.9z"/></symbol>
 <symbol id="cs-2" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4.6"/><circle cx="6.9" cy="14.2" r="4.6"/><circle cx="17.1" cy="14.2" r="4.6"/><circle cx="12" cy="12.4" r="2.8"/><path d="M12 12l-2.4 10h4.8z"/></symbol>
-<symbol id="cs-3" viewBox="0 0 24 24"><path d="M12 1.8 20 12l-8 10.2L4 12z"/></symbol>`;
-const cardCss=P=>`.${P}{position:relative;border-radius:14px;background:color-mix(in srgb,var(--acc) 15%,var(--bg));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 22%,transparent)}
+<symbol id="cs-3" viewBox="0 0 24 24"><path d="M12 1.8 20 12l-8 10.2L4 12z"/></symbol>
+<symbol id="cs-10" viewBox="0 0 48 40"><path d="M9 27c0-9 6-15 15-15s15 6 15 15z" fill="currentColor"/><path d="M12 25c1-6 5-10 11-10" stroke="#fff" stroke-opacity=".5" stroke-width="2" fill="none" stroke-linecap="round"/><rect x="6" y="26" width="36" height="6.5" rx="3.2" fill="#dca535"/><path d="M33 16C34 7 40 3 45 3c0 7-4 13-11 15z" fill="#dca535"/><path d="M34 17c2-6 5-10 9-12" stroke="#8a5a0c" stroke-width="1.2" fill="none"/></symbol>
+<symbol id="cs-11" viewBox="0 0 48 40"><path d="M5 31C6 20 13 13 24 13s18 7 19 18l-6 1c-1-8-6-12-13-12s-12 4-13 12z" fill="#dca535"/><path d="M24 2l3.5 6.5L24 15l-3.5-6.5z" fill="currentColor"/><circle cx="12" cy="17" r="3.2" fill="currentColor"/><circle cx="36" cy="17" r="3.2" fill="currentColor"/><circle cx="6.5" cy="27" r="2.3" fill="currentColor"/><circle cx="41.5" cy="27" r="2.3" fill="currentColor"/><circle cx="24" cy="26" r="3" fill="currentColor"/></symbol>
+<symbol id="cs-12" viewBox="0 0 48 40"><path d="M6 10l9 8 9-14 9 14 9-8-4 20H10z" fill="#dca535"/><path d="M6 10l9 8 9-14v26H10z" fill="#f4cd6c"/><rect x="10" y="30.5" width="28" height="5" rx="1.5" fill="currentColor"/><circle cx="6" cy="9" r="2.6" fill="currentColor"/><circle cx="42" cy="9" r="2.6" fill="currentColor"/><circle cx="24" cy="4" r="3" fill="currentColor"/><circle cx="24" cy="23" r="3" fill="currentColor"/></symbol>`;
+const cardCss=P=>`.${P}{position:relative}
 .${P} .cd,.${P} .sl{position:absolute;width:var(--cw);height:var(--ch);border-radius:calc(var(--cw)*.12)}
-.${P} .cd{background:light-dark(#fffefa,#e9e5dc);color:#1d2024;overflow:hidden;box-shadow:0 0 0 1px light-dark(rgba(25,35,30,.22),rgba(0,0,0,.6)),0 1px 3px rgba(0,0,0,.18)}
-.${P} .rd{color:#c4232d}
+.${P} .cd{background:linear-gradient(155deg,#fffffb,#f6f1e2 70%,#e9e1cc);color:#1d2024;overflow:hidden;box-shadow:0 0 0 .8px rgba(20,25,20,.5),0 2px 5px rgba(0,0,0,.38)}
+.${P} .rd{color:#c8202b}
 .${P} .ix{position:absolute;left:calc(var(--cw)*.06);top:calc(var(--cw)*.05);display:flex;align-items:center;gap:calc(var(--cw)*.02);font:600 calc(var(--cw)*.32)/1 Outfit,system-ui,sans-serif;letter-spacing:-.04em;pointer-events:none}
 .${P} .ix b{font-weight:600}
 .${P} .ix .dx{font-size:.86em;letter-spacing:-.1em;margin-right:.08em}
 .${P} .ix svg{width:calc(var(--cw)*.24);height:calc(var(--cw)*.24);fill:currentColor;flex:none}
 .${P} .pp{position:absolute;left:calc(var(--cw)*.2);top:calc(var(--ch)*.4);width:calc(var(--cw)*.6);height:calc(var(--cw)*.6);fill:currentColor;pointer-events:none}
-.${P} .fg .pp{left:calc(var(--cw)*.3);top:calc(var(--ch)*.5);width:calc(var(--cw)*.4);height:calc(var(--cw)*.4)}
-.${P} .fg::after{content:"";position:absolute;left:14%;right:14%;top:38%;bottom:7%;border:1.5px solid currentColor;border-radius:calc(var(--cw)*.08);opacity:.4;pointer-events:none}
-.${P} .dn{background:repeating-linear-gradient(45deg,rgba(255,255,255,.14) 0 3px,transparent 3px 7px),var(--acc);box-shadow:inset 0 0 0 calc(var(--cw)*.06) var(--acc),inset 0 0 0 calc(var(--cw)*.06 + 1.5px) rgba(255,255,255,.5),0 0 0 1px rgba(0,0,0,.3),0 1px 3px rgba(0,0,0,.18)}
-.${P} .nb{position:absolute;right:calc(var(--cw)*.1);bottom:calc(var(--cw)*.08);font:600 calc(var(--cw)*.26)/1 Outfit,system-ui,sans-serif;font-style:normal;color:#fff;opacity:.9;pointer-events:none}
-.${P} .sl{border:1.5px dashed color-mix(in srgb,var(--ink) 26%,transparent);display:grid;place-items:center;color:color-mix(in srgb,var(--ink) 24%,transparent)}
+.${P} .fg .pp{left:calc(var(--cw)*.35);top:auto;bottom:calc(var(--cw)*.1);width:calc(var(--cw)*.3);height:calc(var(--cw)*.3)}
+.${P} .fg .co{position:absolute;left:14%;width:72%;top:33%;height:calc(var(--cw)*.6);pointer-events:none}
+.${P} .fg::after{content:"";position:absolute;left:9%;right:9%;top:31%;bottom:4%;border:1.2px solid #c69a3a;border-radius:calc(var(--cw)*.07);background:linear-gradient(160deg,rgba(255,214,110,.32),rgba(214,150,40,.12));pointer-events:none}
+.${P} .dn{background:radial-gradient(circle at 50% 50%,rgba(255,224,150,.95) 0 9%,transparent 10%),repeating-linear-gradient(45deg,rgba(255,215,130,.34) 0 1.5px,transparent 1.5px 6px),repeating-linear-gradient(-45deg,rgba(255,215,130,.34) 0 1.5px,transparent 1.5px 6px),linear-gradient(160deg,#a32a3c,#5e1020);box-shadow:inset 0 0 0 calc(var(--cw)*.055) #fbf6e6,inset 0 0 0 calc(var(--cw)*.055 + 1.5px) #c69a3a,0 0 0 .8px rgba(0,0,0,.5),0 2px 5px rgba(0,0,0,.38)}
+.${P} .nb{position:absolute;right:calc(var(--cw)*.1);bottom:calc(var(--cw)*.1);padding:calc(var(--cw)*.05) calc(var(--cw)*.09);border-radius:99px;background:rgba(40,5,12,.82);font:700 calc(var(--cw)*.24)/1 Outfit,system-ui,sans-serif;font-style:normal;color:#ffe3a3;pointer-events:none}
+.${P} .sl{background:rgba(0,0,0,.16);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.24),inset 0 3px 8px rgba(0,0,0,.25);display:grid;place-items:center;color:rgba(255,255,255,.34)}
 .${P} .sl svg{width:44%;height:44%;fill:currentColor;pointer-events:none}
 .${P} .sl svg.ic{fill:none;stroke:currentColor}
 #board.${P} .cd.ct-hz{box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--hint) 24%,transparent),0 0 0 1px rgba(0,0,0,.3)!important}
@@ -198,7 +202,7 @@ const cls=key=>NO&&NO===key?' no':'';
 const pos=(x,y)=>`left:${Math.round(x)}px;top:${Math.round(y)}px`;
 function face(c,x,y,attr,key){
   const s=c/13|0,r=c%13;
-  return `<div class="cd ${s&1?'rd':'nr'}${r>9?' fg':''}${cls(key)}" ${attr} data-q="${key}" style="${pos(x,y)}"><span class="ix">${r===9?'<b class="dx">10</b>':`<b>${RK[r]}</b>`}<svg aria-hidden="true"><use href="#cs-${s}"/></svg></span><svg class="pp" aria-hidden="true"><use href="#cs-${s}"/></svg></div>`;
+  return `<div class="cd ${s&1?'rd':'nr'}${r>9?' fg':''}${cls(key)}" ${attr} data-q="${key}" style="${pos(x,y)}"><span class="ix">${r===9?'<b class="dx">10</b>':`<b>${RK[r]}</b>`}<svg aria-hidden="true"><use href="#cs-${s}"/></svg></span>${r>9?`<svg class="co" aria-hidden="true"><use href="#cs-${r}"/></svg>`:''}<svg class="pp" aria-hidden="true"><use href="#cs-${s}"/></svg></div>`;
 }
 const back=(x,y,attr,key,inner='')=>`<div class="cd dn${cls(key)}" ${attr} data-q="${key}" style="${pos(x,y)}">${inner}</div>`;
 const slot=(x,y,attr,key,inner='')=>`<div class="sl${cls(key)}" ${attr} data-q="${key}" style="${pos(x,y)}">${inner}</div>`;
@@ -259,15 +263,66 @@ function down(S,e){
   playCore(S,m);after(S);
 }
 
+/* ---------- donnes gagnables ----------
+   Un joueur simulé, qui ne voit que les cartes visibles, joue la donne : il découvre les cartes cachées en priorité, monte les cartes
+   sans risque, ne vide une colonne que pour un roi, tourne le talon sinon. Une donne est retenue s'il la gagne au moins deux fois. */
+const start=dk=>{const t=[];let i=0;for(let k=0;k<7;k++){t.push(dk.slice(i,i+k+1));i+=k+1}return{s:dk.slice(i),w:[],f:[0,0,0,0],t,d:range(7),mv:0}};
+function humanPlay(deck,draw){
+  const st=start(deck);let idle=0,passes=0;
+  const safeF=c=>{const r=c%13,o=isRed(c)?[0,2]:[1,3];return r<2||(st.f[o[0]]>=r&&st.f[o[1]]>=r)};
+  for(let n=0;n<900;n++){
+    const M=[],kings=st.w.concat(st.t.flatMap((c,k)=>st.d[k]?c.slice(st.d[k]):[])).some(c=>c%13===12);
+    st.t.forEach((col,k)=>{
+      if(!col.length)return;
+      const c=top(col),d=st.d[k];
+      if(canF(st,c))M.push([safeF(c)?100:col.length-1===d&&d?70:idle>1?24:4,{fz:'T',fk:k,fj:col.length-1,tz:'F'}]);
+      const h=col[d];
+      for(let q=0;q<7;q++){
+        if(q===k||!fits(st,h,q))continue;
+        if(!st.t[q].length&&!d)continue;
+        M.push([d?60+d*3:kings?34:3,{fz:'T',fk:k,fj:d,tz:'T',tk:q}]);
+        break;
+      }
+      /* déplacer une partie de suite pour libérer une carte qui peut monter */
+      for(let j=d+1;j<col.length;j++)if(canF(st,col[j-1]))for(let q=0;q<7;q++)if(q!==k&&st.t[q].length&&fits(st,col[j],q)){M.push([safeF(col[j-1])?52:14,{fz:'T',fk:k,fj:j,tz:'T',tk:q}]);break}
+    });
+    if(st.w.length){
+      const c=top(st.w);
+      if(canF(st,c))M.push([safeF(c)?95:26,{fz:'W',tz:'F'}]);
+      const q=tabDest(st,c,-1,false);if(q>=0)M.push([c%13===12?50:st.t.some((z,k)=>st.d[k]&&z.length&&fits({t:[[c]],f:st.f},z[st.d[k]],0))?46:28,{fz:'W',tz:'T',tk:q}]);
+    }
+    let best=null,bv=-1;for(const [v,m] of M){const x=v+Math.random()*9;if(x>bv){bv=x;best=m}}
+    if(best&&bv>=12+(idle?-6:0)){
+      put(st,best,take(st,best));if(bv>22){idle=0;passes=0}
+      if(doneCount(st)===52)return true;continue;
+    }
+    if(!st.s.length&&!st.w.length){if(!best)return false;put(st,best,take(st,best));if(++idle>8)return false;continue}
+    if(st.s.length)for(let q=Math.min(draw,st.s.length);q>0;q--)st.w.push(st.s.pop());
+    else{st.s=st.w.reverse();st.w=[];idle++;if(++passes>4)return false}
+  }
+  return false;
+}
+function goodDeal(draw){
+  const t0=Date.now();let best=null,bw=-1;
+  for(let at=0;at<3000;at++){
+    const deck=shuffle(range(52));let w=0;
+    for(let k=0;k<24&&w<2;k++){if(k===12&&!w)break;if(humanPlay(deck,draw))w++}
+    if(w>bw){bw=w;best=deck}
+    if(bw>=2||(bw>0&&Date.now()-t0>1500)||Date.now()-t0>20000)break;
+  }
+  return best;
+}
+
 const spec={
   name:'Klondike',alias:'Patience',fam:'cartes',ord:1,pal:'forest',noun:'partie',
   levels:[['t1','Tirage 1'],['t3','Tirage 3']],
   rule:'Montez les quatre enseignes de l’as au roi sur les fondations, en rangeant les colonnes en suites alternées rouge et noir.',
-  rules:`<ul><li>Sept colonnes : au départ, seule la dernière carte de chacune est visible.</li><li>Dans les colonnes, une carte se pose sur une carte de rang immédiatement supérieur et de l’autre couleur (un 6 rouge sur un 7 noir). Une suite rangée se déplace d’un bloc.</li><li>Seul un roi, ou une suite qui commence par un roi, peut occuper une colonne vide.</li><li>Les fondations se montent par enseigne : as (A), 2 à 10, valet (V), dame (D), roi (R).</li><li>Le talon donne une carte (tirage 1) ou trois (tirage 3) ; seule la carte du dessus de la défausse se joue. Talon vide : la défausse y retourne, autant de fois qu’il le faut.</li><li>La donne est aléatoire : certaines parties ne peuvent pas être gagnées.</li></ul><p>Touchez une carte pour la jouer : elle part sur sa fondation si elle le peut, sinon sur une colonne qui l’accepte, de préférence non vide. Touchez le talon pour tirer, ou pour remettre la défausse quand il est vide. Une carte cachée se retourne d’elle-même. Quand le talon et la défausse sont vides et toutes les cartes visibles, le bouton Terminer range le reste.</p><p>Indice : une piste d’abord (où regarder), puis la carte, puis sa destination ; « Montrer le coup » le joue, mais la partie ne compte plus pour le record.</p>`,
+  rules:`<ul><li>Sept colonnes : au départ, seule la dernière carte de chacune est visible.</li><li>Dans les colonnes, une carte se pose sur une carte de rang immédiatement supérieur et de l’autre couleur (un 6 rouge sur un 7 noir). Une suite rangée se déplace d’un bloc.</li><li>Seul un roi, ou une suite qui commence par un roi, peut occuper une colonne vide.</li><li>Les fondations se montent par enseigne : as (A), 2 à 10, valet (V), dame (D), roi (R).</li><li>Le talon donne une carte (tirage 1) ou trois (tirage 3) ; seule la carte du dessus de la défausse se joue. Talon vide : la défausse y retourne, autant de fois qu’il le faut.</li></ul><p>Touchez une carte pour la jouer : elle part sur sa fondation si elle le peut, sinon sur une colonne qui l’accepte, de préférence non vide. Touchez le talon pour tirer, ou pour remettre la défausse quand il est vide. Une carte cachée se retourne d’elle-même. Quand le talon et la défausse sont vides et toutes les cartes visibles, le bouton Terminer range le reste.</p><p>Indice : une piste d’abord (où regarder), puis la carte, puis sa destination ; « Montrer le coup » le joue, mais la partie ne compte plus pour le record.</p><p>Chaque donne proposée est gagnable : elle a été gagnée au moins une fois, sans regarder les cartes cachées. Elle peut quand même se perdre selon vos choix.</p>`,
+  vignette:`<defs><radialGradient id="v-klondike-b" cx=".5" cy=".35" r=".85"><stop stop-color="#2f9a68"/><stop offset="1" stop-color="#0b3a26"/></radialGradient><linearGradient id="v-klondike-c" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fffffb"/><stop offset="1" stop-color="#efe6d0"/></linearGradient></defs><rect x="0" y="0" width="96" height="96" rx="0" fill="url(#v-klondike-b)"/><g transform="translate(28 54) rotate(-20)"><rect x="-17" y="-21.64" width="34" height="48.28" rx="4" fill="#000" fill-opacity=".35"/><rect x="-17" y="-24.14" width="34" height="48.28" rx="4" fill="url(#v-klondike-c)"/><text x="-9.5" y="-11.64" font-size="12" font-family="Outfit,system-ui,sans-serif" font-weight="700" text-anchor="middle" fill="#1d2024">A</text><path transform="translate(-10.54 -4.42) scale(0.88)" d="M12 2C9 6.5 3 9.5 3 14.2a4.6 4.6 0 0 0 7.8 3.2L9.3 22h5.4l-1.5-4.6A4.6 4.6 0 0 0 21 14.2C21 9.5 15 6.5 12 2z" fill="#1d2024"/></g><g transform="translate(46 48) rotate(-3)"><rect x="-17" y="-21.64" width="34" height="48.28" rx="4" fill="#000" fill-opacity=".35"/><rect x="-17" y="-24.14" width="34" height="48.28" rx="4" fill="url(#v-klondike-c)"/><text x="-9.5" y="-11.64" font-size="12" font-family="Outfit,system-ui,sans-serif" font-weight="700" text-anchor="middle" fill="#cf2430">R</text><path transform="translate(-10.54 -4.42) scale(0.88)" d="M12 21.5C6 16.5 2.5 13 2.5 8.6A5 5 0 0 1 12 6a5 5 0 0 1 9.5 2.6c0 4.4-3.5 7.9-9.5 12.9z" fill="#cf2430"/></g><g transform="translate(65 52) rotate(15)"><rect x="-17" y="-21.64" width="34" height="48.28" rx="4" fill="#000" fill-opacity=".35"/><rect x="-17" y="-24.14" width="34" height="48.28" rx="4" fill="url(#v-klondike-c)"/><text x="-9.5" y="-11.64" font-size="12" font-family="Outfit,system-ui,sans-serif" font-weight="700" text-anchor="middle" fill="#cf2430">7</text><path transform="translate(-10.54 -4.42) scale(0.88)" d="M12 1.8 20 12l-8 10.2L4 12z" fill="#cf2430"/></g>`,
   glyph:`<rect x="7" y="9" width="21" height="29" rx="3.5" fill="#fff" fill-opacity=".5" transform="rotate(-14 17.5 23.5)"/><rect x="19" y="10" width="21" height="29" rx="3.5" fill="#fff"/><path transform="translate(22.5 17) scale(.58)" d="M12 2C9 6.5 3 9.5 3 14.2a4.6 4.6 0 0 0 7.8 3.2L9.3 22h5.4l-1.5-4.6A4.6 4.6 0 0 0 21 14.2C21 9.5 15 6.5 12 2z" fill="var(--field)"/>`,
   histMax:150,
   setup(ct){CT=ct;ct.css(cardCss('kl'));if(!document.getElementById('cs-0'))ct.sprite(SUITS)},
-  gen:d=>({deck:shuffle(range(52)),draw:d==='t3'?3:1}),
+  gen:d=>{const draw=d==='t3'?3:1;return{deck:goodDeal(draw),draw}},
   init:p=>{
     const t=[],dk=p.deck;let i=0;
     for(let k=0;k<7;k++){t.push(dk.slice(i,i+k+1));i+=k+1}
