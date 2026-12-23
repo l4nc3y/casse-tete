@@ -217,7 +217,7 @@ function modesHtml(g){
   const G=GAMES[g],o=curOpt(g);if(!o)return '';
   const vis=(G.opts||[]).filter(q=>!q.if||q.if(o)),row=q=>`<div class="optr"><span class="lab">${q.n}</span>${seg('opt',q.k,q.v,o[q.k],g,q.v.length,q.n)}</div>`;
   const main=vis.filter(q=>q.main),more=vis.filter(q=>!q.main),m=G.modes&&G.modes.find(x=>x[0]===o.mode),ch=more.filter(q=>o[q.k]!==q.v[0][0]).length;
-  return (G.modes?`${seg('opt','mode',G.modes,o.mode,g,G.modes.length===4?2:3,'Mode',' modes')}${m&&m[2]?`<p class="rule">${m[2]}</p>`:''}`:'')+main.map(row).join('')
+  return (G.modes?`${seg('opt','mode',G.modes,o.mode,g,G.modes.length===4?2:3,'Mode',' modes'+(G.modes.length===5?' m5':''))}${m&&m[2]?`<p class="rule">${m[2]}</p>`:''}`:'')+main.map(row).join('')
     +(more.length?`<button class="optb" data-act="opts" data-g="${g}" aria-expanded="${optsOpen}">Réglages${ch?` <b>${ch} modifié${ch>1?'s':''}</b>`:''}<svg class="ic" aria-hidden="true"><use href="#u-back"/></svg></button>${optsOpen?more.map(row).join(''):''}`:'');
 }
 
@@ -835,7 +835,7 @@ function endSheet(t,rec,prev){
   if(G.score){
     title=S.result==='win'?txt(G.winTitle,S)||'Partie gagnée':txt(G.loseTitle,S)||'Perdu';
     big=nf(G.score(S))+(G.unit||'');
-    msg=rec?(prev?`Nouveau record en niveau ${lvl}. L’ancien était de ${nf(prev)}.`:`Premier record en niveau ${lvl}.`):db.hi[key]?`Record en niveau ${lvl} : ${nf(db.hi[key])}.`:'';
+    msg=rec?(prev?`Nouveau record en niveau ${lvl}. L’ancien était de ${nf(prev)}${G.unit||''}.`:`Premier record en niveau ${lvl}.`):db.hi[key]?`Record en niveau ${lvl} : ${nf(db.hi[key])}${G.unit||''}.`:'';
   }else if(S.result==='win'){
     title=txt(G.winTitle,S)||(noun(G)==='grille'?'Grille résolue':'Partie gagnée');
     if(G.versus){const w=db.wins[key]||0;msg=`${w} victoire${w>1?'s':''} en niveau ${lvl}.`}
