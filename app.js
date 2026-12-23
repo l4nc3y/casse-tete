@@ -16,6 +16,7 @@
        la première valeur est celle par défaut, main affiche le réglage hors du volet « Réglages ». Le choix est gardé dans S.opt et passé à
        init(p,d,opt) et label(d,opt). recKey(d,opt) : clé de record ; recNote(d,opt) : précision après « Record » ; noWin(opt) : mode sans victoire
      winTitle, loseTitle : texte ou fonction de S
+     unit : unité ajoutée au score, par exemple ' m' (facultatif)
      score(S) → nombre : le record est alors le meilleur score, gagné ou perdu, au lieu du meilleur temps (facultatif)
      art() : SVG d'illustration de la fiche, pour un jeu sans vignette (facultatif)
      gen(d) → p : partie générée (objet JSON pur : tableaux ordinaires, jamais de tableau typé), ou null
@@ -216,7 +217,7 @@ function modesHtml(g){
   const G=GAMES[g],o=curOpt(g);if(!o)return '';
   const vis=(G.opts||[]).filter(q=>!q.if||q.if(o)),row=q=>`<div class="optr"><span class="lab">${q.n}</span>${seg('opt',q.k,q.v,o[q.k],g,q.v.length,q.n)}</div>`;
   const main=vis.filter(q=>q.main),more=vis.filter(q=>!q.main),m=G.modes&&G.modes.find(x=>x[0]===o.mode),ch=more.filter(q=>o[q.k]!==q.v[0][0]).length;
-  return (G.modes?`${seg('opt','mode',G.modes,o.mode,g,3,'Mode',' modes')}${m&&m[2]?`<p class="rule">${m[2]}</p>`:''}`:'')+main.map(row).join('')
+  return (G.modes?`${seg('opt','mode',G.modes,o.mode,g,G.modes.length===4?2:3,'Mode',' modes')}${m&&m[2]?`<p class="rule">${m[2]}</p>`:''}`:'')+main.map(row).join('')
     +(more.length?`<button class="optb" data-act="opts" data-g="${g}" aria-expanded="${optsOpen}">Réglages${ch?` <b>${ch} modifié${ch>1?'s':''}</b>`:''}<svg class="ic" aria-hidden="true"><use href="#u-back"/></svg></button>${optsOpen?more.map(row).join(''):''}`:'');
 }
 
@@ -833,7 +834,7 @@ function endSheet(t,rec,prev){
   let title,msg='',big='';
   if(G.score){
     title=S.result==='win'?txt(G.winTitle,S)||'Partie gagnée':txt(G.loseTitle,S)||'Perdu';
-    big=nf(G.score(S));
+    big=nf(G.score(S))+(G.unit||'');
     msg=rec?(prev?`Nouveau record en niveau ${lvl}. L’ancien était de ${nf(prev)}.`:`Premier record en niveau ${lvl}.`):db.hi[key]?`Record en niveau ${lvl} : ${nf(db.hi[key])}.`:'';
   }else if(S.result==='win'){
     title=txt(G.winTitle,S)||(noun(G)==='grille'?'Grille résolue':'Partie gagnée');
@@ -863,7 +864,7 @@ function fiche(g){
   const nn=noun(G),lost=db.loss[key]||0;
   const stat=G.versus
     ?`<span>Victoires <b>${wins}</b></span><span>Défaites <b>${db.loss[key]||0}</b></span>${db.draw[key]?`<span>Nuls <b>${db.draw[key]}</b></span>`:''}`
-    :`${G.label?`<span>${G.labelName||'Grille'} <b>${G.label(d,opt)}</b></span>`:''}<span>Record${G.recNote?G.recNote(d,opt):''} <b>${best?(G.score?nf:fmt)(best):'aucun'}</b></span><span>${G.noWin&&G.noWin(opt)?`<b>${lost}</b> ${lost>1?'parties jouées':'partie jouée'}`:`<b>${wins}</b> `+(nn==='grille'?(wins>1?'grilles résolues':'grille résolue'):(wins>1?'parties gagnées':'partie gagnée'))}</span>`;
+    :`${G.label?`<span>${G.labelName||'Grille'} <b>${G.label(d,opt)}</b></span>`:''}<span>Record${G.recNote?G.recNote(d,opt):''} <b>${best?(G.score?nf(best)+(G.unit||''):fmt(best)):'aucun'}</b></span><span>${G.noWin&&G.noWin(opt)?`<b>${lost}</b> ${lost>1?'parties jouées':'partie jouée'}`:`<b>${wins}</b> `+(nn==='grille'?(wins>1?'grilles résolues':'grille résolue'):(wins>1?'parties gagnées':'partie gagnée'))}</span>`;
   const resume=cur&&!cur.done?`<button class="btn sec" data-act="resume" data-g="${g}">Reprendre · ${modeName(G,cur.opt)||LL(G,cur.diff)} ${fmt(cur.el)}</button>`:'';
   openSheet(`<div class="fart">${art}</div>
     <div class="gh"><h3>${G.name}</h3><span class="alias">${G.alias||''}</span><button class="ib" data-act="rules" data-g="${g}" aria-label="Règles de ${G.name}">${ic('u-help')}</button></div>
@@ -882,7 +883,7 @@ function tileHtml(G){
   let s;
   if(going)s=`En cours · ${modeName(G,cur.opt)||LL(G,cur.diff)}`;
   else if(G.versus){const w=db.wins[key]||0;s=w?`${w} victoire${w>1?'s':''} · ${LL(G,d)}`:(G.alias||LL(G,d))}
-  else if(G.score)s=db.hi[key]?`Record ${nf(db.hi[key])} · ${LL(G,d)}`:(G.alias||LL(G,d));
+  else if(G.score)s=db.hi[key]?`Record ${nf(db.hi[key])}${G.unit||''} · ${LL(G,d)}`:(G.alias||LL(G,d));
   else s=db.best[key]?`Record ${fmt(db.best[key])} · ${LL(G,d)}`:(G.alias||LL(G,d));
   return `<button class="tile pal-${G.pal||'forest'}" data-act="open" data-g="${g}"><span class="tart">${vign(G)}${going?'<i class="tdot"></i>':''}</span><span class="tname">${G.name}</span><span class="tsub">${s}</span></button>`;
 }
