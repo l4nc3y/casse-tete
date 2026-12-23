@@ -21,18 +21,22 @@ const lv=S=>LV[S.diff]||LV.moyen;
 const MODES=[
   ['jour','Monde du jour','Le même parcours toute la journée, un nouveau à minuit. Votre meilleure course du jour revient courir à vos côtés.'],
   ['hasard','Au hasard','Un parcours inédit à chaque partie.'],
+  ['duel','Duel','Seul contre le fantôme de votre meilleure course. Dépassez-le, et c’est votre nouvelle course qu’il faudra battre.'],
   ['debout','Dernier debout','Vingt-neuf rivaux au départ. Restez en course quand tous les autres sont tombés.'],
   ['nuit','Nuit noire','Un parcours inédit, éclairé par votre seule lueur.']
 ];
 const modeOf=S=>S.opt&&S.opt.mode||'jour';
+/* pieux et crochets : facultatifs ; une partie d'avant ce réglage les garde */
+const spiky=o=>!(o&&o.pic==='sans');
+const PICS=new Set([2,7,13,14]); /* obstacles de PAT qui en contiennent */
 
 /* ---------- parcours ----------
    segs : sols et blocs, de a à b, dessus à la hauteur y (un trou est une absence de sol) ; led : passerelles, traversables par-dessous
    haz : pieux et crochets ; drum : bouches de vapeur ; stars : braises ; tips : sauts conseillés [x, durée d'appui], suivis par la foule avec plus ou moins d'adresse */
 const J0=13.5,J2=12.6,G=52,GH=30,HOLD=.28,RW=.3,RH=.92; /* sauts, gravité, gravité pendant l'appui, demi-largeur et hauteur d'un coureur */
 const PIT=-99;
-function mkWorld(seed,diff){
-  const L=LV[diff]||LV.moyen,r=rng(seed*7+13),W={seed,L,r,X:-14,y:0,segs:[],led:[],haz:[],drum:[],stars:[],tips:[],ns:0,last:-1,fav:[]};
+function mkWorld(seed,diff,sp){
+  const L=LV[diff]||LV.moyen,r=rng(seed*7+13),W={seed,L,r,X:-14,y:0,segs:[],led:[],haz:[],drum:[],stars:[],tips:[],ns:0,last:-1,fav:[],sp:sp!==false};
   ground(W,30);
   for(let i=0;i<3;i++)W.fav.push(r()*PAT.length|0); /* chaque monde a ses obstacles favoris */
   return W;
@@ -68,7 +72,7 @@ const PAT=[
 function extend(W,x){
   while(W.X<x){
     const r=W.r,v=vAt(W.L,W.X),D=1-Math.exp(-W.X/700),ok=[];
-    PAT.forEach((p,i)=>{if(p[0]<=D&&i!==W.last&&!(i===3&&W.y>3))for(let n=W.fav.includes(i)?3:p[0]>D-.25?2:1;n--;)ok.push(i)});
+    PAT.forEach((p,i)=>{if((W.sp||!PICS.has(i))&&p[0]<=D&&i!==W.last&&!(i===3&&W.y>3))for(let n=W.fav.includes(i)?3:p[0]>D-.25?2:1;n--;)ok.push(i)});
     let i=ok[r()*ok.length|0];if(W.y>5)i=4;
     const p=PAT[W.last=i],rest=v*(.62-.34*D+r()*(.5-.22*D)+p[1]);
     if(i!==10&&r()<.22){const n=3+(r()*3|0);for(let k=0;k<n;k++)star(W,W.X+1+k*.8,W.y+.6)}
@@ -166,11 +170,11 @@ function rival(st,W,r,v){
 const day=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
 const DORD=['facile','moyen','difficile','expert'];
 const daySeed=(dy,d)=>(dy*31+DORD.indexOf(d)*977+4211)%2147480000;
-function fresh(d,mode,g,sd){
-  const L=LV[d]||LV.moyen,dy=day(),seed=mode==='jour'?daySeed(dy,d):sd||1+(Math.random()*2147480000|0);
-  const st={mode:'play',seed,day:mode==='jour'?dy:0,cam:0,n:0,wait:1,rest:0,stars:0,rec:[],me:runner(0,0),riv:[],gh:null,dn:0};
+function fresh(d,mode,g,sd,today){ /* today : duel sur le monde du jour */
+  const L=LV[d]||LV.moyen,dy=day(),daily=mode==='jour'||today,seed=daily?daySeed(dy,d):mode==='duel'?daySeed(0,d):sd||1+(Math.random()*2147480000|0);
+  const st={mode:'play',seed,day:daily?dy:0,cam:0,n:0,wait:1,rest:0,stars:0,rec:[],me:runner(0,0),riv:[],gh:null,dn:0,gd:g&&g.d||0,gp:0}; /* gd : distance du fantôme ; gp : fantôme dépassé */
   st.me.rs=L.rs;
-  const n=mode==='debout'?29:9,r=rng(seed+((mode==='jour'?0:1)*7919)),nm=NAMES.slice(),q=mode==='debout'?2.1:1;
+  const n=mode==='debout'?29:mode==='duel'?0:9,r=rng(seed+((mode==='jour'?0:1)*7919)),nm=NAMES.slice(),q=mode==='debout'?2.1:1;
   for(let i=0;i<n;i++){
     const R=runner(n>10?-3.2+i*.26:[-2.6,-1.9,-1.2,-.6,.7,1.4,2.1,2.9,3.6][i],0),a=r();
     R.s=1+(r()*2147480000|0);Object.assign(R,{k:0,ax:null,ah:0,no:0,hd:0,wt:0});R.q=(.02+.07*a)*L.sk*q;R.e=(.004+.05*r()*(.15+a))*L.sk*q;R.a=((i*3+(seed%8))%8)+8*(r()*24|0);R.nm=nm.splice(r()*nm.length|0,1)[0]||'Coureur';st.riv.push(R);
@@ -182,31 +186,42 @@ function fresh(d,mode,g,sd){
 let WL=null;
 function world(S){
   const st=S.st;
-  if(!WL||WL.seed!==st.seed||WL.L!==lv(S)||WL.lo>st.cam){
-    WL=mkWorld(st.seed,S.diff);WL.t0=0;WL.lo=0;
+  if(!WL||WL.seed!==st.seed||WL.L!==lv(S)||WL.sp!==spiky(S.opt)||WL.lo>st.cam){
+    WL=mkWorld(st.seed,S.diff,spiky(S.opt));WL.t0=0;WL.lo=0;
   }
   extend(WL,st.cam+45);
   if(st.cam-WL.lo>120){prune(WL,st.cam);WL.lo=st.cam-29;const k=Math.min(...st.riv.filter(r=>!r.out).map(r=>r.k),1e9);if(k<1e9&&k>WL.t0+40){WL.tips.splice(0,k-WL.t0);WL.t0=k}}
   return WL;
 }
 const dist=r=>Math.max(0,Math.floor((r.out?r.d:r.x)-r.o));
+/* le fantôme rejoue ses appuis avec un peu d'avance (LEAD pas) : il court juste devant au lieu de se confondre avec le joueur */
+const LEAD=15;
+function ghost(st,W){
+  const g=st.gh;if(!g)return;
+  if(g.n===undefined){g.n=st.wait||st.n<2?0:st.n;g.cam=g.n?st.cam:0}
+  while(!g.out&&g.n<st.n+LEAD){
+    const v=vAt(W.L,g.cam);g.n++;g.cam+=v*DT;
+    while(g.i<g.rec.length&&Math.abs(g.rec[g.i])<=g.n){if(g.rec[g.i]>0){press(g);g.p=1}else g.p=0;g.i++}
+    stepR(g,W,g,v,g.p);if(g.out)ev('gone',g.x,g.y);
+  }
+}
 /* un pas pour tout le monde ; hold : doigt posé */
 function tick(S,hold){
   const st=S.st,W=world(S),v=vAt(W.L,st.cam),me=st.me;
   st.n++;st.cam+=v*DT;
   for(const r of st.riv)if(!r.out){stepR(st,W,r,v,rival(st,W,r,v));if(r.out){st.dn++;ev('fall',r.x,r.y,r.nm)}}
-  const g=st.gh;
-  if(g&&!g.out){while(g.i<g.rec.length&&Math.abs(g.rec[g.i])<=st.n){if(g.rec[g.i]>0){press(g);g.p=1}else g.p=0;g.i++}stepR(st,W,g,v,g.p)}
+  ghost(st,W);
   if(me.out)return;
   stepR(st,W,me,v,hold,1);
   if(me.bu<=0)for(let i=W.stars.length-1;i>=0;i--){const s=W.stars[i];if(Math.abs(s[0]-me.x)<.62&&Math.abs(s[1]-me.y-.5)<.8){W.stars.splice(i,1);st.stars++;ev('star',s[0],s[1])}}
+  if(modeOf(S)==='duel'&&st.gd&&!st.gp&&dist(me)>st.gd){st.gp=1;ev('beat',me.x,me.y)}
   if(me.out){st.mode='dead';st.rest=0}
   else if(modeOf(S)==='debout'&&st.dn>=st.riv.length){st.mode='won';st.rest=0;ev('won',me.x,me.y)}
 }
 const rank=st=>1+st.riv.filter(r=>!r.out||dist(r)>dist(st.me)).length;
 
 /* ==================== affichage ====================
-   Univers sombre : silhouettes en contre-jour. Le fond reste plus clair que les coureurs et le sol, pour que tout se lise d'un coup d'œil ;
+   Univers sombre : ombres en contre-jour. Le fond reste plus clair que les coureurs et le sol, pour que tout se lise d'un coup d'œil ;
    la couleur est réservée à ce qui compte : braises à ramasser, pieux rougeoyants, lueur du joueur. */
 const RM=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
 let cv=null,cx=null,VW=390,VH=600,K=80,k=26; /* K : pixels réels par mètre des images préparées ; k : échelle de l'image en cours */
@@ -245,62 +260,70 @@ function land(S){
 }
 
 /* ---------- coureurs ---------- */
-const FOLK=['Le rôdeur','La vagabonde','Le corbeau','Le veilleur','Le colosse','La messagère','Le moine','La sentinelle'];
+const FOLK=['Flammèche','Cornu','Bourgeon','Noctule','Ronce','Chapeau','Falot','Voilé'];
 /* [nom, prix en braises, couleur] ; la dernière se gagne */
 const GLOW=[['Aucune',0,''],['Braise',0,'#ff8a3c'],['Givre',40,'#7fd4ff'],['Absinthe',80,'#a6ff5e'],['Sang',120,'#ff3b4e'],['Améthyste',180,'#b98aff'],['Spectre',250,'#e9f6ff'],['Aurore',350,'*'],['Feu sacré',-1,'#ffd34d']];
 const RIV=['#8fa3b5','#b59a86','#8fb0a0','#a792b8','#b58a8a'];
 const glowOf=w=>w<0?RIV[(-w-1)%RIV.length]:GLOW[w][2]==='*'?`hsl(${(clock*50)%360|0} 90% 70%)`:GLOW[w][2];
 /* membre effilé */
 function limb(g,x0,y0,a,x1,y1,b){const t=Math.atan2(y1-y0,x1-x0)+Math.PI/2,c=Math.cos(t),s=Math.sin(t);g.beginPath();g.moveTo(x0+c*a,y0+s*a);g.lineTo(x1+c*b,y1+s*b);g.arc(x1,y1,b,t,t+Math.PI,true);g.lineTo(x0-c*a,y0-s*a);g.arc(x0,y0,a,t+Math.PI,t,true);g.fill()}
-/* squelette : f 0 à 11 course, 12 montée, 13 chute, 14 choc, 15 arrêt ; angles depuis la verticale, positifs vers l'avant */
+/* ombres : petites créatures aux pattes fines et aux deux yeux de braise ; f 0 à 11 course, 12 montée, 13 chute, 14 choc, 15 arrêt.
+   sx, sy : écrasement et étirement du corps ; lean : inclinaison ; by : bas du corps ; wag : balancement des appendices */
 const RUNF=12;
 function bones(f){
-  const run=f<RUNF,p=f/RUNF*TAU,leg=q=>run?[.12+.82*Math.sin(q),.22+1.45*Math.max(0,Math.cos(q+.4))]:null;
-  const L=run?[leg(p),leg(p+Math.PI)]:f===12?[[1.15,1.5],[-.55,.55]]:f===13?[[.62,.75],[-.35,.95]]:f===14?[[.7,.4],[.1,.7]]:[[.1,.12],[-.12,.06]];
-  const A=run?[[-.95*Math.sin(p)-.1,1.45],[.95*Math.sin(p)-.1,1.45]]:f===12?[[2.2,.5],[-1.2,.7]]:f===13?[[1.9,.4],[-1.7,.5]]:f===14?[[2.3,.3],[1.7,.4]]:[[.12,.25],[-.1,.3]];
-  const lean=run?.27:f===12?.22:f===13?.08:f===14?-.42:.03,hy=-.5-(run?.045*Math.abs(Math.cos(p)):0);
-  return{L,A,lean,hx:0,hy,sx:Math.sin(lean)*.31,sy:hy-Math.cos(lean)*.31,p,run};
+  const run=f<RUNF,p=f/RUNF*TAU,q=run?Math.cos(p*2):0;
+  const [sx,sy,lean]=run?[1-.05*q,1+.06*q,.16]:f===12?[.9,1.17,.2]:f===13?[.95,1.08,-.06]:f===14?[1.17,.8,-.4]:[1,1,0];
+  return{run,p,sx,sy,lean,by:-.24-(run?.05*Math.abs(Math.cos(p)):f===12?.04:0),wag:run?Math.sin(p*2)*.05:f===12?.12:f===13?-.13:f===14?-.08:0};
 }
-function figure(g,a,f,w){
-  const B=bones(f),big=a===4?1.28:1,flap=B.run?Math.sin(B.p*2)*.05:f===12?-.1:f===13?.16:0;
-  const seg=(x,y,t,l)=>[x+Math.sin(t)*l,y+Math.cos(t)*l];
-  const leg=([t,q])=>{const [kx,ky]=seg(B.hx,B.hy,t,.255),[ax,ay]=seg(kx,ky,t-q,.25);limb(g,B.hx,B.hy,.068*big,kx,ky,.05*big);limb(g,kx,ky,.05*big,ax,ay,.03);const u=t-q*.75;limb(g,ax,ay,.032,ax+Math.cos(u)*.1,ay-Math.sin(u)*.1+.012,.02)};
-  const arm=([t,q])=>{const x=B.sx,y=B.sy+.04,[ex,ey]=seg(x,y,t,.17*big),[hx,hy]=seg(ex,ey,t+q,.17);limb(g,x,y,.045*big,ex,ey,.034*big);limb(g,ex,ey,.034*big,hx,hy,.022*big)};
-  leg(B.L[1]);arm(B.A[1]);
-  /* buste */
-  g.save();g.translate(B.hx,B.hy);g.rotate(B.lean);
-  g.beginPath();g.moveTo(-.075*big,.03);g.quadraticCurveTo(-.1*big,-.16,-.1*big*big,-.3);g.quadraticCurveTo(0,-.36,.095*big*big,-.29);g.quadraticCurveTo(.09*big,-.14,.07*big,.03);g.closePath();g.fill();
-  /* vêtements */
-  const tail=(l,n)=>{g.beginPath();g.moveTo(.07,-.2);g.lineTo(-.09,-.28);g.quadraticCurveTo(-.17,-.05,-.12-l*.62,l*.62+flap);g.lineTo(-.06-l*.42,l*.5+flap*.4);g.lineTo(-.03-l*.32,l*.86+flap);g.lineTo(.02-l*.1,l*.55);g.lineTo(.06,l*.62-flap*.6);g.quadraticCurveTo(.1,.05,.07,-.2);g.closePath();g.fill()};
-  if(a===0)tail(.2);else if(a===1)tail(.15);else if(a===2)tail(.33);else if(a===3)tail(.42);else if(a===5)tail(.1);
-  else if(a===6){g.beginPath();g.moveTo(-.1,-.28);g.quadraticCurveTo(-.17,.05,-.24+flap*.4,.27+flap*.5);g.lineTo(.17,.25-flap*.4);g.quadraticCurveTo(.13,0,.09,-.28);g.closePath();g.fill()}
-  else if(a===4){for(const s of[-1,1]){g.beginPath();g.moveTo(s*.06,-.24);g.lineTo(s*.2,-.27);g.lineTo(s*.21,-.42);g.lineTo(s*.12,-.36);g.lineTo(s*.05,-.42);g.closePath();g.fill()}}
-  else if(a===7){g.beginPath();g.moveTo(-.12,-.3);g.lineTo(.12,-.3);g.lineTo(.1,-.16);g.lineTo(.12,.12);g.lineTo(-.12,.12);g.lineTo(-.1,-.16);g.closePath();g.fill()}
-  if(a===5){g.save();g.translate(-.11,-.06);g.rotate(.3+flap);rr(g,-.09,-.07,.16,.15,.03);g.fill();g.restore()}
-  /* tête, redressée */
-  g.translate(.01,-.315);g.rotate(-B.lean*.75);
-  limb(g,0,.03,.04,.012,-.05,.036);
-  if(a===4)g.scale(.92,.92);
-  ell(g,.022,-.12,.078,.092,.08);g.fill();
-  if(a===0||a===6){g.beginPath();g.moveTo(.1,-.17);g.quadraticCurveTo(.07,-.27,-.04,-.255);if(a===0)g.lineTo(-.2,-.23+flap*.5);g.quadraticCurveTo(-.13,-.1,-.12,.05);g.lineTo(.07,.04);g.quadraticCurveTo(.03,-.06,.1,-.17);g.closePath();g.fill()}
-  else if(a===1){g.beginPath();g.moveTo(.08,-.2);g.quadraticCurveTo(-.03,-.27,-.09,-.17);g.bezierCurveTo(-.2,-.1,-.26,-.1+flap,-.4,-.02+flap*1.6);g.bezierCurveTo(-.28,-.02+flap,-.2,.05,-.08,.02);g.closePath();g.fill()}
-  else if(a===2){g.beginPath();g.moveTo(.06,-.16);g.quadraticCurveTo(.18,-.15,.29,-.03);g.quadraticCurveTo(.15,-.06,.06,-.05);g.closePath();g.fill();ell(g,.01,-.19,.17,.026,-.06);g.fill();rr(g,-.075,-.3,.17,.12,.03);g.fill()}
-  else if(a===3){ell(g,.01,-.175,.235,.03,-.05);g.fill();g.beginPath();g.moveTo(-.085,-.17);g.quadraticCurveTo(-.07,-.31,.0,-.29);g.quadraticCurveTo(.08,-.32,.105,-.18);g.closePath();g.fill()}
-  else if(a===5){g.beginPath();g.moveTo(-.02,-.21);g.bezierCurveTo(-.16,-.28,-.24,-.2+flap,-.34,-.1+flap*2);g.bezierCurveTo(-.24,-.12+flap,-.14,-.12,-.05,-.12);g.closePath();g.fill()}
-  else if(a===7){g.beginPath();g.moveTo(-.09,-.06);g.quadraticCurveTo(-.11,-.24,.02,-.24);g.quadraticCurveTo(.13,-.23,.12,-.06);g.closePath();g.fill();for(const s of[-1,1]){g.beginPath();g.moveTo(.015+s*.07,-.2);g.quadraticCurveTo(.015+s*.18,-.22,.015+s*.17,-.36);g.quadraticCurveTo(.015+s*.1,-.27,.015+s*.03,-.225);g.closePath();g.fill()}}
+/* point du corps (repère du corps : bas en 0, sommet vers -.6) ramené au repère du sol */
+const at=(B,x,y)=>{const u=x*B.sx,v=y*B.sy,c=Math.cos(B.lean),s=Math.sin(B.lean);return[u*c-v*s,B.by+u*s+v*c]};
+function figure(g,a,f){
+  const B=bones(f),w=B.wag,seg=(x,y,t,l)=>[x+Math.sin(t)*l,y+Math.cos(t)*l];
+  /* pattes */
+  const leg=(x0,q,back)=>{
+    const [t,n]=B.run?[.1+.95*Math.sin(q),.2+1.5*Math.max(0,Math.cos(q+.4))]:f===12?(back?[-.8,.5]:[.9,1.5]):f===13?(back?[-.5,.7]:[.6,.5]):f===14?(back?[.2,.6]:[.9,.3]):[back?-.1:.1,.05];
+    const [X0,Y0]=at(B,x0,-.04),[kx,ky]=seg(X0,Y0,t,.15),[ax,ay]=seg(kx,ky,t-n,.14),u=t-n*.7;
+    limb(g,X0,Y0,.04,kx,ky,.028);limb(g,kx,ky,.028,ax,ay,.02);limb(g,ax,ay,.024,ax+Math.cos(u)*.085,ay-Math.sin(u)*.085+.008,.017);
+  };
+  leg(-.07,B.p+Math.PI,true);
+  g.save();g.translate(0,B.by);g.rotate(B.lean);g.scale(B.sx,B.sy);
+  const P=(...q)=>{g.beginPath();g.moveTo(q[0],q[1]);for(let i=2;i<q.length;i+=4)g.quadraticCurveTo(q[i],q[i+1],q[i+2],q[i+3]);g.closePath();g.fill()};
+  const body=(x,h)=>{g.beginPath();g.moveTo(-.17*x,-.03);g.bezierCurveTo(-.32*x,-.2,-.25*x,-h,0,-h);g.bezierCurveTo(.25*x,-h,.31*x,-.2,.17*x,-.03);g.bezierCurveTo(.1*x,.045,-.1*x,.045,-.17*x,-.03);g.closePath();g.fill()};
+  if(a===0){ /* flamme */
+    P(-.19,-.03,-.36,-.26,-.2,-.46,-.16,-.6,-.34-w,-.78+w,-.1,-.76,-.04,-.63,-.02,-.76,-.14-w,-.93+w,.1,-.82,.13,-.6,.33,-.34,.18,-.03,0,.06,-.19,-.03);
+  }else if(a===1){ /* cornes recourbées */
+    body(1,.56);P(-.17,-.44,-.36,-.58,-.3-w*.4,-.85,-.22,-.66,-.03,-.55);P(.05,-.55,.24,-.63,.25-w*.4,-.88,.36,-.6,.18,-.42);
+  }else if(a===2){ /* tige et feuilles */
+    body(1.02,.54);limb(g,0,-.5,.022,-.05-w*.6,-.72,.015);const x=-.05-w*.6;P(x,-.71,x-.12,-.9,x-.33-w,-.8+w,x-.2,-.66,x,-.71);P(x,-.71,x+.06,-.95,x+.27-w,-.93-w,x+.24,-.72,x,-.71);
+  }else if(a===3){ /* grandes oreilles, ailes au dos */
+    body(.96,.54);P(-.2,-.36,-.3,-.66,-.27-w*.5,-.92,-.06,-.74,-.01,-.5);P(.02,-.5,.12,-.74,.26-w*.5,-.88,.26,-.6,.18,-.36);
+    g.beginPath();g.moveTo(-.16,-.36);g.lineTo(-.5,-.5-w*2.4);g.quadraticCurveTo(-.45,-.36-w,-.53,-.24-w*1.5);g.quadraticCurveTo(-.4,-.3,-.38,-.14-w);g.quadraticCurveTo(-.28,-.22,-.17,-.12);g.closePath();g.fill();
+  }else if(a===4){ /* épines sur le dos */
+    body(1,.55);for(let i=0;i<6;i++){const t=-2.95+i*.33,c=Math.cos(t),s=Math.sin(t),x=c*.2,y=-.29+s*.25,l=.17+(i%2)*.05,k=t-.35-w;g.beginPath();g.moveTo(x-s*.06,y+c*.06);g.lineTo(x+Math.cos(k)*l,y+Math.sin(k)*l);g.lineTo(x+s*.06,y-c*.06);g.closePath();g.fill()}
+  }else if(a===5){ /* chapeau de champignon */
+    body(.86,.5);g.save();g.translate(0,-.42);g.rotate(-w*.5);P(-.4,.03,-.38,-.38,.0,-.4,.38,-.38,.4,.03,.2,.1,0,.05,-.2,.1,-.4,.03);g.restore();
+  }else if(a===6){ /* fanal au bout d'une tige */
+    body(1.06,.52);g.beginPath();g.moveTo(-.06,-.48);g.bezierCurveTo(-.08,-.8,.16-w,-.94,.36-w,-.78);g.lineTo(.35-w,-.755);g.bezierCurveTo(.16-w,-.88,-.01,-.76,.0,-.48);g.closePath();g.fill();disc(g,.36-w,-.72,.05);g.fill();
+  }else{ /* voile en lambeaux */
+    g.beginPath();g.moveTo(.02,-.6);g.bezierCurveTo(.26,-.6,.27,-.3,.23,.02);g.lineTo(.15,-.05);g.lineTo(.08,.1-w*.4);g.lineTo(-.01,-.02);g.lineTo(-.12-w,.12);g.lineTo(-.18,.0);g.lineTo(-.36-w*1.6,.08+w);g.bezierCurveTo(-.26,-.12,-.28,-.6,.02,-.6);g.closePath();g.fill();
+  }
   g.restore();
-  leg(B.L[0]);arm(B.A[0]);
+  leg(.06,B.p,false);
 }
-/* centre du visage et nuque, pour l'œil et l'écharpe */
-function face(f){const B=bones(f),t=B.lean*.25;return[B.sx+.01+Math.sin(t)*.12+.055,B.sy-.135,B.sx-.02,B.sy+.02]}
+/* yeux, attache de la traînée, sommet de la tête, fanal */
+function face(f){const B=bones(f);return{l:at(B,.045,-.345),r:at(B,.165,-.34),n:at(B,-.17,-.27),t:at(B,0,-.6),b:at(B,.36-B.wag,-.72),a:B.lean,s:f===14?.35:1}}
+/* deux yeux en amande, plus vifs au centre */
+function eyes(g,F,x,y,s,c,wide){
+  for(const [e,k] of[[F.l,1],[F.r,-1]]){const u=x+e[0]*s,v=y+e[1]*s;g.fillStyle=c;g.beginPath();g.ellipse(u,v,.036*s,.056*s*wide*F.s,F.a+k*.22,0,TAU);g.fill();g.fillStyle='#fffdf4';g.beginPath();g.ellipse(u+.004*s,v,.017*s,.031*s*wide*F.s,F.a+k*.22,0,TAU);g.fill()}
+}
 const SZ=1.3; /* taille du dessin par rapport au gabarit de calcul */
 const pics={};
-function sprite(a,f,rim){
-  const id=a*100+f+rim;if(pics[id])return pics[id];
+function sprite(a,f,rim,ink){
+  const id=a*100+f+rim+(ink||'');if(pics[id])return pics[id];
   if(Object.keys(pics).length>420)for(const i in pics)delete pics[i];
   const c=mkc(K*1.9,K*1.9),g=c.getContext('2d');g.setTransform(K*SZ,0,0,K*SZ,K*.95,K*1.6);
   g.save();g.translate(.02,-.016);g.fillStyle=rim;figure(g,a,f);g.restore();
-  g.fillStyle=INK;figure(g,a,f);return pics[id]=c;
+  g.fillStyle=ink||INK;figure(g,a,f);return pics[id]=c;
 }
 function pose(r,st){
   if(r.su>0)return 14;if(st.wait)return 15;
@@ -380,7 +403,7 @@ function scenery(S,L,W){
     const u=landAt(S,x),D=LANDS[u];plant(mask(3,u,c*5&3,mix(D.hill[2],D.sky[2],.13)),X(x),Y(y)+.1*k,k*(.72+h*.4),c&1);
   }
   for(let m=Math.max(250,Math.ceil((x0-1)/250)*250);m<x1+1;m+=250)sign(W,m,nf(m),mix(edge,'#ffffff',.2));
-  if(best>30&&best>x0-1&&best<x1+1)sign(W,best,'Record','#ffb86b');
+  if(best>30&&best>x0-1&&best<x1+1)sign(W,best,modeOf(S)==='duel'?'Fantôme':'Record','#ffb86b');
   /* sol */
   for(let i=0;i<W.segs.length;i++){
     const s=W.segs[i];if(s.b<x0||s.a>x1)continue;
@@ -498,6 +521,8 @@ function events(S){
     else if(n==='pop')puff(x,y+.5,16,[me,'#ffffff'],4.5);
     else if(n==='out'){puff(x,y+.5,34,[INK,INK,me],4.5,1.5);shake=.3}
     else if(n==='fall'){news.push({l:0,t:`${e[3]} disparaît à ${nf(Math.max(0,x|0))} m`});if(news.length>2)news.shift()}
+    else if(n==='gone'){puff(x,y+.5,18,['#ffffff','#93a9bd'],3.5,1);news.push({l:0,t:'Votre fantôme s’arrête ici'})}
+    else if(n==='beat'){news.push({l:0,t:'Fantôme dépassé !'});for(let i=0;i<3;i++)puff(x+i-1,y+1,12,['#ffffff',me,'#c8d6e2'],5,2)}
     else if(n==='won')for(let i=0;i<5;i++)puff(x+i-2,y+1+i%3,14,['#ffb34d','#ff7a2c','#fff3cf'],6,3);
     sound(n,e);
   }
@@ -513,10 +538,15 @@ function stepFx(dt){
 
 /* ---------- réglages, braises, vestiaire, record du jour ---------- */
 const PREF='casse-tete.cohue';
-let pref={son:1,mus:1,ls:0,a:0,w:1,et:0,ok:[0,1],j:{}}; /* a : silhouette, w : lueur, et : braises, ok : lueurs acquises, lau : feu sacré gagné, j : records du jour */
+let pref={son:1,mus:1,ls:0,a:0,w:1,et:0,ok:[0,1],j:{}}; /* a : créature, g : fantômes du duel, w : lueur, et : braises, ok : lueurs acquises, lau : feu sacré gagné, j : records du jour */
 try{Object.assign(pref,JSON.parse(localStorage.getItem(PREF)||'{}'))}catch(e){}
 const savePref=()=>{try{localStorage.setItem(PREF,JSON.stringify(pref))}catch(e){}};
 const today=()=>{const d=day();if(pref.j.day!==d)pref.j={day:d};return pref.j};
+
+/* meilleure course à battre, avec ses appuis : celle du jour, ou celle du parcours fixe du duel ; à part sans pieux */
+const store=o=>o&&o.mode==='duel'&&o.par!=='jour'?pref.g||(pref.g={}):today();
+const slot=(d,o)=>d+(spiky(o)?'':'-s');
+const best1=(d,o)=>{const m=o&&o.mode||'jour';return m==='jour'||m==='duel'?store(o)[slot(d,o)]||null:null};
 
 /* ---------- sons de synthèse, musique ---------- */
 let ac=null,mast=null,mt=0,mi=0;
@@ -554,6 +584,7 @@ function sound(n,e){
     case 'bubble':tone('sine',220,330,.7,.14);tone('sine',277,415,.7,.1);hiss(600,2400,.6,.16);break;
     case 'pop':hiss(1800,600,.22,.2);break;
     case 'out':tone('sine',130,32,1.1,.42);tone('sawtooth',98,49,.9,.07);hiss(900,120,.8,.24);break;
+    case 'beat':[330,440,554].forEach((f,i)=>tone('triangle',f,f,.6,.12,i*.12));break;
     case 'won':[220,277,330,440,554].forEach((f,i)=>tone('triangle',f,f,.9,.12,i*.16));break;
     case 'count':tone('sine',e[1],e[1]*.98,.16,.2);break;
     case 'storm':hiss(180,50,1.8,.6,.25,.6);tone('sine',60,28,1.5,.3,.25);break;
@@ -613,13 +644,14 @@ function ribbon(x,y,r,c,len,a){
   cx.moveTo(up[0],up[1]);for(let i=2;i<up.length;i+=2)cx.lineTo(up[i],up[i+1]);for(let i=dn.length-2;i>=0;i-=2)cx.lineTo(dn[i],dn[i+1]);cx.closePath();cx.fill();cx.globalAlpha=1;
 }
 /* a : opacité ; me : lueur entière */
-function drawRunner(r,st,f,look,rim,a,me){
+function drawRunner(r,st,f,look,rim,a,me,ink){
   const x=X(lerp(r.px,r.x,f)),y=Y(lerp(r.py,r.y,f)),p=pose(r,st),z=k/K,c=glowOf(look[1]),F=face(p),s=k*SZ,A=(a===undefined?1:a)*(r.iv>0&&r.su<=0&&(clock*14&1)?.55:1);
   if(me&&c){cx.save();cx.globalCompositeOperation='lighter';cx.globalAlpha=.5*A;cx.fillStyle=rgrad(cx,x,y-.7*k,1.7*k,/^#/.test(c)?al(c,.6):c.replace(')',' / .6)'),'rgba(0,0,0,0)');disc(cx,x,y-.7*k,1.7*k);cx.fill();cx.restore()}
-  if(c)ribbon(x+F[2]*s,y+F[3]*s,r,c,me?1.5:.75,(me?1:.55)*A);
-  cx.globalAlpha=A;const q=sprite(look[0],p,rim);cx.drawImage(q,x-.95*k,y-1.6*k+.04*k,q.width*z,q.height*z);
-  cx.fillStyle=c||'#dfe6ee';ell(cx,x+F[0]*s,y+F[1]*s,.034*k,.024*k);cx.fill();
-  if(me&&look[1]===8){for(let i=0;i<5;i++){const t=(clock*1.6+i*.2)%1;cx.globalAlpha=(1-t)*.9*A;cx.fillStyle=i&1?'#ff8a3c':'#ffd34d';disc(cx,x+(F[0]-.12+(i-2)*.05)*s-t*.35*k,y+(F[1]-.1)*s-t*.4*k,.07*k*(1-t*.6));cx.fill()}}
+  if(c)ribbon(x+F.n[0]*s,y+F.n[1]*s,r,c,me?1.35:.6,(me?.95:.5)*A);
+  cx.globalAlpha=A;const q=sprite(look[0],p,rim,ink);cx.drawImage(q,x-.95*k,y-1.6*k+.04*k,q.width*z,q.height*z);
+  const blink=(clock*.31+r.o*.7+(r.a||0)*.13)%1>.965?.12:1;eyes(cx,F,x,y,s,c||'#dfe6ee',blink);
+  if(look[0]===6){const u=x+F.b[0]*s,v=y+F.b[1]*s;cx.save();cx.globalCompositeOperation='lighter';cx.fillStyle=rgrad(cx,u,v,.3*k,'rgba(255,240,205,.8)','rgba(255,200,120,.2)','rgba(255,190,110,0)');disc(cx,u,v,.3*k);cx.fill();cx.restore()}
+  if(me&&look[1]===8){for(let i=0;i<5;i++){const t=(clock*1.6+i*.2)%1;cx.globalAlpha=(1-t)*.9*A;cx.fillStyle=i&1?'#ff8a3c':'#ffd34d';disc(cx,x+(F.t[0]+(i-2)*.05)*s-t*.35*k,y+F.t[1]*s-t*.4*k,.07*k*(1-t*.6));cx.fill()}}
   cx.globalAlpha=1;
   if(r.bu>0){const w=y-.65*k,q=1.05*k*(1+Math.sin(clock*7)*.04),g=me&&/^#/.test(c)&&c||'#dfe9f5';cx.save();cx.globalCompositeOperation='lighter';cx.fillStyle=rgrad(cx,x,w,q,al(g,0),al(g,.1),al(g,.42),al(g,0));disc(cx,x,w,q);cx.fill();cx.restore()}
 }
@@ -656,7 +688,7 @@ function draw(S,f){
   /* foule, fantôme, joueur */
   const rim=L.sol[0];
   for(const r of st.riv)if(!r.out||st.n-r.out<40)drawRunner(r,st,r.out?1:f,rivLook(r),rim);
-  if(st.gh&&!st.gh.out)drawRunner(st.gh,st,f,[pref.a,6],rim,.4);
+  if(st.gh&&!st.gh.out)drawRunner(st.gh,st,f,[pref.a,6],'#ffffff',modeOf(S)==='duel'?.8:.45,false,'#93a9bd');
   if(!me.out||st.rest<.12)drawRunner(me,st,me.out?1:f,[pref.a,pref.w],'#ffffff',1,true);
   if(!me.out){const x=X(lerp(me.px,me.x,f))+.05*k,y=Y(lerp(me.py,me.y,f))-(1.78+(st.wait||cd>0?Math.abs(Math.sin(t*4))*.16:0))*k;cx.fillStyle=glowOf(pref.w)||'#fff';cx.beginPath();cx.moveTo(x-.15*k,y);cx.lineTo(x+.15*k,y);cx.lineTo(x,y+.18*k);cx.closePath();cx.fill()}
   for(const q of parts){cx.globalAlpha=1-q.l/q.m;cx.fillStyle=q.c;disc(cx,X(q.x),Y(q.y),q.r*k);cx.fill()}
@@ -684,7 +716,9 @@ function hud(S){
   label(nf(d),A,38,32,'#fff');const w=cx.measureText(nf(d)).width/DPR;label('m',A+3+w,38,17,'#fff');
   ember((A+7)*DPR,57*DPR,30*DPR);label(String(st.stars),A+19,62.5,16,'#ffc987',undefined,500);
   for(let i=0;i<st.me.rs;i++){const x=(A+62+i*19)*DPR,y=57*DPR;cx.fillStyle=rgrad(cx,x,y,8.5*DPR,'#ffffff','rgba(215,230,250,.55)','rgba(215,230,250,0)');disc(cx,x,y,8.5*DPR);cx.fill()}
-  label(`sur ${n}`,VW-B,38,15,'#b9c2ce','right',500);const wn=cx.measureText(`sur ${n}`).width/DPR;label(`${alive}`,VW-B-6-wn,38,32,'#fff','right');label('en course',VW-B,60,14,'#b9c2ce','right',500);
+  if(modeOf(S)==='duel'){ /* écart avec la marque du fantôme */
+    const e=d-st.gd;label('m',VW-B,38,17,'#fff','right');label(!st.gd?'0':e>0?'+'+nf(e):'−'+nf(-e),VW-B-18,38,32,!st.gd||e<=0?'#fff':'#ffb86b','right');label(!st.gd?'pas de fantôme':e>0?'sur le fantôme':'pour le battre',VW-B,60,14,'#b9c2ce','right',500);
+  }else{label(`sur ${n}`,VW-B,38,15,'#b9c2ce','right',500);const wn=cx.measureText(`sur ${n}`).width/DPR;label(`${alive}`,VW-B-6-wn,38,32,'#fff','right');label('en course',VW-B,60,14,'#b9c2ce','right',500)}
   news.forEach((q,i)=>{cx.globalAlpha=clamp(Math.min(q.l*6,(2.2-q.l)*3),0,1);label(q.t,VW/2,(LS?78:96)+i*20,14,'#fff','center',500)});cx.globalAlpha=1;
   if(S.done)return;
   const mid=VH*.33;
@@ -757,24 +791,24 @@ function frame(now){
   camY+=(to-camY)*Math.min(1,dt*(LS?6.5:4));
   events(S);subtitle(S);stepFx(dt);draw(S,st.mode==='play'?clamp(acc/DT,0,1):1);
   if(st.cam>60&&!S.hist.length)CT.pushHist([]); /* course entamée : l'accueil demande confirmation avant de l'abandonner */
-  if(st.mode==='dead'&&st.rest>.9)CT.end('lose');
+  if(st.mode==='dead'&&st.rest>.9)CT.end(modeOf(S)==='duel'&&st.gd&&dist(st.me)>st.gd?'win':'lose');
   else if(st.mode==='won'&&st.rest>1.3)CT.end('win');
 }
 
 /* ---------- vestiaire ---------- */
 function shot(a,w){
   const c=mkc(144,144),g=c.getContext('2d');g.fillStyle=vgrad(g,0,144,'#1c242c','#6d7f86');g.fillRect(0,0,144,144);
-  const q=GLOW[w][2]==='*'?'#ff8ad0':GLOW[w][2];
-  g.setTransform(104,0,0,104,72,130);if(q){g.fillStyle=rgrad(g,0,-.55,.75,al(q,.5),al(q,0));g.fillRect(-1,-1.4,2,1.6);const F=face(3);g.fillStyle=q;g.beginPath();g.moveTo(F[2],F[3]-.045);g.quadraticCurveTo(-.35,F[3]-.1,-.66,F[3]+.03);g.quadraticCurveTo(-.35,F[3]+.03,F[2],F[3]+.045);g.closePath();g.fill()}
+  const q=GLOW[w][2]==='*'?'#ff8ad0':GLOW[w][2],F=face(3);
+  g.setTransform(118,0,0,118,74,132);if(q){g.fillStyle=rgrad(g,0,-.5,.7,al(q,.5),al(q,0));g.fillRect(-1,-1.4,2,1.6);const [x,y]=F.n;g.fillStyle=q;g.beginPath();g.moveTo(x+.06,y-.05);g.quadraticCurveTo(-.36,y-.1,-.6,y+.03);g.quadraticCurveTo(-.36,y+.04,x+.06,y+.05);g.closePath();g.fill()}
   g.save();g.translate(.016,-.012);g.fillStyle='#e9eef4';figure(g,a,3);g.restore();g.fillStyle=INK;figure(g,a,3);
-  const F=face(3);g.fillStyle=q||'#dfe6ee';ell(g,F[0],F[1],.026,.019);g.fill();
-  if(w===8)for(let i=0;i<5;i++){g.fillStyle=i&1?'#ff8a3c':'#ffd34d';disc(g,F[0]-.14+i*.035,F[1]-.13-(i%3)*.05,.034);g.fill()}
+  eyes(g,F,0,0,1,q||'#dfe6ee',1);if(a===6){g.fillStyle=rgrad(g,F.b[0],F.b[1],.2,'#fff0cd','rgba(255,200,120,.25)','rgba(255,190,110,0)');disc(g,F.b[0],F.b[1],.2);g.fill()}
+  if(w===8)for(let i=0;i<5;i++){g.fillStyle=i&1?'#ff8a3c':'#ffd34d';disc(g,F.t[0]-.09+i*.045,F.t[1]-(i%3)*.05,.034);g.fill()}
   return c.toDataURL();
 }
 function wardrobe(){
   const has=i=>i===8?pref.lau:pref.ok.includes(i);
   CT.sheet(`<h3>Vestiaire</h3><p>Vous avez <b>${nf(pref.et)}</b> braise${pref.et>1?'s':''}. Elles se ramassent en courant.</p>
-    <p class="lab">Silhouette</p><div class="coh-g">${FOLK.map((n,i)=>`<button data-act="g" data-x="pet-${i}" aria-pressed="${pref.a===i}"><img alt="" src="${shot(i,0)}"><span>${n}</span></button>`).join('')}</div>
+    <p class="lab">Créature</p><div class="coh-g">${FOLK.map((n,i)=>`<button data-act="g" data-x="pet-${i}" aria-pressed="${pref.a===i}"><img alt="" src="${shot(i,0)}"><span>${n}</span></button>`).join('')}</div>
     <p class="lab">Lueur</p><div class="coh-g">${GLOW.map((w,i)=>`<button data-act="g" data-x="wear-${i}" aria-pressed="${pref.w===i}" ${has(i)||w[1]>0&&pref.et>=w[1]?'':'disabled'}><img alt="" src="${shot(pref.a,i)}"><span>${w[0]}</span>${has(i)?'':`<small>${i===8?'1re place au monde du jour':nf(w[1])+' braises'}</small>`}</button>`).join('')}</div>
     <div class="acts"><button class="btn pri" data-act="close">Fermer</button></div>`,'pal-slate');
 }
@@ -784,19 +818,28 @@ function again(){const n=document.querySelector('#sheet .sheet'),y=n?n.scrollTop
 const ord=n=>n===1?'1re':n+'e';
 const spec={
   name:'La Cohue',alias:'Courir dans la foule',fam:'arcade',ord:4,pal:'slate',noun:'partie',unit:' m',
-  modes:MODES,noWin:o=>!o||o.mode!=='debout',
+  modes:MODES,noWin:o=>!o||o.mode!=='debout'&&o.mode!=='duel',
+  opts:[
+    {k:'par',n:'Parcours du duel',v:[['fixe','Toujours le même'],['jour','Monde du jour']],if:o=>o.mode==='duel',main:1},
+    {k:'pic',n:'Pieux et crochets',v:[['sans','Sans'],['avec','Avec']],main:1}
+  ],
   label(d,o){
     const L=LV[d]||LV.moyen,m=o&&o.mode||'jour',b=L.rs?`${L.rs} second${L.rs>1?'s':''} souffle${L.rs>1?'s':''}`:'sans second souffle';
-    if(m==='jour'){const t=today()[d];return t?`${nf(t.d)} m aujourd’hui`:'pas encore courue aujourd’hui'}
+    const t=best1(d,o);
+    if(m==='jour')return t?`${nf(t.d)} m aujourd’hui`:'pas encore courue aujourd’hui';
+    if(m==='duel')return t?`fantôme à ${nf(t.d)} m`:'pas encore de fantôme';
     return `${m==='debout'?30:10} coureurs, ${b}`;
   },
   labelName:'Course',retry:true,
-  recKey:(d,o)=>`cohue-${d}${o&&o.mode!=='jour'?'.'+o.mode:''}`,
-  winTitle:'Dernier debout',loseTitle:'Fin de course',
+  /* les records d'avant, courus avec pieux, gardent leur clé */
+  recKey:(d,o)=>`cohue-${d}${o&&o.mode!=='jour'?'.'+o.mode:''}${o&&o.mode==='duel'&&o.par==='jour'?'j':''}${spiky(o)?'':'-s'}`,
+  recNote:(d,o)=>spiky(o)?' avec pieux':'',
+  winTitle:S=>modeOf(S)==='duel'?'Fantôme battu':'Dernier debout',loseTitle:S=>modeOf(S)!=='duel'?'Fin de course':S.st.gd?'Le fantôme l’emporte':'Fantôme enregistré',
   rule:'Courez le plus loin possible au milieu de la foule. Touchez pour sauter, encore une fois en l’air pour le double saut.',
-  rules:`<ul><li>Plus vous gardez le doigt posé, plus le saut est haut et long. Un second appui en l’air donne un double saut.</li><li>Un bloc ou un mur vous arrête : la foule avance, et vous êtes éliminé si le bord gauche vous rattrape. Tant que vous êtes à l’écran, vous revenez peu à peu à votre place.</li><li>Ce qui rougeoie blesse : les pieux et les crochets vous ralentissent. Une chute dans un gouffre élimine, sauf s’il reste un second souffle : trois en Facile, un en Moyen.</li><li>Les bouches de vapeur, bleutées, vous propulsent. Les braises achètent des lueurs au vestiaire, sans effet sur la course.</li></ul>
+  rules:`<ul><li>Plus vous gardez le doigt posé, plus le saut est haut et long. Un second appui en l’air donne un double saut.</li><li>Un bloc ou un mur vous arrête : la foule avance, et vous êtes éliminé si le bord gauche vous rattrape. Tant que vous êtes à l’écran, vous revenez peu à peu à votre place.</li><li>Les pieux et les crochets, rougeoyants, vous ralentissent ; ils sont facultatifs, et chaque réglage a ses records. Une chute dans un gouffre élimine, sauf s’il reste un second souffle : trois en Facile, un en Moyen.</li><li>Les bouches de vapeur, bleutées, vous propulsent. Les braises achètent des lueurs au vestiaire, sans effet sur la course.</li></ul>
     <p><b>Les modes</b></p><ul>${MODES.map(m=>`<li><b>${m[1]}</b> : ${m[2]}</li>`).join('')}</ul>
     <p>Les autres coureurs sont joués par l’appareil : le jeu marche sans réseau. Au Monde du jour, ils font la même course toute la journée. La silhouette pâle est votre meilleure course du jour. Finir premier du monde du jour donne le feu sacré.</p>
+    <p>Au Duel, vous courez seul avec votre fantôme, sur un parcours qui ne change jamais ou sur celui du jour. Il court juste devant vous. La borne « Fantôme » marque la distance à dépasser.</p>
     <p>Au clavier : espace ou flèche haut pour sauter, P pour la pause.</p>
     <p>Le bouton Paysage passe en plein écran, téléphone couché. Sur iPhone, l’image pivote d’elle-même : tournez le téléphone vers la gauche. Pour ne plus voir les barres de Safari, ajoutez le site à l’écran d’accueil.</p>
     <p>Principe inspiré de « Run In Crowd », jeu iPhone d’Ursine Paw (2012). Dessins, personnages, sons et code originaux.</p>`,
@@ -805,9 +848,9 @@ const spec={
 <g fill="none" stroke="#3d4f50" stroke-linecap="round"><path d="M14 78V40M14 54 5 42M14 50l9-12M14 42l-4-10M14 42l5-9M23 38l1-7" stroke-width="2.600"/><path d="M85 74V38M85 52l-8-9M85 48l8-10M85 40l-3-9M85 40l5-7" stroke-width="2.200"/></g>
 <path d="M0 66q20-8 44-3t52-5v38H0z" fill="#5f7573" opacity=".65"/>
 <path d="M0 78h58l3 6-1 12H0zM78 70h18v26H79l-2-9z" fill="#06090b"/><path d="M0 77.500h58M78 69.500h18" stroke="#b9cfc5" stroke-width="1.400"/>
-<path d="M11.7 64.4L7.9 69.6L7.9 69.6L7.6 70.3L7.8 71.0L8.4 71.5L9.2 71.6L9.8 71.2L14.3 66.6L14.3 66.6L14.7 65.6L14.4 64.6L13.6 63.9L12.6 63.8L11.7 64.4zM8.8 69.1L2.6 70.2L2.6 70.2L2.2 70.3L1.9 70.7L2.0 71.2L2.3 71.6L2.7 71.7L9.0 71.6L9.0 71.6L9.7 71.3L10.1 70.7L10.0 69.9L9.5 69.3L8.8 69.1zM1.9 71.1L2.9 73.7L2.9 73.7L3.0 74.0L3.3 74.1L3.6 74.0L3.8 73.8L3.8 73.5L3.4 70.7L3.4 70.7L3.2 70.3L2.7 70.1L2.2 70.2L1.9 70.6L1.9 71.1zM14.3 59.9L17.7 62.5L17.7 62.5L18.2 62.7L18.7 62.6L19.0 62.2L19.1 61.6L18.8 61.2L15.8 58.2L15.8 58.2L15.2 57.9L14.5 58.1L14.0 58.6L14.0 59.3L14.3 59.9zM18.8 62.5L21.8 59.4L21.8 59.4L22.0 59.1L21.9 58.8L21.7 58.5L21.4 58.5L21.1 58.6L17.7 61.2L17.7 61.2L17.4 61.7L17.5 62.2L17.8 62.6L18.3 62.7L18.8 62.5zM11.0 65.7Q11.7 61.0 12.6 57.6Q15.4 56.8 17.2 59.1Q16.1 62.7 14.5 66.7zM16.0 61.1L12.7 58.2Q9.2 63.2 2.1 69.2L5.9 69.0L6.6 73.1L10.9 70.9L12.7 72.2Q15.1 67.4 16.0 61.1zM16.3 58.9L16.6 56.9L16.6 56.9L16.5 56.4L16.2 56.0L15.6 55.9L15.1 56.1L14.8 56.6L14.3 58.5L14.3 58.5L14.4 59.1L14.8 59.6L15.4 59.7L16.0 59.5L16.3 58.9zM18.0 55.3L17.4 56.7L16.1 57.3L14.8 56.8L14.2 55.5L14.4 54.0L15.4 52.9L16.8 52.8L17.8 53.8L18.0 55.3zM21.8 53.7L20.4 54.2L16.9 54.4L12.9 54.2L10.4 53.8L10.4 53.3L13.0 52.9L16.9 52.9L20.4 53.2L21.8 53.7zM13.5 53.6Q14.1 50.1 15.8 50.7Q17.9 50.1 18.3 53.7zM12.0 66.9L17.4 70.3L17.4 70.3L18.1 70.5L18.9 70.3L19.3 69.6L19.3 68.9L18.9 68.3L14.0 64.1L14.0 64.1L13.0 63.8L12.0 64.1L11.4 65.0L11.4 66.0L12.0 66.9zM17.2 70.1L21.7 74.5L21.7 74.5L22.1 74.7L22.6 74.6L22.9 74.3L23.0 73.9L22.8 73.5L19.1 68.4L19.1 68.4L18.4 68.0L17.7 68.1L17.1 68.6L16.9 69.4L17.2 70.1zM22.8 74.6L24.4 72.9L24.4 72.9L24.5 72.6L24.5 72.3L24.3 72.1L24.0 72.0L23.7 72.1L21.8 73.3L21.8 73.3L21.5 73.8L21.5 74.2L21.8 74.6L22.3 74.8L22.8 74.6zM14.5 58.1L11.0 60.4L11.0 60.4L10.6 60.8L10.5 61.3L10.8 61.8L11.3 62.0L11.8 61.9L15.6 60.0L15.6 60.0L16.1 59.5L16.2 58.8L15.8 58.2L15.2 57.9L14.5 58.1zM10.6 61.5L12.5 65.3L12.5 65.3L12.8 65.5L13.1 65.6L13.4 65.5L13.6 65.2L13.5 64.8L12.2 60.8L12.2 60.8L11.8 60.4L11.3 60.3L10.8 60.5L10.6 61.0L10.6 61.5zM29.9 66.2L34.9 70.2L34.9 70.2L35.6 70.5L36.3 70.3L36.8 69.8L36.9 69.0L36.5 68.3L32.1 63.7L32.1 63.7L31.2 63.2L30.2 63.5L29.5 64.2L29.3 65.3L29.9 66.2zM34.6 69.8L37.6 75.2L37.6 75.2L38.0 75.6L38.4 75.7L38.8 75.5L39.1 75.1L39.0 74.6L36.8 68.7L36.8 68.7L36.3 68.1L35.6 68.0L34.9 68.3L34.5 69.0L34.6 69.8zM38.6 75.6L40.7 74.4L40.7 74.4L40.9 74.2L41.0 73.9L40.8 73.6L40.6 73.5L40.3 73.5L38.0 74.2L38.0 74.2L37.6 74.5L37.5 75.0L37.7 75.5L38.2 75.7L38.6 75.6zM32.4 57.6L29.2 60.4L29.2 60.4L28.9 60.8L28.9 61.3L29.2 61.7L29.7 61.9L30.2 61.7L33.7 59.4L33.7 59.4L34.1 58.8L34.1 58.1L33.7 57.5L33.0 57.3L32.4 57.6zM28.9 61.5L31.3 65.0L31.3 65.0L31.6 65.2L31.9 65.2L32.2 65.1L32.4 64.8L32.3 64.4L30.4 60.6L30.4 60.6L30.0 60.3L29.5 60.2L29.0 60.5L28.8 60.9L28.9 61.5zM29.0 65.2Q29.7 60.4 30.6 57.0Q33.4 56.3 35.2 58.6Q34.1 62.2 32.5 66.1zM30.1 56.9L35.9 58.5L34.5 61.7L33.1 68.6L27.3 67.0L29.7 60.4zM34.3 58.4L34.6 56.4L34.6 56.4L34.5 55.8L34.2 55.4L33.6 55.3L33.1 55.5L32.8 56.0L32.3 57.9L32.3 57.9L32.4 58.6L32.8 59.0L33.4 59.2L34.0 58.9L34.3 58.4zM36.0 54.7L35.4 56.1L34.1 56.7L32.8 56.3L32.2 55.0L32.4 53.4L33.4 52.3L34.8 52.3L35.8 53.2L36.0 54.7zM31.2 55.8Q31.0 51.2 34.2 51.5Q37.0 51.9 36.4 56.1zM32.3 52.3Q29.6 51.6 30.1 48.2Q31.7 50.5 33.3 51.8zM35.8 52.6Q38.6 52.3 38.6 48.7Q36.7 50.9 34.8 51.9zM29.6 64.0L26.4 69.5L26.4 69.5L26.2 70.3L26.5 71.0L27.1 71.4L27.9 71.4L28.5 70.9L32.4 65.9L32.4 65.9L32.7 64.9L32.3 63.9L31.5 63.3L30.4 63.3L29.6 64.0zM26.6 69.3L22.4 74.0L22.4 74.0L22.2 74.4L22.2 74.9L22.6 75.2L23.0 75.3L23.4 75.1L28.3 71.1L28.3 71.1L28.7 70.5L28.6 69.7L28.0 69.1L27.3 69.0L26.6 69.3zM22.3 75.1L24.4 76.9L24.4 76.9L24.6 77.0L24.9 77.0L25.2 76.8L25.2 76.5L25.1 76.2L23.5 74.0L23.5 74.0L23.1 73.8L22.6 73.8L22.2 74.1L22.1 74.6L22.3 75.1zM32.2 59.2L35.2 62.2L35.2 62.2L35.7 62.5L36.2 62.4L36.6 62.1L36.7 61.6L36.5 61.1L33.9 57.7L33.9 57.7L33.3 57.4L32.6 57.4L32.1 57.9L31.9 58.6L32.2 59.2zM36.4 62.4L39.7 59.7L39.7 59.7L39.9 59.4L39.9 59.1L39.7 58.8L39.4 58.7L39.1 58.8L35.4 61.0L35.4 61.0L35.1 61.4L35.1 61.9L35.4 62.3L35.9 62.5L36.4 62.4z" fill="#07090b"/>
-<circle cx="56" cy="25" r="22" fill="url(#v-cohue-e)" opacity=".6"/><path d="M58.5 22.7Q40.5 18.3 29.5 28.3 19.5 29.3 12.5 26.3 20.5 35.3 30.5 33.3 42.5 26.3 58.5 28.3z" fill="#ff8a3c"/>
-<path d="M51.0 38.2L44.9 49.9L44.9 49.9L44.5 51.5L45.1 53.0L46.5 53.8L48.1 53.7L49.3 52.7L57.0 41.8L57.0 41.8L57.5 39.7L56.7 37.7L54.8 36.6L52.6 36.7L51.0 38.2zM45.9 49.0L34.8 55.8L34.8 55.8L34.1 56.5L33.9 57.4L34.4 58.3L35.2 58.7L36.2 58.6L48.2 53.6L48.2 53.6L49.4 52.5L49.6 50.9L48.9 49.5L47.5 48.7L45.9 49.0zM34.1 58.1L37.6 62.6L37.6 62.6L38.1 63.1L38.7 63.1L39.2 62.8L39.5 62.2L39.3 61.6L36.9 56.3L36.9 56.3L36.1 55.7L35.1 55.6L34.2 56.1L33.8 57.1L34.1 58.1zM56.7 24.2L48.6 27.9L48.6 27.9L47.8 28.6L47.5 29.7L47.9 30.7L48.8 31.3L49.9 31.2L58.4 28.5L58.4 28.5L59.5 27.6L59.9 26.2L59.3 24.9L58.1 24.1L56.7 24.2zM47.7 28.7L44.0 36.8L44.0 36.8L43.9 37.5L44.2 38.1L44.8 38.4L45.5 38.3L46.0 37.9L50.8 30.4L50.8 30.4L51.0 29.3L50.6 28.3L49.6 27.8L48.5 28.0L47.7 28.7zM49.9 40.7Q50.7 30.7 52.3 23.6Q58.1 21.7 62.1 26.4Q60.2 33.9 57.2 42.3zM59.8 30.6L52.6 24.8Q45.9 35.5 41.3 38.4L46.0 41.4L48.4 42.6L52.8 45.6L55.0 50.0Q58.5 43.7 59.8 30.6zM60.0 26.1L60.7 21.9L60.7 21.9L60.6 20.8L59.8 19.9L58.6 19.7L57.6 20.2L57.0 21.2L56.0 25.3L56.0 25.3L56.1 26.5L57.0 27.5L58.2 27.8L59.4 27.2L60.0 26.1zM63.6 18.5L62.2 21.4L59.6 22.7L57.0 21.8L55.6 19.1L56.0 15.8L58.1 13.6L60.9 13.4L63.1 15.3L63.6 18.5zM63.8 15.6Q62.5 10.3 56.7 10.8L48.5 9.0Q51.6 18.6 51.7 26.4L61.6 26.4Q59.8 21.1 63.8 15.6zM52.6 43.2L65.0 47.8L65.0 47.8L66.6 48.0L68.0 47.2L68.7 45.7L68.4 44.1L67.2 43.0L55.4 36.8L55.4 36.8L53.3 36.5L51.4 37.6L50.5 39.6L50.9 41.8L52.6 43.2zM63.7 44.5L60.2 57.1L60.2 57.1L60.1 58.1L60.7 58.9L61.6 59.2L62.5 58.9L63.1 58.2L68.5 46.3L68.5 46.3L68.6 44.7L67.7 43.4L66.2 42.8L64.7 43.3L63.7 44.5zM61.5 59.3L66.7 59.2L66.7 59.2L67.4 59.0L67.8 58.5L67.9 57.9L67.5 57.3L66.9 57.1L61.8 56.0L61.8 56.0L60.8 56.2L60.1 57.0L60.0 58.0L60.5 58.9L61.5 59.3zM58.9 28.2L65.7 22.6L65.7 22.6L66.3 21.7L66.3 20.6L65.7 19.7L64.7 19.4L63.6 19.7L56.1 24.5L56.1 24.5L55.3 25.6L55.3 27.1L56.1 28.2L57.5 28.7L58.9 28.2zM66.3 21.9L69.5 13.6L69.5 13.6L69.6 12.9L69.2 12.3L68.6 12.0L67.9 12.2L67.4 12.7L63.1 20.4L63.1 20.4L62.9 21.5L63.5 22.4L64.4 22.9L65.5 22.7L66.3 21.9z" fill="#050608"/><ellipse cx="61.2" cy="17.2" rx="1.700" ry="1.200" fill="#ffb26b"/>
+<path d="M11.3 68.8L8.3 71.9L8.3 71.9L8.0 72.3L8.1 72.8L8.4 73.2L8.9 73.3L9.3 73.1L12.8 70.5L12.8 70.5L13.2 69.9L13.1 69.2L12.7 68.6L12.0 68.5L11.3 68.8zM8.9 71.7L4.8 71.7L4.8 71.7L4.4 71.7L4.2 72.0L4.2 72.4L4.4 72.7L4.7 72.8L8.7 73.3L8.7 73.3L9.2 73.2L9.6 72.8L9.6 72.3L9.3 71.9L8.9 71.7zM4.1 72.3L4.7 75.0L4.7 75.0L4.8 75.2L5.1 75.4L5.4 75.3L5.6 75.1L5.7 74.8L5.4 72.1L5.4 72.1L5.2 71.7L4.9 71.6L4.4 71.6L4.1 71.9L4.1 72.3zM9.0 69.4C5.2 64.1 8.9 54.8 16.4 56.0C23.9 57.2 24.2 67.2 19.2 71.1C16.8 72.7 10.8 71.8 9.0 69.4zM10.8 58.4Q5.7 53.7 8.7 46.7Q10.3 52.2 15.5 56.1zM17.9 56.5Q24.0 55.2 25.3 48.6Q27.4 56.6 21.2 60.6zM15.4 71.3L19.3 73.1L19.3 73.1L19.8 73.2L20.3 73.0L20.5 72.6L20.5 72.1L20.2 71.7L16.6 69.2L16.6 69.2L15.9 69.1L15.2 69.4L14.8 70.0L14.9 70.7L15.4 71.3zM19.2 73.0L22.4 75.5L22.4 75.5L22.7 75.7L23.1 75.6L23.3 75.3L23.4 75.0L23.2 74.7L20.3 71.8L20.3 71.8L19.8 71.6L19.3 71.7L19.0 72.1L19.0 72.6L19.2 73.0zM23.3 75.6L24.7 73.7L24.7 73.7L24.8 73.4L24.7 73.1L24.5 72.9L24.2 72.9L23.9 73.1L22.3 74.6L22.3 74.6L22.1 75.0L22.2 75.5L22.5 75.7L23.0 75.8L23.3 75.6zM32.4 69.8L36.1 72.1L36.1 72.1L36.6 72.3L37.1 72.2L37.4 71.8L37.4 71.3L37.1 70.9L33.8 67.9L33.8 67.9L33.1 67.7L32.5 67.9L32.0 68.5L32.0 69.2L32.4 69.8zM35.9 71.9L38.2 75.3L38.2 75.3L38.4 75.5L38.8 75.6L39.1 75.4L39.3 75.0L39.2 74.7L37.3 71.1L37.3 71.1L36.9 70.8L36.4 70.7L36.0 71.0L35.8 71.4L35.9 71.9zM39.1 75.6L40.9 74.1L40.9 74.1L41.1 73.9L41.1 73.6L40.9 73.3L40.7 73.2L40.4 73.3L38.3 74.4L38.3 74.4L38.0 74.7L38.0 75.2L38.2 75.5L38.6 75.7L39.1 75.6zM30.8 68.8C27.8 63.5 30.9 55.4 37.2 56.4C43.6 57.4 43.7 66.0 39.4 70.2C37.3 72.0 32.3 71.2 30.8 68.8zM25.0 57.8Q27.2 46.5 38.4 47.5Q49.5 49.6 48.5 61.1Q42.4 62.3 36.7 60.0Q30.6 60.6 25.0 57.8zM36.1 68.7L33.5 72.2L33.5 72.2L33.3 72.7L33.4 73.2L33.7 73.5L34.2 73.5L34.7 73.3L37.8 70.3L37.8 70.3L38.1 69.6L37.9 68.9L37.4 68.4L36.7 68.4L36.1 68.7zM33.6 72.1L30.5 74.7L30.5 74.7L30.3 75.0L30.3 75.4L30.5 75.7L30.8 75.8L31.2 75.7L34.6 73.4L34.6 73.4L34.8 73.0L34.8 72.5L34.5 72.1L34.0 71.9L33.6 72.1zM30.3 75.6L32.0 77.6L32.0 77.6L32.3 77.8L32.6 77.8L32.8 77.6L32.9 77.3L32.8 77.0L31.4 74.8L31.4 74.8L31.0 74.5L30.6 74.5L30.3 74.8L30.1 75.2L30.3 75.6z" fill="#07090b"/><ellipse cx="16.9" cy="62.0" rx="1.1" ry="1.7" fill="#cfe0d6"/><ellipse cx="20.4" cy="62.7" rx="1.1" ry="1.7" fill="#cfe0d6"/><ellipse cx="37.9" cy="60.9" rx="1.1" ry="1.7" fill="#cfe0d6"/><ellipse cx="41.4" cy="61.7" rx="1.1" ry="1.7" fill="#cfe0d6"/>
+<circle cx="57" cy="21" r="24" fill="url(#v-cohue-e)" opacity=".55"/><path d="M55.1 26.3Q39.1 23.3 29.1 33.3 20.1 35.3 12.1 32.3 20.1 41.3 30.1 39.3 41.1 32.3 55.1 33.3z" fill="#ff8a3c"/>
+<path d="M51.5 43.4L45.9 49.8L45.9 49.8L45.5 50.6L45.6 51.6L46.3 52.3L47.3 52.5L48.1 52.0L54.6 46.7L54.6 46.7L55.3 45.4L55.1 44.1L54.1 43.1L52.7 42.8L51.5 43.4zM46.6 49.4L39.2 51.9L39.2 51.9L38.6 52.3L38.4 53.0L38.5 53.6L39.1 54.0L39.8 54.1L47.5 52.4L47.5 52.4L48.3 51.9L48.6 51.0L48.3 50.0L47.6 49.4L46.6 49.4zM38.2 53.5L40.5 58.2L40.5 58.2L40.9 58.6L41.5 58.7L42.0 58.5L42.4 58.0L42.3 57.4L40.7 52.5L40.7 52.5L40.2 51.9L39.4 51.7L38.6 52.0L38.2 52.7L38.2 53.5zM47.0 44.5Q41.6 28.0 52.1 16.8Q55.9 8.2 41.9 1.3Q61.0 -1.5 62.2 7.5Q64.9 -0.7 53.7 -6.3Q71.6 -3.3 70.2 11.1Q76.7 29.8 65.3 48.2Q55.2 52.2 47.0 44.5zM58.1 48.1L65.1 52.8L65.1 52.8L66.0 53.1L66.9 52.9L67.5 52.1L67.6 51.2L67.0 50.3L60.9 44.6L60.9 44.6L59.6 44.1L58.2 44.5L57.4 45.6L57.3 47.0L58.1 48.1zM64.8 50.7L60.7 57.4L60.7 57.4L60.5 58.1L60.8 58.7L61.3 59.1L62.0 59.1L62.6 58.7L67.4 52.5L67.4 52.5L67.6 51.5L67.3 50.6L66.5 50.1L65.5 50.1L64.8 50.7zM61.3 59.3L66.1 60.1L66.1 60.1L66.7 60.1L67.2 59.7L67.3 59.1L67.1 58.6L66.6 58.3L62.0 56.7L62.0 56.7L61.1 56.8L60.5 57.3L60.3 58.1L60.6 58.9L61.3 59.3z" fill="#050608"/><ellipse cx="62.7" cy="26.6" rx="2.3" ry="3.6" fill="#ff9a4a"/><ellipse cx="68.6" cy="28.1" rx="2.3" ry="3.6" fill="#ff9a4a"/><ellipse cx="62.7" cy="26.6" rx="1.1" ry="2" fill="#fff6e0"/><ellipse cx="68.6" cy="28.1" rx="1.1" ry="2" fill="#fff6e0"/>
 <path d="M85 53l3.500 6-3.500 6-3.500-6z" fill="#ffb34d"/><circle cx="85" cy="59" r="10" fill="url(#v-cohue-e)"/><path d="M85 56l1.600 3-1.600 3-1.600-3z" fill="#fff3cf"/>`,
   glyph:'<g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 42h40"/><path d="M27 17l-7 8 7 5-2 8M20 25l-7 7M27 18l6 6 6-2"/></g><circle cx="30" cy="9.500" r="4.500" fill="#fff"/><g fill="#fff" opacity=".55"><circle cx="13" cy="14" r="3.400"/><path d="M9 19h8l-1 9h-5z"/></g>',
   setup(ct){
@@ -851,11 +894,14 @@ const spec={
     for(const n of['resize','orientationchange'])window.addEventListener(n,()=>{if(inGame()||LS)layout()});
     for(const n of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(n,fsChange);
     new MutationObserver(()=>{if(!inGame()&&LS){fsLeave();layout()}}).observe(document.getElementById('app'),{attributes:true,attributeFilter:['class']});
+    /* iPhone : un double appui ou un appui long ne doit ouvrir ni la loupe ni le menu Copier ; le son se débloque au relâchement */
+    ct.board.addEventListener('touchstart',e=>{if(inGame()&&!sheetOpen()&&e.cancelable)e.preventDefault()},{passive:false});
+    ct.board.addEventListener('touchend',()=>{if(inGame())audio()});
     document.addEventListener('keyup',e=>{if(e.key===' '||e.key==='ArrowUp')release(CT.S)});
     document.addEventListener('visibilitychange',()=>{if(document.hidden&&alive(CT.S)&&!paused)setPause(CT.S,true)});
   },
   gen:()=>({seed:1+(Math.random()*2147480000|0)}), /* « Rejouer » reprend le même parcours */
-  init(p,d,o){const m=o&&o.mode||'jour',t=m==='jour'&&today()[d];return{st:fresh(d,m,t||null,p&&p.seed)}},
+  init(p,d,o){const m=o&&o.mode||'jour',t=best1(d,o);return{st:fresh(d,m,t,p&&p.seed,m==='duel'&&o.par==='jour')}},
   snapKeys:['none'],
   score:S=>dist(S.st.me),
   render(S){
@@ -908,16 +954,20 @@ const spec={
   },
   finish(S){
     const st=S.st,d=dist(st.me),m=modeOf(S);pref.et+=st.stars;
-    if(m==='jour'&&st.day===day()){const j=today();if(!j[S.diff]||d>j[S.diff].d)j[S.diff]={d,rec:st.rec.slice(0,6000)};if(rank(st)===1&&d>=200)pref.lau=1}
+    if((m==='jour'||m==='duel')&&(!st.day||st.day===day())){
+      const j=store(S.opt),k=slot(S.diff,S.opt);if(d>0&&(!j[k]||d>j[k].d))j[k]={d,rec:st.rec.slice(0,6000)};
+      if(m==='jour'&&rank(st)===1&&d>=200)pref.lau=1;
+    }
     savePref();
   },
   endText(S){
     const st=S.st,me=dist(st.me),n=rank(st),t=st.stars,e=` ${t} braise${t>1?'s':''} ramassée${t>1?'s':''}.`;
+    if(modeOf(S)==='duel')return (!st.gd?'Cette course devient votre fantôme : à vous de la battre.':me>st.gd?`Vous le dépassez de ${nf(me-st.gd)} m. Votre fantôme court maintenant ${nf(me)} m.`:me===st.gd?`Égalité parfaite avec le fantôme, à ${nf(st.gd)} m.`:`Il vous a manqué ${nf(st.gd-me)} m : le fantôme va jusqu’à ${nf(st.gd)} m.`)+e;
     const next=st.riv.filter(r=>r.out&&dist(r)<=me).sort((a,b)=>dist(b)-dist(a))[0],on=st.riv.filter(r=>!r.out).length;
     return `${ord(n)} place sur ${st.riv.length+1}.${on&&st.me.out?` ${on} coureur${on>1?'s couraient':' courait'} encore.`:''}${next?` Juste derrière vous : ${next.nm}, ${nf(dist(next))} m.`:''}${e}`;
   }
 };
 /* distance du fanion : record du jour au Monde du jour, rien sur un parcours inédit */
-function bestOf(S){const t=modeOf(S)==='jour'&&S.st.day===day()&&today()[S.diff];return t?t.d:0}
+function bestOf(S){const m=modeOf(S);if(m==='duel')return S.st.gd||0;const t=m==='jour'&&S.st.day===day()&&best1(S.diff,S.opt);return t?t.d:0}
 (window.CTQ=window.CTQ||[]).push(['cohue',spec]);
 })();
