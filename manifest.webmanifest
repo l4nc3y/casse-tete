@@ -1,7 +1,7 @@
 {
   "name": "Casse-tête",
   "short_name": "Casse-tête",
-  "description": "Cinquante-quatre jeux : grilles logiques, cartes et tuiles, duels contre l’ordinateur, petits jeux, jeux de lettres et arcade, avec niveaux de difficulté.",
+  "description": "Cinquante-cinq jeux : grilles logiques, cartes et tuiles, duels contre l’ordinateur, petits jeux, jeux de lettres et arcade, avec niveaux de difficulté.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

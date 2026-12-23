@@ -16,6 +16,8 @@
        la première valeur est celle par défaut, main affiche le réglage hors du volet « Réglages ». Le choix est gardé dans S.opt et passé à
        init(p,d,opt) et label(d,opt). recKey(d,opt) : clé de record ; recNote(d,opt) : précision après « Record » ; noWin(opt) : mode sans victoire
      winTitle, loseTitle : texte ou fonction de S
+     direct : true pour un jeu qui a son propre accueil : la tuile l'ouvre sans fiche, rien n'est repris ensuite ; il signale
+       ses scores avec CT.mark(score)
      unit : unité ajoutée au score, par exemple ' m' (facultatif)
      score(S) → nombre : le record est alors le meilleur score, gagné ou perdu, au lieu du meilleur temps (facultatif)
      art() : SVG d'illustration de la fiche, pour un jeu sans vignette (facultatif)
@@ -226,7 +228,9 @@ let S=null,view='home',tStart=0,busy=false,CS=40,flashC=-1,drag=null,sheetOk=nul
 const curEl=()=>S?S.el+(tStart?(Date.now()-tStart)/1000:0):0;
 function pause(){if(S&&tStart){S.el+=(Date.now()-tStart)/1000;tStart=0}}
 function resume(){if(S&&!S.done&&view==='game'&&!busy&&!tStart&&!document.hidden)tStart=Date.now()}
-function save(){if(!S)return;if(tStart){const now=Date.now();S.el+=(now-tStart)/1000;tStart=now}if(!S.done)db.cur[S.g]=S;saveDb()}
+function save(){if(!S)return;if(tStart){const now=Date.now();S.el+=(now-tStart)/1000;tStart=now}if(!S.done&&!GAMES[S.g].direct)db.cur[S.g]=S;saveDb()}
+/* score d'un jeu « direct » : record et nombre de parties, sans passer par end() */
+function mark(v){if(!S)return;const k=recK(S.g,S.diff,S.opt);if(v>(db.hi[k]||0))db.hi[k]=v;db.loss[k]=(db.loss[k]||0)+1;saveDb()}
 function tick(){if(view==='game'&&S)$('#timer').textContent=fmt(curEl())}
 function pushHist(g){const G=GAMES[S.g];S.hist.push(g);if(S.hist.length>(G.histMax||(g&&g.snap?120:400)))S.hist.shift()}
 function snap(){const G=GAMES[S.g],o={};for(const k of G.snapKeys||['st'])o[k]=S[k];pushHist({snap:JSON.stringify(o)})}
@@ -252,7 +256,7 @@ function newGame(g,d){
     if(!p){sub('Échec de la préparation, réessayez.');return}
     const o=curOpt(g);
     S=Object.assign({g,diff:d,p,el:0,hints:0,aides:0,hist:[],done:false,result:null},o?{opt:o}:{},initState(G,p,d,o));
-    db.cur[g]=S;saveDb();
+    if(!G.direct){db.cur[g]=S;saveDb()}
     enterGame();
   },60);
 }
@@ -883,7 +887,7 @@ function tileHtml(G){
   let s;
   if(going)s=`En cours · ${modeName(G,cur.opt)||LL(G,cur.diff)}`;
   else if(G.versus){const w=db.wins[key]||0;s=w?`${w} victoire${w>1?'s':''} · ${LL(G,d)}`:(G.alias||LL(G,d))}
-  else if(G.score)s=db.hi[key]?`Record ${nf(db.hi[key])}${G.unit||''} · ${LL(G,d)}`:(G.alias||LL(G,d));
+  else if(G.score)s=db.hi[key]?`Record ${nf(db.hi[key])}${G.unit||''}${levels(G).length>1?` · ${LL(G,d)}`:''}`:(G.alias||LL(G,d));
   else s=db.best[key]?`Record ${fmt(db.best[key])} · ${LL(G,d)}`:(G.alias||LL(G,d));
   return `<button class="tile pal-${G.pal||'forest'}" data-act="open" data-g="${g}"><span class="tart">${vign(G)}${going?'<i class="tdot"></i>':''}</span><span class="tname">${G.name}</span><span class="tsub">${s}</span></button>`;
 }
@@ -902,7 +906,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
   const a=b.dataset.act,g=b.dataset.g;
   switch(a){
-    case 'open':fiche(g);break;
+    case 'open':if(GAMES[g].direct)newGame(g,levels(GAMES[g])[0][0]);else fiche(g);break;
     case 'diff':db.pref[g]=b.dataset.d;saveDb();fiche(g);renderHome();break;
     case 'opt':{const o=curOpt(g);if(!o)break;o[b.dataset.k]=b.dataset.v;db.opt[g]=o;saveDb();again(g);if(view!=='game')renderHome();break}
     case 'opts':optsOpen=!optsOpen;again(g);break;
@@ -987,7 +991,7 @@ setInterval(tick,500);
 
 /* ---------- interface publique ---------- */
 Object.assign(CT,{$,range,shuffle,pop,fmt,ic,pic,DIFFS,css,sprite,nb,nbr,regsOf,colorRegions,regConnected,regSvg,
-  board,stage,tools,sub,render,tools:renderTools,save,check,end,snap,pushHist,capture,cellAt,
+  board,stage,tools,sub,render,tools:renderTools,save,check,end,mark,snap,pushHist,capture,cellAt,
   sheet:openSheet,closeSheet,blocked,tb,gb,markHint,digitHint,digitWon,renderDigits,digVals,digitSet,LL,levels,GAMES,
   digitPut,markPut,wrongHint,mkRun,mkExplain,cdRun,cdHeavy,cdExplain,cdBits:bits,cellName,rowCells,colCells,closeHint});
 CT.toolsEl=tools;
