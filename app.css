@@ -76,6 +76,16 @@ h1{font:600 clamp(40px,8vw,54px)/1.02 Outfit,system-ui,sans-serif;letter-spacing
 .rule{margin:0;color:var(--muted);font-size:15px}
 .seg{display:grid;grid-template-columns:repeat(var(--nl,4),minmax(0,1fr));background:var(--surf2);border-radius:14px;padding:4px;gap:2px}
 .seg button{min-height:40px;border-radius:10px;font-size:14px;font-weight:500;color:var(--muted);line-height:1.15;padding:2px 4px}
+.seg.modes button{min-height:46px}
+.fmode .fart{height:92px}
+.fmode .fart .fvg{height:76px;width:76px}
+.fmode>.acts{position:sticky;bottom:0;background:var(--bg);box-shadow:0 0 0 8px var(--bg),0 24px 0 16px var(--bg)}
+.optr{display:grid;gap:6px}
+.optm{display:grid;gap:10px}
+.optb{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 4px;font-size:15px;font-weight:500;color:var(--muted);text-align:left}
+.optb b{font-weight:600;color:var(--acc-ink)}
+.optb svg{margin-left:auto;width:20px;height:20px;transform:rotate(-90deg)}
+.optb[aria-expanded=true] svg{transform:rotate(90deg)}
 .seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.14)}
 .stat{font-size:14px;color:var(--muted);display:flex;gap:4px 16px;flex-wrap:wrap}
 .stat b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}

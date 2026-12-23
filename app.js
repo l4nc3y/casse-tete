@@ -12,6 +12,10 @@
      fam : 'grilles' | 'cartes' | 'duel' | 'petits' | 'lettres' | 'arcade' ; ord : rang dans la famille ; pal : forest basalt brick ochre plum sea slate moss
      levels : [[clé,libellé],…] (défaut : facile, moyen, difficile, expert) ; label(d) : taille affichée dans la fiche ; labelName (défaut 'Grille')
      noun : 'grille' | 'partie' (défaut : 'grille' si kind, sinon 'partie') ; versus : true pour un duel (victoires et défaites, pas de record de temps)
+     modes : [[clé,libellé,phrase],…] et opts : [{k,n,v:[[valeur,libellé],…],if(o),main}] : modes et réglages proposés sur la fiche (facultatif) ;
+       la première valeur est celle par défaut, main affiche le réglage hors du volet « Réglages ». Le choix est gardé dans S.opt et passé à
+       init(p,d,opt) et label(d,opt). recKey(d,opt) : clé de record ; recNote(d,opt) : précision après « Record » ; noWin(opt) : mode sans victoire
+     winTitle, loseTitle : texte ou fonction de S
      score(S) → nombre : le record est alors le meilleur score, gagné ou perdu, au lieu du meilleur temps (facultatif)
      art() : SVG d'illustration de la fiche, pour un jeu sans vignette (facultatif)
      gen(d) → p : partie générée (objet JSON pur : tableaux ordinaires, jamais de tableau typé), ou null
@@ -94,8 +98,8 @@ const sprite=t=>$('#sprites').insertAdjacentHTML('beforeend',t);
 
 /* ---------- stockage ---------- */
 const STORE='casse-tete.v1';
-let db={pref:{},best:{},hi:{},wins:{},loss:{},draw:{},cur:{}};
-function loadDb(){try{const t=localStorage.getItem(STORE);if(t){const d=JSON.parse(t);db={pref:d.pref||{},best:d.best||{},hi:d.hi||{},wins:d.wins||{},loss:d.loss||{},draw:d.draw||{},cur:d.cur||{}}}}catch(e){}}
+let db={pref:{},best:{},hi:{},wins:{},loss:{},draw:{},cur:{},opt:{}};
+function loadDb(){try{const t=localStorage.getItem(STORE);if(t){const d=JSON.parse(t);db={pref:d.pref||{},best:d.best||{},hi:d.hi||{},wins:d.wins||{},loss:d.loss||{},draw:d.draw||{},cur:d.cur||{},opt:d.opt||{}}}}catch(e){}}
 function saveDb(){try{localStorage.setItem(STORE,JSON.stringify(db))}catch(e){}}
 
 /* ---------- voisinages et zones ---------- */
@@ -190,6 +194,32 @@ const LL=(G,d)=>{const l=levels(G).find(x=>x[0]===d);return l?l[1]:d};
 const noun=G=>G.noun||(G.kind?'grille':'partie');
 const pref=g=>{const G=GAMES[g],lv=levels(G),p=db.pref[g];return lv.some(x=>x[0]===p)?p:(lv[1]||lv[0])[0]};
 
+/* modes et réglages choisis pour un jeu (valeurs inconnues ramenées à la première) */
+const okv=(l,v)=>l.some(x=>x[0]===v)?v:l[0][0];
+function curOpt(g){
+  const G=GAMES[g];if(!G.modes&&!G.opts)return undefined;
+  const p=db.opt[g]||{},o={};if(G.modes)o.mode=okv(G.modes,p.mode);for(const q of G.opts||[])o[q.k]=okv(q.v,p[q.k]);
+  return o;
+}
+const recK=(g,d,o)=>GAMES[g].recKey?GAMES[g].recKey(d,o):g+'-'+d;
+const modeName=(G,o)=>{const m=G.modes&&o&&G.modes.find(x=>x[0]===o.mode);return m?m[1]:''};
+const txt=(v,S)=>typeof v==='function'?v(S):v;
+let optsOpen=false;
+const seg=(act,k,v,cur,g,n,name,cls='')=>`<div class="seg${cls}" style="--nl:${n}" role="group" aria-label="${name}">${v.map(([x,l])=>`<button data-act="${act}" data-g="${g}" data-k="${k}" data-v="${x}" aria-pressed="${x===cur}">${l}</button>`).join('')}</div>`;
+/* feuille redessinée sur place après un réglage : même défilement, sans animation */
+function again(g){
+  const y=$('#sheet .sheet')?$('#sheet .sheet').scrollTop:0;if(view==='game')menuSheet();else fiche(g);
+  const n=$('#sheet .sheet');if(n){n.style.animation='none';n.scrollTop=y}
+}
+/* choix du mode et des réglages, sur la fiche et dans le menu */
+function modesHtml(g){
+  const G=GAMES[g],o=curOpt(g);if(!o)return '';
+  const vis=(G.opts||[]).filter(q=>!q.if||q.if(o)),row=q=>`<div class="optr"><span class="lab">${q.n}</span>${seg('opt',q.k,q.v,o[q.k],g,q.v.length,q.n)}</div>`;
+  const main=vis.filter(q=>q.main),more=vis.filter(q=>!q.main),m=G.modes&&G.modes.find(x=>x[0]===o.mode),ch=more.filter(q=>o[q.k]!==q.v[0][0]).length;
+  return (G.modes?`${seg('opt','mode',G.modes,o.mode,g,3,'Mode',' modes')}${m&&m[2]?`<p class="rule">${m[2]}</p>`:''}`:'')+main.map(row).join('')
+    +(more.length?`<button class="optb" data-act="opts" data-g="${g}" aria-expanded="${optsOpen}">Réglages${ch?` <b>${ch} modifié${ch>1?'s':''}</b>`:''}<svg class="ic" aria-hidden="true"><use href="#u-back"/></svg></button>${optsOpen?more.map(row).join(''):''}`:'');
+}
+
 /* ---------- état de partie ---------- */
 let S=null,view='home',tStart=0,busy=false,CS=40,flashC=-1,drag=null,sheetOk=null;
 const curEl=()=>S?S.el+(tStart?(Date.now()-tStart)/1000:0):0;
@@ -201,8 +231,8 @@ function pushHist(g){const G=GAMES[S.g];S.hist.push(g);if(S.hist.length>(G.histM
 function snap(){const G=GAMES[S.g],o={};for(const k of G.snapKeys||['st'])o[k]=S[k];pushHist({snap:JSON.stringify(o)})}
 const hasProgress=st=>!!(st&&st.hist&&st.hist.length);
 const sub=t=>{$('#gsub').textContent=t};
-function initState(G,p,d){
-  if(G.init)return G.init(p,d);
+function initState(G,p,d,o){
+  if(G.init)return G.init(p,d,o);
   const N=p.n*p.n;
   return{m:new Array(N).fill(0),notes:new Array(N).fill(0),pen:1,notesMode:false,sel:G.kind==='digit'&&p.giv?p.giv.findIndex(v=>!v):-1};
 }
@@ -219,7 +249,8 @@ function newGame(g,d){
     busy=false;$('#gen').hidden=true;
     if(view!=='game'||app.dataset.g!==g)return;
     if(!p){sub('Échec de la préparation, réessayez.');return}
-    S=Object.assign({g,diff:d,p,el:0,hints:0,aides:0,hist:[],done:false,result:null},initState(G,p,d));
+    const o=curOpt(g);
+    S=Object.assign({g,diff:d,p,el:0,hints:0,aides:0,hist:[],done:false,result:null},o?{opt:o}:{},initState(G,p,d,o));
     db.cur[g]=S;saveDb();
     enterGame();
   },60);
@@ -231,14 +262,14 @@ function enterGame(){closeHint();$('#gtitle').textContent=GAMES[S.g].name;render
 function goHome(){closeHint();pause();save();view='home';game.hidden=true;home.hidden=false;app.className='';delete app.dataset.g;renderHome()}
 function askNew(g,d){
   const cur=db.cur[g],G=GAMES[g];
-  if(cur&&!cur.done&&hasProgress(cur))confirmSheet('Abandonner la partie en cours ?',`La partie de ${G.name} en niveau ${LL(G,cur.diff).toLowerCase()} sera remplacée.`,`Nouvelle ${noun(G)}`,()=>newGame(g,d),`pal-${G.pal}`);
+  if(cur&&!cur.done&&hasProgress(cur))confirmSheet('Abandonner la partie en cours ?',`La partie de ${G.name} en niveau ${LL(G,cur.diff).toLowerCase()}${modeName(G,cur.opt)?` (${modeName(G,cur.opt)})`:''} sera remplacée.`,`Nouvelle ${noun(G)}`,()=>newGame(g,d),`pal-${G.pal}`);
   else newGame(g,d);
 }
 function restart(){
   if(busy)return; /* l'ordinateur joue : son coup différé viserait la partie remise à zéro */
   const G=GAMES[S.g];
   closeHint();
-  Object.assign(S,{el:0,hints:0,aides:0,hist:[],done:false,result:null,hyp:null,hypMode:false},initState(G,S.p,S.diff));
+  Object.assign(S,{el:0,hints:0,aides:0,hist:[],done:false,result:null,hyp:null,hypMode:false},initState(G,S.p,S.diff,S.opt));
   tStart=0;db.cur[S.g]=S;resume();renderTools();fit();save();
   if(G.resumed)G.resumed(S);
 }
@@ -733,7 +764,7 @@ function end(res){
   const G=GAMES[S.g];
   closeHint();pause();S.done=true;S.result=res;
   if(G.finish)try{G.finish(S,res)}catch(e){console.error(e)}
-  const key=S.g+'-'+S.diff,t=Math.floor(S.el),prev=G.score?db.hi[key]:db.best[key];let rec=false;
+  const key=recK(S.g,S.diff,S.opt),t=Math.floor(S.el),prev=G.score?db.hi[key]:db.best[key];let rec=false;
   if(G.score){const v=G.score(S);if(v>(prev||0)){db.hi[key]=v;rec=true}}
   if(res==='win'){
     db.wins[key]=(db.wins[key]||0)+1;
@@ -790,6 +821,7 @@ function rulesSheet(g,back){
 function menuSheet(){
   const g=S.g,G=GAMES[g],d=pref(g),lv=levels(G);
   openSheet(`<h3>${G.name}</h3>
+    ${G.modes?`<div class="optm"><p class="lab">Mode de la prochaine ${noun(G)}</p>${modesHtml(g)}</div>`:''}
     ${lv.length>1?`<div><p class="lab">Niveau de la prochaine ${noun(G)}</p><div class="seg" style="--nl:${lv.length}">${lv.map(([k,l])=>`<button data-act="mdiff" data-d="${k}" aria-pressed="${k===d}">${l}</button>`).join('')}</div></div>`:''}
     <button class="mi" data-act="sheet-new">${ic('u-new')}Nouvelle ${noun(G)}</button>
     ${G.retry===false?'':`<button class="mi" data-act="sheet-restart">${ic('u-restart')}Recommencer cette ${noun(G)}</button>`}
@@ -797,14 +829,14 @@ function menuSheet(){
     <button class="btn sec" data-act="close">Fermer</button>`,`pal-${G.pal}`);
 }
 function endSheet(t,rec,prev){
-  const G=GAMES[S.g],key=S.g+'-'+S.diff,lvl=LL(G,S.diff).toLowerCase(),extra=G.endText?G.endText(S):'';
+  const G=GAMES[S.g],key=recK(S.g,S.diff,S.opt),lvl=LL(G,S.diff).toLowerCase()+(modeName(G,S.opt)?` (${modeName(G,S.opt)}${G.recNote?G.recNote(S.diff,S.opt):''})`:''),extra=G.endText?G.endText(S):'';
   let title,msg='',big='';
   if(G.score){
-    title=S.result==='win'?G.winTitle||'Partie gagnée':G.loseTitle||'Perdu';
+    title=S.result==='win'?txt(G.winTitle,S)||'Partie gagnée':txt(G.loseTitle,S)||'Perdu';
     big=nf(G.score(S));
     msg=rec?(prev?`Nouveau record en niveau ${lvl}. L’ancien était de ${nf(prev)}.`:`Premier record en niveau ${lvl}.`):db.hi[key]?`Record en niveau ${lvl} : ${nf(db.hi[key])}.`:'';
   }else if(S.result==='win'){
-    title=G.winTitle||(noun(G)==='grille'?'Grille résolue':'Partie gagnée');
+    title=txt(G.winTitle,S)||(noun(G)==='grille'?'Grille résolue':'Partie gagnée');
     if(G.versus){const w=db.wins[key]||0;msg=`${w} victoire${w>1?'s':''} en niveau ${lvl}.`}
     else{
       big=fmt(t);
@@ -813,7 +845,7 @@ function endSheet(t,rec,prev){
       else msg=`Record en niveau ${lvl} : ${fmt(db.best[key])}.`;
       if(!S.hints&&S.aides)msg+=` Pistes consultées : ${S.aides}.`;
     }
-  }else if(S.result==='lose'){title=G.loseTitle||'Perdu';msg=G.loseText?G.loseText(S):''}
+  }else if(S.result==='lose'){title=txt(G.loseTitle,S)||'Perdu';msg=G.loseText?G.loseText(S):''}
   else{title='Match nul'}
   const again=S.result!=='win'&&G.retry!==false?`<button class="btn sec" data-act="sheet-restart">Rejouer</button>`:'';
   openSheet(`<h3>${title}</h3>${big?`<div class="big">${big}</div>`:''}${extra?`<p>${extra}</p>`:''}${msg?`<p>${msg}</p>`:''}<div class="acts"><button class="btn pri" data-act="sheet-new">Nouvelle ${noun(G)}</button>${again}<button class="btn sec" data-act="sheet-home">Accueil</button></div>`,`pal-${G.pal}`);
@@ -825,29 +857,30 @@ function blocked(text){
 }
 function fiche(g){
   const G=GAMES[g];if(!G)return;
-  const d=pref(g),lv=levels(G),key=g+'-'+d,cur=db.cur[g],best=G.score?db.hi[key]:db.best[key],wins=db.wins[key]||0;
+  const d=pref(g),lv=levels(G),opt=curOpt(g),key=recK(g,d,opt),cur=db.cur[g],best=G.score?db.hi[key]:db.best[key],wins=db.wins[key]||0;
   let art='';if(G.vignette)art=`${vign(G,' preserveAspectRatio="xMidYMid slice"')}<span class="fvg">${vign(G)}</span>`;else try{art=G.art?G.art():''}catch(e){art=''}
   if(!art)art=`<svg class="fglyph" viewBox="0 0 48 48" aria-hidden="true">${G.glyph||''}</svg>`;
-  const nn=noun(G);
+  const nn=noun(G),lost=db.loss[key]||0;
   const stat=G.versus
     ?`<span>Victoires <b>${wins}</b></span><span>Défaites <b>${db.loss[key]||0}</b></span>${db.draw[key]?`<span>Nuls <b>${db.draw[key]}</b></span>`:''}`
-    :`${G.label?`<span>${G.labelName||'Grille'} <b>${G.label(d)}</b></span>`:''}<span>Record <b>${best?(G.score?nf:fmt)(best):'aucun'}</b></span><span><b>${wins}</b> ${nn==='grille'?(wins>1?'grilles résolues':'grille résolue'):(wins>1?'parties gagnées':'partie gagnée')}</span>`;
-  const resume=cur&&!cur.done?`<button class="btn sec" data-act="resume" data-g="${g}">Reprendre · ${LL(G,cur.diff)} ${fmt(cur.el)}</button>`:'';
+    :`${G.label?`<span>${G.labelName||'Grille'} <b>${G.label(d,opt)}</b></span>`:''}<span>Record${G.recNote?G.recNote(d,opt):''} <b>${best?(G.score?nf:fmt)(best):'aucun'}</b></span><span>${G.noWin&&G.noWin(opt)?`<b>${lost}</b> ${lost>1?'parties jouées':'partie jouée'}`:`<b>${wins}</b> `+(nn==='grille'?(wins>1?'grilles résolues':'grille résolue'):(wins>1?'parties gagnées':'partie gagnée'))}</span>`;
+  const resume=cur&&!cur.done?`<button class="btn sec" data-act="resume" data-g="${g}">Reprendre · ${modeName(G,cur.opt)||LL(G,cur.diff)} ${fmt(cur.el)}</button>`:'';
   openSheet(`<div class="fart">${art}</div>
     <div class="gh"><h3>${G.name}</h3><span class="alias">${G.alias||''}</span><button class="ib" data-act="rules" data-g="${g}" aria-label="Règles de ${G.name}">${ic('u-help')}</button></div>
     <p class="rule">${G.rule||''}</p>
+    ${modesHtml(g)}
     ${lv.length>1?`<div class="seg" style="--nl:${lv.length}" role="group" aria-label="Niveau">${lv.map(([k,l])=>`<button data-act="diff" data-g="${g}" data-d="${k}" aria-pressed="${k===d}">${l}</button>`).join('')}</div>`:''}
     <div class="stat">${stat}</div>
-    <div class="acts"><button class="btn pri" data-act="play" data-g="${g}">${ic('u-play')}Nouvelle ${nn}</button>${resume}</div>`,`fiche pal-${G.pal} gm-${g}`);
+    <div class="acts"><button class="btn pri" data-act="play" data-g="${g}">${ic('u-play')}Nouvelle ${nn}</button>${resume}</div>`,`fiche pal-${G.pal} gm-${g}${G.modes?' fmode':''}`);
 }
 
 /* ---------- accueil ---------- */
 /* vignette d'accueil (scène pleine tuile, 96 × 96) ; à défaut, le pictogramme blanc */
 const vign=(G,x='')=>G.vignette?`<svg class="vg" viewBox="0 0 96 96" aria-hidden="true"${x}>${G.vignette}</svg>`:`<svg viewBox="0 0 48 48" aria-hidden="true"${x}>${G.glyph||''}</svg>`;
 function tileHtml(G){
-  const g=G.id,cur=db.cur[g],d=pref(g),key=g+'-'+d,going=cur&&!cur.done;
+  const g=G.id,cur=db.cur[g],d=pref(g),key=recK(g,d,curOpt(g)),going=cur&&!cur.done;
   let s;
-  if(going)s=`En cours · ${LL(G,cur.diff)}`;
+  if(going)s=`En cours · ${modeName(G,cur.opt)||LL(G,cur.diff)}`;
   else if(G.versus){const w=db.wins[key]||0;s=w?`${w} victoire${w>1?'s':''} · ${LL(G,d)}`:(G.alias||LL(G,d))}
   else if(G.score)s=db.hi[key]?`Record ${nf(db.hi[key])} · ${LL(G,d)}`:(G.alias||LL(G,d));
   else s=db.best[key]?`Record ${fmt(db.best[key])} · ${LL(G,d)}`:(G.alias||LL(G,d));
@@ -870,6 +903,8 @@ document.addEventListener('click',e=>{
   switch(a){
     case 'open':fiche(g);break;
     case 'diff':db.pref[g]=b.dataset.d;saveDb();fiche(g);renderHome();break;
+    case 'opt':{const o=curOpt(g);if(!o)break;o[b.dataset.k]=b.dataset.v;db.opt[g]=o;saveDb();again(g);if(view!=='game')renderHome();break}
+    case 'opts':optsOpen=!optsOpen;again(g);break;
     case 'play':askNew(g,pref(g));break;
     case 'resume':if(db.cur[g])openGame(db.cur[g]);break;
     case 'rules':rulesSheet(g,true);break;
