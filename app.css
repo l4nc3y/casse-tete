@@ -315,7 +315,7 @@ display:grid;grid-template-columns:repeat(var(--n),var(--cs));grid-auto-rows:var
 .camp,.nono{isolation:isolate}
 
 /* feuilles */
-.shw{position:fixed;inset:0;background:rgba(8,12,10,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.shw{position:absolute;inset:0;background:rgba(8,12,10,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
 .sheet{background:var(--bg);width:100%;max-width:520px;max-height:90%;overflow-y:auto;border-radius:24px 24px 0 0;padding:24px 20px calc(20px + env(safe-area-inset-bottom,0px));display:grid;gap:14px;animation:up .25s ease}
 @media(min-width:600px){.shw{align-items:center}.sheet{border-radius:24px}}
 @keyframes up{from{transform:translateY(30px);opacity:0}}

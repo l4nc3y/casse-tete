@@ -302,6 +302,8 @@ function fit(){
   render();
 }
 const ro=new ResizeObserver(()=>fit());ro.observe(stage);
+/* dans un jeu plein cadre, un glissement hors des listes ne doit pas entraîner la page */
+document.addEventListener('touchmove',e=>{if(view==='game'&&S&&GAMES[S.g].still&&e.cancelable&&!e.target.closest('.sheet,.cub-scr,input'))e.preventDefault()},{passive:false});
 function render(){
   if(!S)return;const G=GAMES[S.g];
   try{G.render(S)}catch(e){console.error(e)}

@@ -8,10 +8,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Casse-tête">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1211" media="(prefers-color-scheme: dark)">
-<link rel="manifest" href="manifest.webmanifest">
+<!-- iPhone : sans manifeste ni réglage de la barre d'état, une icône ajoutée depuis iOS 26 évite le mode où les appuis sont décalés -->
+<script>if(!/iPhone|iPad|iPod/.test(navigator.userAgent))document.head.insertAdjacentHTML('beforeend','<link rel="manifest" href="manifest.webmanifest">')</script>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="app.css">
 <!-- Version autonome (GitHub Pages). Le jeu (app.css, app.js, jeux/*.js) est commun avec Personnel/index.html (claude.ai).
      Seule différence de mise en page : marges de sécurité haut et bas de l'iPhone, ci-dessous. -->
-<style>.view{top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px)}</style>
+<style>.view{top:max(env(safe-area-inset-top,0px),var(--mt,0px));bottom:env(safe-area-inset-bottom,0px)}</style>
 </head>
 <body>
 <div id="app"></div>
@@ -75,5 +75,6 @@
 <script src="jeux/serpent.js"></script>
 <script src="jeux/cohue.js"></script>
 <script src="jeux/cube.js"></script>
+<script src="iphone.js"></script>
 </body>
 </html>
