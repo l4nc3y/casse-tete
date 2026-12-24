@@ -52,7 +52,7 @@ function wes(S){
   return s;
 }
 function lun(S){
-  const f=S.st.f;let s=R(0,0,360,320,U('ciN'))+Array.from({length:34},(_,i)=>C((hash(i)*360).toFixed(0),(46+hash(i*3+1)*130).toFixed(0),(.7+hash(i+4)).toFixed(1),'#fff',i%6?'':'class="esc-twin"')).join('')+C(96,86,22,'#4f9bd6')+P('M80 76q12 -8 20 2t14 8q-8 12 -20 6t-14 -16Z','#6fbf6a')+P('M0 236Q80 206 180 226T360 216V320H0Z',U('ciR'))+[[92,262,18],[226,250,14],[258,296,20]].map(([x,y,r])=>E(x,y,r,r*.32,'#5a564e','opacity=".6"')).join('')+floor('ciR')+rampe();
+  const f=S.st.f;let s=R(0,0,360,320,U('ciN'))+Array.from({length:34},(_,i)=>C((hash(i)*360).toFixed(0),(46+hash(i*3+1)*130).toFixed(0),(.7+hash(i+4)).toFixed(1),'#fff',i%6?'':'class="esc-twin"')).join('')+'<g class="esc-seul">'+C(96,86,22,'#4f9bd6')+P('M80 76q12 -8 20 2t14 8q-8 12 -20 6t-14 -16Z','#6fbf6a')+'</g>'+P('M0 236Q80 206 180 226T360 216V320H0Z',U('ciR'))+[[92,262,18],[226,250,14],[258,296,20]].map(([x,y,r])=>E(x,y,r,r*.32,'#5a564e','opacity=".6"')).join('')+floor('ciR')+rampe();
   s+=door(S,'wes',12,146,48,172,1,'Western','#d88a50',SALOON)+door(S,'mon',300,146,48,172,f.mon,'Montage','#3a4250',DOOR);
   /* fusée en carton */
   s+=H('fusee',172,60,70,182,W('M184 214L176 238M230 214L238 238M207 220V240','#8b98a8',4)+W('M203 82V15M211 82V15','#8b98a8',1)+at(207,150,`<g ${A('onde','esc-shake')}>${fusee()}</g>`,2.900));

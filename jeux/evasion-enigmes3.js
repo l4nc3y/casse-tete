@@ -101,7 +101,7 @@ PZ.melange={
   }
 };
 
-/* ---------- montage : images d'une ou deux scènes à remettre dans l'ordre du temps ---------- */
+/* ---------- montage : images d'une ou deux scènes à remettre dans l'ordre du temps ; e.lab nom d'une bande, e.ok bouton ---------- */
 /* une scène : dessin (60 × 46, centré) à l'instant t, de 0 à 1 */
 const SCN=[
   ['la bougie se consume',t=>{const h=28*(1-t*.85);return R(-30,-23,60,46,'#2a2440')+R(-30,16,60,7,'#5a3a24')+E(0,16,8+9*t,2.600,'#e8dcc0')+R(-6,16-h,12,h,'#f4ead0',2)+C(0,10-h,9,'#ffb347','opacity=".35"')+P(`M0 ${4-h}Q4 ${11-h} 0 ${15-h}Q-4 ${11-h} 0 ${4-h}Z`,'#ffd36b')}],
@@ -115,11 +115,11 @@ const swaps=(o,g)=>{const w=o.slice(),l=[];g.forEach((x,i)=>{if(w[i]!==x){const 
 PZ.montage={
   gen(L){const n=[5,6,4,5][L],r=L<2?1:2,d={n,r,v:L>2?1:0,c:mix(seqTo(SCN.length)).slice(0,r)},g=inOrder(d);do d.s=mix(g.slice());while(swaps(d.s,g).length<Math.min(4,g.length-2));return d},
   init:d=>({o:d.s.slice(),k:-1}),
-  draw(S,d,q){
+  draw(S,d,q,e){
     const N=d.n*d.r,per=[5,3,4,5][d.L],rows=N/per,g=316/per,s=Math.min(1.4,(g-8)/60),h=46*s+18,y=r=>rows<2?190:128+r*122;
-    let o='';for(let r=0;r<rows;r++){const Y=y(r);o+=R(20,(Y-h/2-3).toFixed(1),320,(h+6).toFixed(1),'#0c0a10',4,'stroke="#8b98a8" stroke-opacity=".5" stroke-width="1.500"')+(d.r>1||!r?T(180,(Y-h/2-11).toFixed(1),d.r>1?`Bobine ${r+1}${r&&d.v?', à l’envers':''} : ${SCN[d.c[r]][0]}`:`Scène : ${SCN[d.c[0]][0]}`,12.500,INK):'')}
+    let o='';for(let r=0;r<rows;r++){const Y=y(r);o+=R(20,(Y-h/2-3).toFixed(1),320,(h+6).toFixed(1),'#0c0a10',4,'stroke="#8b98a8" stroke-opacity=".5" stroke-width="1.500"')+(d.r>1||!r?T(180,(Y-h/2-11).toFixed(1),d.r>1?`${e.lab||'Bobine'} ${r+1}${r&&d.v?', à l’envers':''} : ${SCN[d.c[r]][0]}`:`Scène : ${SCN[d.c[0]][0]}`,12.500,INK):'')}
     o+=q.o.map((w,i)=>{const Y=y(i/per|0),x=22+g*(i%per+.5),a=q.k===i;return H('q-'+i,(x-g/2+1).toFixed(1),(Y-h/2-1).toFixed(1),(g-2).toFixed(1),(h+2).toFixed(1),(a?R((x-g/2+1).toFixed(1),(Y-h/2-1).toFixed(1),(g-2).toFixed(1),(h+2).toFixed(1),'#ffd36b',4):'')+at(x.toFixed(1),(Y-7).toFixed(1),`<g ${A('swap','esc-pop2')}>${SCN[d.c[w/d.n|0]][1](w%d.n/(d.n-1))}</g>`,s.toFixed(3))+T(x.toFixed(1),(Y+h/2-2).toFixed(1),i+1,11,a?'#2a1a10':INK,bold),4)}).join('');
-    return o+B('q-ok',110,340,140,44,'Projeter',1);
+    return o+B('q-ok',110,340,140,44,e.ok||'Projeter',1);
   },
   tap(c,d,q){
     const g=inOrder(d);
@@ -127,7 +127,7 @@ PZ.montage={
     const i=+c;if(q.k<0){q.k=i;snd('tap');say('Touchez l’image avec laquelle échanger.');return false}
     if(q.k!==i){[q.o[i],q.o[q.k]]=[q.o[q.k],q.o[i]];setFx('swap',300);snd('cran')}q.k=-1;return false;
   },
-  hint(d,q){const l=swaps(q.o,inOrder(d)),nm=([a,b])=>`${a+1} et ${b+1}`;return[`Cherchez d’abord la première et la dernière image de chaque scène.${d.v?' La seconde bobine commence par la fin.':d.r>1?' Séparez les deux scènes avant de les ranger.':''}`,l.length?`Échangez les places ${nm(l[0])}.`:'Tout est en ordre : touchez « Projeter ».',...(l.length>1?[`Échanges à faire, l’un après l’autre : ${l.map(nm).join(', puis ')}.`]:[])]}
+  hint(d,q,e){const l=swaps(q.o,inOrder(d)),nm=([a,b])=>`${a+1} et ${b+1}`;return[`Cherchez d’abord la première et la dernière image de chaque scène.${d.v?' La seconde bande commence par la fin.':d.r>1?' Séparez les deux scènes avant de les ranger.':''}`,l.length?`Échangez les places ${nm(l[0])}.`:`Tout est en ordre : touchez « ${e.ok||'Projeter'} ».`,...(l.length>1?[`Échanges à faire, l’un après l’autre : ${l.map(nm).join(', puis ')}.`]:[])]}
 };
 
 /* ---------- écluses : bassins côte à côte. Première vanne : remplit le premier bassin ; dernière : vide le dernier ;

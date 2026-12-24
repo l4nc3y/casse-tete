@@ -17,15 +17,25 @@ const LV={
   difficile:{v:8,vm:12.5,ln:1100,rs:0,sk:1.15},
   expert:{v:9,vm:14,ln:900,rs:0,sk:1.1}
 };
-const lv=S=>LV[S.diff]||LV.moyen;
+/* Vers l'inconnu : allure de v à vm, en accélération constante, atteinte à la distance X ; vue : ce qu'on voit devant soi, en secondes de course */
+const INC={
+  facile:{v:5.5,vm:9.5,X:1500,rs:3,vue:.8},
+  moyen:{v:6,vm:11.5,X:1500,rs:1,vue:.68},
+  difficile:{v:7,vm:13,X:1500,rs:0,vue:.58},
+  expert:{v:8,vm:14.5,X:1500,rs:0,vue:.5}
+};
+const lvOf=(d,m)=>{const t=m==='inconnu'?INC:LV;return t[d]||t.moyen};
+const lv=S=>lvOf(S.diff,modeOf(S));
 const MODES=[
   ['jour','Monde du jour','Le même parcours toute la journée, un nouveau à minuit. Votre meilleure course du jour revient courir à vos côtés.'],
   ['hasard','Au hasard','Un parcours inédit à chaque partie.'],
   ['duel','Duel','Seul contre le fantôme de votre meilleure course. Dépassez-le, et c’est votre nouvelle course qu’il faudra battre.'],
+  ['inconnu','Vers l’inconnu','Seul avec votre fantôme, de plus près. La brume cache la suite : pariez sur un saut simple ou double. L’allure monte lentement jusqu’à son maximum.'],
   ['debout','Dernier debout','Vingt-neuf rivaux au départ. Restez en course quand tous les autres sont tombés.'],
   ['nuit','Nuit noire','Un parcours inédit, éclairé par votre seule lueur.']
 ];
 const modeOf=S=>S.opt&&S.opt.mode||'jour';
+const solo=m=>m==='duel'||m==='inconnu'; /* seul contre son fantôme */
 /* pieux et crochets : facultatifs ; une partie d'avant ce réglage les garde */
 const spiky=o=>!(o&&o.pic==='sans');
 const PICS=new Set([2,7,13,14]); /* obstacles de PAT qui en contiennent */
@@ -35,13 +45,13 @@ const PICS=new Set([2,7,13,14]); /* obstacles de PAT qui en contiennent */
    haz : pieux et crochets ; drum : bouches de vapeur ; stars : braises ; tips : sauts conseillés [x, durée d'appui], suivis par la foule avec plus ou moins d'adresse */
 const J0=13.5,J2=12.6,G=52,GH=30,HOLD=.28,RW=.3,RH=.92; /* sauts, gravité, gravité pendant l'appui, demi-largeur et hauteur d'un coureur */
 const PIT=-99;
-function mkWorld(seed,diff,sp){
-  const L=LV[diff]||LV.moyen,r=rng(seed*7+13),W={seed,L,r,X:-14,y:0,segs:[],led:[],haz:[],drum:[],stars:[],tips:[],ns:0,last:-1,fav:[],sp:sp!==false};
+function mkWorld(seed,L,sp){
+  const r=rng(seed*7+13),W={seed,L,r,X:-14,y:0,segs:[],led:[],haz:[],drum:[],stars:[],tips:[],ns:0,last:-1,fav:[],sp:sp!==false};
   ground(W,30);
   for(let i=0;i<3;i++)W.fav.push(r()*PAT.length|0); /* chaque monde a ses obstacles favoris */
   return W;
 }
-const vAt=(L,x)=>L.v+(L.vm-L.v)*(1-Math.exp(-Math.max(0,x)/L.ln));
+const vAt=(L,x)=>L.X?Math.sqrt(L.v*L.v+(L.vm*L.vm-L.v*L.v)*clamp(x/L.X,0,1)):L.v+(L.vm-L.v)*(1-Math.exp(-Math.max(0,x)/L.ln));
 function ground(W,len,k){const s=W.segs,q=s[s.length-1];if(q&&!k&&!q.k&&q.b===W.X&&q.y===W.y)q.b+=len;else s.push({a:W.X,b:W.X+len,y:W.y,k:k||0});W.X+=len}
 const tip=(W,x,h)=>W.tips.push([x,h||0]);
 const star=(W,x,y)=>W.stars.push([x,y,W.ns++]);
@@ -68,9 +78,32 @@ const PAT=[
   [.45,.16,(W,v,r)=>{const w=v*.27;tip(W,W.X-v*.1);bram(W,W.X,w);ground(W,w);ground(W,v*.42);tip(W,W.X-v*.09);W.X+=v*(.26+r()*.08)}], /* pieux puis trou */
   [.5,.34,(W,v)=>{tip(W,W.X-RW-v*.29,HOLD);crate(W,1.1,2);const x=W.X;ground(W,v*.56);bram(W,x+.3,Math.max(.8,v*.18));tip(W,x-.55);}] /* double bloc, pieux derrière */
 ];
+/* ---------- Vers l'inconnu : des plateaux séparés par des vides à estimer ----------
+   air1, air2 : durée d'un saut simple ou double tenu, avant de retomber à la hauteur dy. Un vide se passe toujours d'une seule bonne façon au moins, avec de la marge ;
+   un double saut de trop peut faire dépasser le plateau suivant. */
+const down1=(y,v,dy)=>{let t=0;while(v>0||y>dy){v-=G*.005;y+=v*.005;t+=.005;if(t>3)break}return t};
+const air1=dy=>HOLD+down1(leap(HOLD,HOLD),J0-GH*HOLD,dy);
+const air2=(dy,t2)=>t2+HOLD+down1(leap(t2,HOLD)+J2*HOLD-GH*HOLD*HOLD/2,J2-GH*HOLD,dy);
+function plateau(W){
+  const r=W.r,v=vAt(W.L,W.X),D=1-Math.exp(-W.X/800);
+  let c=W.X<45?0:r()<.36?0:r()<.5?1:2;if(c===W.last&&r()<.5)c=(c+1)%3;if(W.X<45&&c===2)c=1;W.last=c; /* 0 petit vide, 1 grand vide au saut simple, 2 gouffre au saut double */
+  let dy=r()<.4?0:Math.round((r()*2-1)*(.7+1.1*D)*2)/2;if(W.y+dy>4)dy=-1;if(W.y+dy<-3)dy=1;if(c<2&&dy>1)dy=1;
+  const T=air1(dy),U=Math.min(air2(dy,.34),air2(dy,.48),air2(dy,.56)),w=v*(c===0?.24+r()*.16:c===1?T*(.66+r()*.16):lerp(T+.05,U*.86,r()));
+  tip(W,W.X-v*.07,c||dy>.3?HOLD:0);if(c===2)tip(W,W.X+v*.41,HOLD);
+  W.X+=w;W.y+=dy;
+  /* plateau court après un vide qui ne demandait qu'un saut simple : un double saut lancé par prudence le survole */
+  const a=W.X,cut=c<2&&W.X>60&&r()<.34+.24*D;
+  if(cut)ground(W,Math.max(.48*v,(air2(dy,.36)-.16)*v-w));
+  else ground(W,v*(lerp(1.5,.82,D)+r()*lerp(.5,.42,D)));
+  if(r()<.45){const n=3+(r()*2|0);for(let i=0;i<n;i++)star(W,a+v*.12+(i+.5)*(W.X-a-v*.12)/(n+.5),W.y+.6)}
+  if(W.X>150&&!cut&&r()<.19){ /* parfois un bloc, ou des pieux, sur un plateau allongé */
+    ground(W,v*.3);if(W.sp&&r()<.5){const q=1+r()*v*.08;tip(W,W.X-v*.13);bram(W,W.X,q);ground(W,q)}else{tip(W,W.X-RW-v*.2);crate(W,1+r()*.5,1)}ground(W,v*(.75+r()*.3));
+  }
+}
 /* prolonge le parcours jusqu'à x */
 function extend(W,x){
   while(W.X<x){
+    if(W.L.X){plateau(W);continue}
     const r=W.r,v=vAt(W.L,W.X),D=1-Math.exp(-W.X/700),ok=[];
     PAT.forEach((p,i)=>{if((W.sp||!PICS.has(i))&&p[0]<=D&&i!==W.last&&!(i===3&&W.y>3))for(let n=W.fav.includes(i)?3:p[0]>D-.25?2:1;n--;)ok.push(i)});
     let i=ok[r()*ok.length|0];if(W.y>5)i=4;
@@ -170,16 +203,18 @@ function rival(st,W,r,v){
 const day=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
 const DORD=['facile','moyen','difficile','expert'];
 const daySeed=(dy,d)=>(dy*31+DORD.indexOf(d)*977+4211)%2147480000;
-function fresh(d,mode,g,sd,today){ /* today : duel sur le monde du jour */
-  const L=LV[d]||LV.moyen,dy=day(),daily=mode==='jour'||today,seed=daily?daySeed(dy,d):mode==='duel'?daySeed(0,d):sd||1+(Math.random()*2147480000|0);
+function fresh(d,mode,g,sd,today,fixe){ /* today : duel sur le monde du jour ; fixe : inconnu sur un parcours qui ne change pas */
+  const L=lvOf(d,mode),dy=day(),daily=mode==='jour'||today,seed=daily?daySeed(dy,d):mode==='duel'||fixe?daySeed(mode==='duel'?0:1,d):sd||1+(Math.random()*2147480000|0);
   const st={mode:'play',seed,day:daily?dy:0,cam:0,n:0,wait:1,rest:0,stars:0,rec:[],me:runner(0,0),riv:[],gh:null,dn:0,gd:g&&g.d||0,gp:0}; /* gd : distance du fantôme ; gp : fantôme dépassé */
   st.me.rs=L.rs;
-  const n=mode==='debout'?29:mode==='duel'?0:9,r=rng(seed+((mode==='jour'?0:1)*7919)),nm=NAMES.slice(),q=mode==='debout'?2.1:1;
+  const n=mode==='debout'?29:solo(mode)?0:9,r=rng(seed+((mode==='jour'?0:1)*7919)),nm=NAMES.slice(),q=mode==='debout'?2.1:1;
   for(let i=0;i<n;i++){
     const R=runner(n>10?-3.2+i*.26:[-2.6,-1.9,-1.2,-.6,.7,1.4,2.1,2.9,3.6][i],0),a=r();
     R.s=1+(r()*2147480000|0);Object.assign(R,{k:0,ax:null,ah:0,no:0,hd:0,wt:0});R.q=(.02+.07*a)*L.sk*q;R.e=(.004+.05*r()*(.15+a))*L.sk*q;R.a=((i*3+(seed%8))%8)+8*(r()*24|0);R.nm=nm.splice(r()*nm.length|0,1)[0]||'Coureur';st.riv.push(R);
   }
-  if(g&&g.rec){st.gh=Object.assign(runner(0,0),{rs:L.rs,i:0,p:0,rec:g.rec})}
+  /* parcours inédit : le fantôme n'a pas d'appuis à rejouer, il court sans faute jusqu'à la distance de la meilleure course (to) */
+  if(g&&mode==='inconnu'&&!fixe)st.gh=Object.assign(runner(0,0),{rs:99,to:g.d,k:0,ax:null,ah:0,no:0,hd:0,wt:0,q:0,e:0,s:7});
+  else if(g&&g.rec){st.gh=Object.assign(runner(0,0),{rs:L.rs,i:0,p:0,rec:g.rec})}
   return st;
 }
 /* parcours de la partie : reconstruit au besoin, il n'est jamais enregistré */
@@ -187,7 +222,7 @@ let WL=null;
 function world(S){
   const st=S.st;
   if(!WL||WL.seed!==st.seed||WL.L!==lv(S)||WL.sp!==spiky(S.opt)||WL.lo>st.cam){
-    WL=mkWorld(st.seed,S.diff,spiky(S.opt));WL.t0=0;WL.lo=0;
+    WL=mkWorld(st.seed,lv(S),spiky(S.opt));WL.t0=0;WL.lo=0;
   }
   extend(WL,st.cam+45);
   if(st.cam-WL.lo>120){prune(WL,st.cam);WL.lo=st.cam-29;const k=Math.min(...st.riv.filter(r=>!r.out).map(r=>r.k),1e9);if(k<1e9&&k>WL.t0+40){WL.tips.splice(0,k-WL.t0);WL.t0=k}}
@@ -195,12 +230,13 @@ function world(S){
 }
 const dist=r=>Math.max(0,Math.floor((r.out?r.d:r.x)-r.o));
 /* le fantôme rejoue ses appuis avec un peu d'avance (LEAD pas) : il court juste devant au lieu de se confondre avec le joueur */
-const LEAD=15;
+const LEAD=15,LAG=-13; /* vers l'inconnu, il court juste derrière : devant, il montrerait la suite */
 function ghost(st,W){
   const g=st.gh;if(!g)return;
   if(g.n===undefined){g.n=st.wait||st.n<2?0:st.n;g.cam=g.n?st.cam:0}
-  while(!g.out&&g.n<st.n+LEAD){
+  while(!g.out&&g.n<st.n+(W.L.X?LAG:LEAD)){
     const v=vAt(W.L,g.cam);g.n++;g.cam+=v*DT;
+    if(g.to){stepR(g,W,g,v,rival(g,W,g,v));if(dist(g)>=g.to){g.out=g.n;g.d=g.x;ev('gone',g.x,g.y)}continue}
     while(g.i<g.rec.length&&Math.abs(g.rec[g.i])<=g.n){if(g.rec[g.i]>0){press(g);g.p=1}else g.p=0;g.i++}
     stepR(g,W,g,v,g.p);if(g.out)ev('gone',g.x,g.y);
   }
@@ -214,7 +250,7 @@ function tick(S,hold){
   if(me.out)return;
   stepR(st,W,me,v,hold,1);
   if(me.bu<=0)for(let i=W.stars.length-1;i>=0;i--){const s=W.stars[i];if(Math.abs(s[0]-me.x)<.62&&Math.abs(s[1]-me.y-.5)<.8){W.stars.splice(i,1);st.stars++;ev('star',s[0],s[1])}}
-  if(modeOf(S)==='duel'&&st.gd&&!st.gp&&dist(me)>st.gd){st.gp=1;ev('beat',me.x,me.y)}
+  if(solo(modeOf(S))&&st.gd&&!st.gp&&dist(me)>st.gd){st.gp=1;ev('beat',me.x,me.y)}
   if(me.out){st.mode='dead';st.rest=0}
   else if(modeOf(S)==='debout'&&st.dn>=st.riv.length){st.mode='won';st.rest=0;ev('won',me.x,me.y)}
 }
@@ -225,7 +261,7 @@ const rank=st=>1+st.riv.filter(r=>!r.out||dist(r)>dist(st.me)).length;
    la couleur est réservée à ce qui compte : braises à ramasser, pieux rougeoyants, lueur du joueur. */
 const RM=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
 let cv=null,cx=null,VW=390,VH=600,K=80,k=26; /* K : pixels réels par mètre des images préparées ; k : échelle de l'image en cours */
-const HX=4; /* place du joueur, en mètres depuis le bord gauche */
+let HX=4; /* place du joueur, en mètres depuis le bord gauche */
 const INK='#050609';
 const mkc=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.ceil(w));c.height=Math.max(1,Math.ceil(h));return c};
 const disc=(g,x,y,r)=>{g.beginPath();g.arc(x,y,r,0,TAU)};
@@ -403,7 +439,7 @@ function scenery(S,L,W){
     const u=landAt(S,x),D=LANDS[u];plant(mask(3,u,c*5&3,mix(D.hill[2],D.sky[2],.13)),X(x),Y(y)+.1*k,k*(.72+h*.4),c&1);
   }
   for(let m=Math.max(250,Math.ceil((x0-1)/250)*250);m<x1+1;m+=250)sign(W,m,nf(m),mix(edge,'#ffffff',.2));
-  if(best>30&&best>x0-1&&best<x1+1)sign(W,best,modeOf(S)==='duel'?'Fantôme':'Record','#ffb86b');
+  if(best>30&&best>x0-1&&best<x1+1)sign(W,best,solo(modeOf(S))?'Fantôme':'Record','#ffb86b');
   /* sol */
   for(let i=0;i<W.segs.length;i++){
     const s=W.segs[i];if(s.b<x0||s.a>x1)continue;
@@ -544,9 +580,9 @@ const savePref=()=>{try{localStorage.setItem(PREF,JSON.stringify(pref))}catch(e)
 const today=()=>{const d=day();if(pref.j.day!==d)pref.j={day:d};return pref.j};
 
 /* meilleure course à battre, avec ses appuis : celle du jour, ou celle du parcours fixe du duel ; à part sans pieux */
-const store=o=>o&&o.mode==='duel'&&o.par!=='jour'?pref.g||(pref.g={}):today();
-const slot=(d,o)=>d+(spiky(o)?'':'-s');
-const best1=(d,o)=>{const m=o&&o.mode||'jour';return m==='jour'||m==='duel'?store(o)[slot(d,o)]||null:null};
+const store=o=>o&&o.mode==='inconnu'?pref.q||(pref.q={}):o&&o.mode==='duel'&&o.par!=='jour'?pref.g||(pref.g={}):today(); /* pref.q : vers l'inconnu */
+const slot=(d,o)=>d+(o&&o.mode==='inconnu'&&o.inc==='fixe'?'-f':'')+(spiky(o)?'':'-s');
+const best1=(d,o)=>{const m=o&&o.mode||'jour';return m==='jour'||solo(m)?store(o)[slot(d,o)]||null:null};
 
 /* ---------- sons de synthèse, musique ---------- */
 let ac=null,mast=null,mt=0,mi=0;
@@ -1064,10 +1100,20 @@ function heaven(L,w,H){
 }
 /* pixels par mètre : la largeur commande en portrait, la hauteur en paysage (un double saut doit tenir à l'écran) */
 const scale=(w,H,v)=>Math.min(w/(12.8+(v-6)*.58),H*.72/(6.3+(v-6)*.1));
+/* Vers l'inconnu : plus près, et une vue comptée en secondes, la même à toute allure ; renvoie [échelle, place du joueur, vue en mètres] */
+function near(L,w,H,v){const a=v*L.vue,q=Math.min(w/Math.max(8,a+3.2),H*(LS?.98/6.6:.72/6.3)),W=w/q;return[q,Math.min(W-a,W*(LS?.56:.6)),a]}
+const sizeAt=(S,w,H)=>{const L=lv(S);return L.X?near(L,w,H,L.v)[0]:scale(w,H,6)};
+/* la brume avance avec le joueur et cache tout ce qui est plus loin */
+function mist(S,L,a){
+  const w=cv.width,H=cv.height,x1=X(camX+a),x0=x1-1.15*k,c=mix(L.sky[1],L.sky[2],.55);
+  let g=cx.createLinearGradient(x0,0,x1,0);[[0,0],[.35,.34],[.7,.86],[1,1]].forEach(([t,o])=>g.addColorStop(t,al(c,o)));
+  cx.fillStyle=g;cx.fillRect(x0,-k,x1-x0+1,H+2*k);cx.fillStyle=c;if(x1<w)cx.fillRect(x1,-k,w-x1+k,H+2*k);
+  for(let i=0;i<7;i++){const u=hash(i*7+2),z=k*(.55+u*.6);cx.fillStyle=al(mix(c,L.sky[2],u*.5),.3);ell(cx,x1-.15*k+Math.sin(clock*(.5+u*.4)+i*2)*.28*k,H*(.06+i*.14)+Math.cos(clock*.4+i)*.1*k,z*.8,z*.42);cx.fill()}
+}
 function draw(S,f){
   if(!cx)return;
   const st=S.st,me=st.me,W=world(S),L=land(S),v=vAt(W.L,st.cam),w=cv.width,H=cv.height,t=clock;
-  k=scale(w,H,v);KH=Math.min(k,H*(LS?.053:.068));camX=st.cam-v*DT*(1-f)*(st.wait||paused?0:1);gy0=H*(LS?.72:.73);
+  const nr=W.L.X&&near(W.L,w,H,v);k=nr?nr[0]:scale(w,H,v);HX=nr?nr[1]:4;KH=Math.min(k,H*(LS?.053:.068));camX=st.cam-v*DT*(1-f)*(st.wait||paused?0:1);gy0=H*(LS?nr?.785:.72:.73);
   cx.setTransform(1,0,0,1,0,0);cx.globalAlpha=1;
   cx.drawImage(heaven(L,w,H),0,0,w,H);
   /* éclairs */
@@ -1084,11 +1130,11 @@ function draw(S,f){
   /* foule, fantôme, joueur */
   const rim=L.sol[0];
   for(const r of st.riv)if(!r.out||st.n-r.out<40)drawRunner(r,st,r.out?1:f,rivLook(r),rim);
-  if(st.gh&&!st.gh.out)drawRunner(st.gh,st,f,[pref.a,6],'#ffffff',modeOf(S)==='duel'?.8:.45,false,'#93a9bd');
+  if(st.gh&&!st.gh.out)drawRunner(st.gh,st,f,[pref.a,6],'#ffffff',solo(modeOf(S))?.8:.45,false,'#93a9bd');
   if(!me.out||st.rest<.12)drawRunner(me,st,me.out?1:f,[pref.a,pref.w],'#ffffff',1,true);
   if(!me.out){const x=X(lerp(me.px,me.x,f))+.05*k,y=Y(lerp(me.py,me.y,f))-(1.78+(st.wait||cd>0?Math.abs(Math.sin(t*4))*.16:0))*k;cx.fillStyle=glowOf(pref.w)||'#fff';cx.beginPath();cx.moveTo(x-.15*k,y);cx.lineTo(x+.15*k,y);cx.lineTo(x,y+.18*k);cx.closePath();cx.fill()}
   for(const q of parts){cx.globalAlpha=1-q.l/q.m;cx.fillStyle=q.c;disc(cx,X(q.x),Y(q.y),q.r*k);cx.fill()}
-  cx.globalAlpha=1;weather(L);
+  cx.globalAlpha=1;if(nr)mist(S,L,nr[2]);weather(L);
   /* herbes et branches au premier plan, hors de la zone de jeu */
   for(let c=Math.floor(camX*1.5/2.6)-2;c<(camX*1.5+w/k)/2.6+2;c++){const h=hash(c*41+3);if(h<.45)continue;const x=(c*2.6-camX*1.5)*k,z=Math.min(k,(H-gy0)*.2)*(1.1+h*.7);plant(mask(4,0,1+(c&1)*3,'#020305'),x,H+k*.5,z,0)}
   cx.setTransform(1,0,0,1,0,0);vignette();
@@ -1112,8 +1158,12 @@ function hud(S){
   label(nf(d),A,38,32,'#fff');const w=cx.measureText(nf(d)).width/DPR;label('m',A+3+w,38,17,'#fff');
   ember((A+7)*DPR,57*DPR,30*DPR);label(String(st.stars),A+19,62.5,16,'#ffc987',undefined,500);
   for(let i=0;i<st.me.rs;i++){const x=(A+62+i*19)*DPR,y=57*DPR;cx.fillStyle=rgrad(cx,x,y,8.5*DPR,'#ffffff','rgba(215,230,250,.55)','rgba(215,230,250,0)');disc(cx,x,y,8.5*DPR);cx.fill()}
-  if(modeOf(S)==='duel'){ /* écart avec la marque du fantôme */
+  if(solo(modeOf(S))){ /* écart avec la marque du fantôme */
     const e=d-st.gd;label('m',VW-B,38,17,'#fff','right');label(!st.gd?'0':e>0?'+'+nf(e):'−'+nf(-e),VW-B-18,38,32,!st.gd||e<=0?'#fff':'#ffb86b','right');label(!st.gd?'pas de fantôme':e>0?'sur le fantôme':'pour le battre',VW-B,60,14,'#b9c2ce','right',500);
+    const q=WL&&WL.L;if(q&&q.X){ /* allure : la jauge se remplit jusqu'au maximum */
+      const t=clamp((vAt(q,st.cam)-q.v)/(q.vm-q.v),0,1),W=74,x=(VW-B-W)*DPR,y=70*DPR;label(t<1?'allure':'allure maximale',VW-B-W-8,75.5,13,t<1?'#b9c2ce':'#ffb86b','right',500);
+      cx.fillStyle='rgba(255,255,255,.2)';rr(cx,x,y,W*DPR,5*DPR,2.5*DPR);cx.fill();if(t>.02){cx.fillStyle=t<1?'#e8eef8':'#ffb86b';rr(cx,x,y,W*t*DPR,5*DPR,2.5*DPR);cx.fill()}
+    }
   }else{label(`sur ${n}`,VW-B,38,15,'#b9c2ce','right',500);const wn=cx.measureText(`sur ${n}`).width/DPR;label(`${alive}`,VW-B-6-wn,38,32,'#fff','right');label('en course',VW-B,60,14,'#b9c2ce','right',500)}
   news.forEach((q,i)=>{cx.globalAlpha=clamp(Math.min(q.l*6,(2.2-q.l)*3),0,1);label(q.t,VW/2,(LS?78:96)+i*20,14,'#fff','center',500)});cx.globalAlpha=1;
   if(S.done)return;
@@ -1185,13 +1235,16 @@ function frame(now){
   if(st.mode==='play'){acc+=dt;while(acc>=DT&&st.mode==='play'){acc-=DT;tick(S,hold)}}
   else st.rest+=dt;
   let to=st.me.bu>0?st.me.by:st.me.gy;
-  if(LS&&st.me.bu<=0&&WL){ /* peu de place sous le sol en paysage : la caméra anticipe les descentes et suit les chutes */
+  const nr=WL&&WL.L.X?WL.L.vue*vAt(WL.L,st.cam):0;
+  if(nr&&st.me.bu<=0){ /* de près : la caméra monte un peu avec le saut, et ne devine que ce qui est déjà visible */
+    const a=top(WL,st.me.x+1,st.me.x+nr);if(a!==PIT&&a<to)to=lerp(to,a,.6);if(st.me.y<to&&!st.me.out)to=Math.max(st.me.y,st.me.gy-5);else to=Math.max(to,Math.min(to+1.5,st.me.y-2.3));
+  }else if(LS&&st.me.bu<=0&&WL){ /* peu de place sous le sol en paysage : la caméra anticipe les descentes et suit les chutes */
     const a=top(WL,st.me.x+1.5,st.me.x+5);if(a!==PIT&&a<to)to=lerp(to,a,.6);if(st.me.y<to&&!st.me.out)to=Math.max(st.me.y,st.me.gy-5);
   }
-  camY+=(to-camY)*Math.min(1,dt*(LS?6.5:4));
+  camY+=(to-camY)*Math.min(1,dt*(LS||nr?6.5:4));
   events(S);subtitle(S);stepFx(dt);draw(S,st.mode==='play'?clamp(acc/DT,0,1):1);
   if(st.cam>60&&!S.hist.length)CT.pushHist([]); /* course entamée : l'accueil demande confirmation avant de l'abandonner */
-  if(st.mode==='dead'&&st.rest>.9)CT.end(modeOf(S)==='duel'&&st.gd&&dist(st.me)>st.gd?'win':'lose');
+  if(st.mode==='dead'&&st.rest>.9)CT.end(solo(modeOf(S))&&st.gd&&dist(st.me)>st.gd?'win':'lose');
   else if(st.mode==='won'&&st.rest>1.3)CT.end('win');
 }
 
@@ -1230,28 +1283,30 @@ function again(f){const n=document.querySelector('#sheet .sheet'),y=n?n.scrollTo
 const ord=n=>n===1?'1re':n+'e';
 const spec={
   name:'La Cohue',still:true,alias:'Courir dans la foule',fam:'arcade',ord:4,pal:'slate',noun:'partie',unit:' m',
-  modes:MODES,noWin:o=>!o||o.mode!=='debout'&&o.mode!=='duel',
+  modes:MODES,noWin:o=>!o||o.mode!=='debout'&&!solo(o.mode),
   opts:[
     {k:'par',n:'Parcours du duel',v:[['fixe','Toujours le même'],['jour','Monde du jour']],if:o=>o.mode==='duel',main:1},
+    {k:'inc',n:'Parcours vers l’inconnu',v:[['neuf','Toujours nouveau'],['fixe','Toujours le même']],if:o=>o.mode==='inconnu',main:1},
     {k:'pic',n:'Pieux et crochets',v:[['sans','Sans'],['avec','Avec']],main:1}
   ],
   label(d,o){
     const L=LV[d]||LV.moyen,m=o&&o.mode||'jour',b=L.rs?`${L.rs} second${L.rs>1?'s':''} souffle${L.rs>1?'s':''}`:'sans second souffle';
     const t=best1(d,o);
     if(m==='jour')return t?`${nf(t.d)} m aujourd’hui`:'pas encore courue aujourd’hui';
-    if(m==='duel')return t?`fantôme à ${nf(t.d)} m`:'pas encore de fantôme';
+    if(solo(m))return t?`fantôme à ${nf(t.d)} m`:'pas encore de fantôme';
     return `${m==='debout'?30:10} coureurs, ${b}`;
   },
   labelName:'Course',retry:true,
   /* les records d'avant, courus avec pieux, gardent leur clé */
-  recKey:(d,o)=>`cohue-${d}${o&&o.mode!=='jour'?'.'+o.mode:''}${o&&o.mode==='duel'&&o.par==='jour'?'j':''}${spiky(o)?'':'-s'}`,
+  recKey:(d,o)=>`cohue-${d}${o&&o.mode!=='jour'?'.'+o.mode:''}${o&&o.mode==='duel'&&o.par==='jour'?'j':''}${o&&o.mode==='inconnu'&&o.inc==='fixe'?'f':''}${spiky(o)?'':'-s'}`,
   recNote:(d,o)=>spiky(o)?' avec pieux':'',
-  winTitle:S=>modeOf(S)==='duel'?'Fantôme battu':'Dernier debout',loseTitle:S=>modeOf(S)!=='duel'?'Fin de course':S.st.gd?'Le fantôme l’emporte':'Fantôme enregistré',
+  winTitle:S=>solo(modeOf(S))?'Fantôme battu':'Dernier debout',loseTitle:S=>!solo(modeOf(S))?'Fin de course':S.st.gd?'Le fantôme l’emporte':'Fantôme enregistré',
   rule:'Courez le plus loin possible au milieu de la foule. Touchez pour sauter, encore une fois en l’air pour le double saut.',
   rules:`<ul><li>Plus vous gardez le doigt posé, plus le saut est haut et long. Un second appui en l’air donne un double saut.</li><li>Un bloc ou un mur vous arrête : la foule avance, et vous êtes éliminé si le bord gauche vous rattrape. Tant que vous êtes à l’écran, vous revenez peu à peu à votre place.</li><li>Les pieux et les crochets, rougeoyants, vous ralentissent ; ils sont facultatifs, et chaque réglage a ses records. Une chute dans un gouffre élimine, sauf s’il reste un second souffle : trois en Facile, un en Moyen.</li><li>Les bouches de vapeur, bleutées, vous propulsent. Les braises achètent des lueurs au vestiaire, sans effet sur la course.</li></ul>
     <p><b>Les modes</b></p><ul>${MODES.map(m=>`<li><b>${m[1]}</b> : ${m[2]}</li>`).join('')}</ul>
     <p>Les autres coureurs sont joués par l’appareil : le jeu marche sans réseau. Au Monde du jour, ils font la même course toute la journée. La silhouette pâle est votre meilleure course du jour. Finir premier du monde du jour donne le feu sacré.</p>
     <p>Au Duel, vous courez seul avec votre fantôme, sur un parcours qui ne change jamais ou sur celui du jour. Il court juste devant vous. La borne « Fantôme » marque la distance à dépasser.</p>
+    <p>Vers l’inconnu, la vue est plus rapprochée et la brume cache la suite : vous voyez devant vous un peu moins d’une seconde de course, moins encore aux niveaux élevés. Un vide court se passe d’un saut simple, un gouffre demande le double saut, et un double saut de trop peut vous faire dépasser le plateau suivant. L’allure monte régulièrement et atteint son maximum à 1 500 m. Sur un parcours toujours nouveau, le fantôme court jusqu’à la distance de votre meilleure course ; sur le parcours fixe, il refait votre course appui par appui. Il court juste derrière vous, pour ne rien dévoiler.</p>
     <p>La musique change en cours de route : versions du morceau et compositions s’enchaînent au hasard. Le bouton Musique permet de les écouter et d’en écarter.</p>
     <p>Au clavier : espace ou flèche haut pour sauter, P pour la pause.</p>
     <p>Le bouton Paysage passe en plein écran, téléphone couché. Sur iPhone, l’image pivote d’elle-même : tournez le téléphone vers la gauche. Pour ne plus voir les barres de Safari, ajoutez le site à l’écran d’accueil.</p>
@@ -1324,7 +1379,7 @@ const spec={
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;if(MUS.pre){MUS.hear(null);if(sheetOpen()&&inGame())again(jukebox)}if(alive(CT.S)&&!paused)setPause(CT.S,true)});
   },
   gen:()=>({seed:1+(Math.random()*2147480000|0)}), /* « Rejouer » reprend le même parcours */
-  init(p,d,o){const m=o&&o.mode||'jour',t=best1(d,o);return{st:fresh(d,m,t,p&&p.seed,m==='duel'&&o.par==='jour')}},
+  init(p,d,o){const m=o&&o.mode||'jour',t=best1(d,o);const fx=m==='inconnu'&&o.inc==='fixe';return{st:fresh(d,m,t,m==='inconnu'?0:p&&p.seed,m==='duel'&&o.par==='jour',fx)}}, /* vers l'inconnu, même « Rejouer » change de parcours */
   snapKeys:['none'],
   score:S=>dist(S.st.me),
   render(S){
@@ -1338,7 +1393,7 @@ const spec={
     const w=CT.stage.clientWidth,h=CT.stage.clientHeight;VW=LS?w:Math.min(w,Math.round(h*1.05));VH=h;DPR=Math.max(1,Math.min(2.5,window.devicePixelRatio||1)*qual);
     CT.board.style.cssText=`width:${w}px;height:${h}px`;cv.style.cssText=`width:${VW}px;height:${VH}px`;
     const a=Math.round(VW*DPR),b=Math.round(VH*DPR);if(cv.width!==a||cv.height!==b){cv.width=a;cv.height=b}
-    const q=scale(cv.width,cv.height,6);if(Math.abs(q-K)>.5){K=q;for(const i in pics)delete pics[i];masks={}}
+    const q=sizeAt(S,cv.width,cv.height);if(Math.abs(q-K)>.5){K=q;for(const i in pics)delete pics[i];masks={}}
     dirty=true;
   },
   resumed(S){
@@ -1381,20 +1436,20 @@ const spec={
   },
   finish(S){
     const st=S.st,d=dist(st.me),m=modeOf(S);pref.et+=st.stars;
-    if((m==='jour'||m==='duel')&&(!st.day||st.day===day())){
-      const j=store(S.opt),k=slot(S.diff,S.opt);if(d>0&&(!j[k]||d>j[k].d))j[k]={d,rec:st.rec.slice(0,6000)};
+    if((m==='jour'||solo(m))&&(!st.day||st.day===day())){
+      const j=store(S.opt),k=slot(S.diff,S.opt);if(d>0&&(!j[k]||d>j[k].d))j[k]=m==='inconnu'&&S.opt.inc!=='fixe'?{d}:{d,rec:st.rec.slice(0,6000)};
       if(m==='jour'&&rank(st)===1&&d>=200)pref.lau=1;
     }
     savePref();
   },
   endText(S){
     const st=S.st,me=dist(st.me),n=rank(st),t=st.stars,e=` ${t} braise${t>1?'s':''} ramassée${t>1?'s':''}.`;
-    if(modeOf(S)==='duel')return (!st.gd?'Cette course devient votre fantôme : à vous de la battre.':me>st.gd?`Vous le dépassez de ${nf(me-st.gd)} m. Votre fantôme court maintenant ${nf(me)} m.`:me===st.gd?`Égalité parfaite avec le fantôme, à ${nf(st.gd)} m.`:`Il vous a manqué ${nf(st.gd-me)} m : le fantôme va jusqu’à ${nf(st.gd)} m.`)+e;
+    if(solo(modeOf(S)))return (!st.gd?'Cette course devient votre fantôme : à vous de la battre.':me>st.gd?`Vous le dépassez de ${nf(me-st.gd)} m. Votre fantôme court maintenant ${nf(me)} m.`:me===st.gd?`Égalité parfaite avec le fantôme, à ${nf(st.gd)} m.`:`Il vous a manqué ${nf(st.gd-me)} m : le fantôme va jusqu’à ${nf(st.gd)} m.`)+e;
     const next=st.riv.filter(r=>r.out&&dist(r)<=me).sort((a,b)=>dist(b)-dist(a))[0],on=st.riv.filter(r=>!r.out).length;
     return `${ord(n)} place sur ${st.riv.length+1}.${on&&st.me.out?` ${on} coureur${on>1?'s couraient':' courait'} encore.`:''}${next?` Juste derrière vous : ${next.nm}, ${nf(dist(next))} m.`:''}${e}`;
   }
 };
 /* distance du fanion : record du jour au Monde du jour, rien sur un parcours inédit */
-function bestOf(S){const m=modeOf(S);if(m==='duel')return S.st.gd||0;const t=m==='jour'&&S.st.day===day()&&best1(S.diff,S.opt);return t?t.d:0}
+function bestOf(S){const m=modeOf(S);if(solo(m))return S.st.gd||0;const t=m==='jour'&&S.st.day===day()&&best1(S.diff,S.opt);return t?t.d:0}
 (window.CTQ=window.CTQ||[]).push(['cohue',spec]);
 })();

@@ -662,6 +662,7 @@ const CSS=`#app.gm-evasion{color-scheme:dark;--sl:0%;--sc1:#2a1d14;--sc2:#0c0908
 @keyframes esc-pend{from{transform:rotate(9deg)}to{transform:rotate(-9deg)}}
 @keyframes esc-spin{to{transform:rotate(360deg)}}
 @keyframes esc-sway{from{transform:rotate(-1.500deg)}to{transform:rotate(1.500deg)}}
+.esc-pap p{text-wrap:pretty}
 /* paysage plein écran */
 #esc-safe{position:fixed;visibility:hidden;pointer-events:none;width:0;height:0;padding:max(env(safe-area-inset-top,0px),var(--mt,0px)) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 .esc-ail{pointer-events:none}.esc-ail *{animation:none!important}
@@ -699,6 +700,11 @@ const CSS=`#app.gm-evasion{color-scheme:dark;--sl:0%;--sc1:#2a1d14;--sc2:#0c0908
 .esc-ls #app.gm-evasion .shw{align-items:center}
 .esc-ls #app.gm-evasion .sheet{border-radius:20px;max-width:min(620px,calc(100% - var(--esc-l) - var(--esc-r) - 24px));max-height:calc(100% - 20px);padding:18px 20px}
 .esc-ls .esc-pl>div{grid-template-columns:repeat(3,minmax(0,1fr))}
+.vues:has(>[data-g="evasion"]){position:relative;grid-template-columns:none;grid-template-rows:repeat(2,auto);grid-auto-flow:column;grid-auto-columns:28.5%;overflow-x:auto;overflow-y:hidden;min-height:max-content;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;margin:0 -20px;padding:6px 20px 8px;scrollbar-width:thin}
+.sheet:has(.vues>[data-g="evasion"]),.sheet :has(>.vues>[data-g="evasion"]){grid-auto-rows:max-content}
+@media(min-height:900px){.vues:has(>[data-g="evasion"]){grid-template-rows:repeat(3,auto)}}
+@media(min-width:520px){.vues:has(>[data-g="evasion"]){grid-auto-columns:21%}}
+@media(max-height:480px){.vues:has(>[data-g="evasion"]){grid-auto-columns:17%}}
 @media(prefers-reduced-motion:reduce){.esc *,.esc-inv *{animation:none!important}.esc .esc-ding{animation:esc-ding .4s ease-out!important}}`;
 
 /* ==================== lieux ==================== */
@@ -744,6 +750,28 @@ function add(id,D){
   MODES.push([id,D.n,D.d]);
 }
 /* pour les autres fichiers : outils de dessin, actions, bibliothèque d'énigmes */
+/* seconde série de lieux : ces fichiers sont chargés d'ici, dans cet ordre, sans rien changer aux pages. Un lieu de plus : l'ajouter à la liste */
+const MORE=['enigmes4','enigmes5','enigmes6','vignettes2','banque','mine','monastere','usine','detective','cuisine','jardin','marais','aeroport','casino','enigmes7','enigmes8','enigmes9','enigmes10','opera','polaire','volcan','ecole','observatoire','ferme','cirque','imprimerie','dirigeable','labyrinthe','viking','noel','jungle','poupee','centrale','palais','echecs','ovni','chocolat','magasin'];
+const HERE=((document.currentScript||{}).src||'jeux/evasion.js').replace(/[^/]*$/,'');
+function more(){
+  for(const n of MORE){
+    const u=`${HERE}evasion-${n}.js`;if([...document.scripts].some(s=>s.src.split('?')[0].endsWith(`/evasion-${n}.js`)))continue;
+    const s=document.createElement('script');s.src=u;s.async=false;
+    s.onload=()=>{if(CT&&CT.view==='game'&&CT.S&&CT.S.g==='evasion'&&CT.S.p.sc===n){CT.render();CT.tools()}}; /* partie reprise avant l'arrivée de son lieu */
+    if(n===MORE[MORE.length-1])s.addEventListener('load',()=>{const b=document.querySelector('.vues [data-g="evasion"][aria-pressed="true"]');if(b)b.click()}); /* fiche ouverte pendant le chargement : la compléter */
+    document.head.appendChild(s);
+  }
+}
+/* fiche : les vignettes défilent de côté ; garder la place d'un dessin à l'autre et montrer le lieu choisi */
+let vx=null;
+function vuesLook(){
+  const b=document.querySelector('.vues>[data-g="evasion"][aria-pressed="true"]');if(!b){vx=null;return}
+  const v=b.parentNode;if(vx!==null)v.scrollLeft=vx;
+  const l=b.offsetLeft-v.offsetLeft;if(l<v.scrollLeft||l+b.offsetWidth>v.scrollLeft+v.clientWidth)v.scrollLeft=l-(v.clientWidth-b.offsetWidth)/2;
+  vx=v.scrollLeft;v.addEventListener('scroll',()=>{vx=v.scrollLeft},{passive:true});
+  if(!v.previousElementSibling||!v.previousElementSibling.classList.contains('esc-nb'))v.insertAdjacentHTML('beforebegin',`<p class="rule esc-nb">${MODES.length} lieux, à faire défiler de côté.</p>`);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',more);else more();
 const VUES={}; /* vignettes de la fiche, 96 × 64 (evasion-vignettes.js) */
 window.ESC={add,vues:o=>Object.assign(VUES,o),PZ,U,R,C,E,P,W,T,H,B,at,A,SY,star,hash,floor,door,loot,flame,key,gear,bricks,item,win,setFx,snd,say,bad,go,give,lose,look,open,enter,ri,pick,zoom,
   fx:()=>fx&&fx.S===CT.S?fx:null,mix:a=>CT.shuffle(a),grad:t=>CT.sprite(grads(t)),sprite:t=>CT.sprite(t),ct:()=>CT,css:t=>CT.css(t)};
@@ -787,7 +815,10 @@ function wings(){
   const c=g.cloneNode(true);c.removeAttribute('class');c.removeAttribute('style');
   /* seul le décor se prolonge : tout ce qui précède le premier élément à toucher, puis les bandes et voiles de toute la largeur */
   let seen=false;for(const e of[...c.children]){if(e.matches('[data-h]')||e.querySelector('[data-h]'))seen=true;if(seen&&!(e.getAttribute('width')==='360'||e.querySelector('[width="360"]')||/^M0 .*H360|L360 /.test(e.getAttribute('d')||'')))e.remove()}
-  for(const e of c.querySelectorAll('[data-h],text'))e.remove();
+  /* une seule lune, un seul soleil : les disques du ciel et leur halo ne se reflètent pas, ni ce qui porte la classe esc-seul */
+  const sky=[...c.children].filter(e=>e.tagName==='circle'&&+e.getAttribute('r')>=14&&+e.getAttribute('r')<=30),at_=e=>e.getAttribute('cx')+' '+e.getAttribute('cy'),no=new Set(sky.map(at_));
+  for(const e of[...c.children])if(e.tagName==='circle'&&no.has(at_(e))&&+e.getAttribute('r')>=14)e.remove();
+  for(const e of c.querySelectorAll('[data-h],text,.esc-seul'))e.remove();
   for(const x of[1,719])/* 1 : léger recouvrement, sinon un trait fin paraît à la jonction */{const a=document.createElementNS('http://www.w3.org/2000/svg','g');a.setAttribute('class','esc-ail');a.setAttribute('transform',`matrix(-1 0 0 1 ${x} 0)`);a.append(...c.cloneNode(true).childNodes);g.before(a)}
 }
 
@@ -813,6 +844,7 @@ const spec={
   setup(ct){
     CT=ct;ct.css(CSS);
     /* la taille est relue sur la page elle-même, à chaque changement réel : pendant une rotation, l'iPhone annonce d'abord l'ancienne */
+    new MutationObserver(vuesLook).observe(document.getElementById('sheet'),{childList:true});
     new ResizeObserver(()=>{if(inGame()||LS)layout()}).observe(box);
     new MutationObserver(()=>{if(inGame())layout();else if(LS){fsLeave();layout();root.classList.remove('esc-lit')}}).observe(box,{attributes:true,attributeFilter:['class']});
     for(const n of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(n,()=>{if(!inGame())return;if(!fsOn())noFs=true;layout()});
@@ -832,6 +864,7 @@ const spec={
     CT.board.style.cssText=`width:${Math.floor(360*k)}px;height:${Math.floor(420*k)}px`;
   },
   render(S){
+    if(S.p.sc&&!SCN[S.p.sc]){CT.board.className='esc';CT.board.innerHTML='';return} /* lieu pas encore chargé */
     const {v,st}=S,c=SC(S),pp=c.papers[v.z];CT.board.className='esc';
     const k=LS?scaleL():1,w=LS?WW/k:360,H0=LS?HH/k:420,x0=180-w/2;
     let h=`<svg viewBox="${x0.toFixed(1)} ${(210-H0/2).toFixed(1)} ${w.toFixed(1)} ${H0.toFixed(1)}"><g ${A('*entree','esc-in')}${LS?' clip-path="url(#esc-cadre)"':''}><g class="esc-room">${c.rooms[v.r](S)}</g>`;
@@ -845,6 +878,7 @@ const spec={
     CT.sub(LS?c.room[v.r]:`${CT.LL(spec,S.diff)} · ${c.room[v.r]}`);
   },
   tools(S,{hint}){
+    if(S.p.sc&&!SCN[S.p.sc])return'<p class="esc-msg">Ouverture du lieu…</p>';
     const {st,v}=S,{names:NAMES,item}=SC(S),n=Math.max(6,st.inv.length),got=fx&&fx.S===S&&Date.now()-fx.t<500&&fx.g;
     return `<p class="esc-msg" aria-live="polite">${v.msg}</p><div class="esc-inv" style="--c:${n}">${st.inv.map((k,i)=>`<button data-act="g" data-x="obj-${k}" aria-pressed="${v.sel===k}" aria-label="${NAMES[k]}"${got&&i===st.inv.length-1?' class="esc-new"':''}><svg viewBox="-20 -20 40 40" aria-hidden="true">${item(k)}</svg></button>`).join('')}${'<i></i>'.repeat(n-st.inv.length)}</div>
       <div class="trow t5">${CT.gb('plan','esc-plan','Plan')}${CT.gb('carnet','esc-carnet','Carnet')}${CT.gb('son',pref.son?'esc-son':'esc-muet',pref.son?'Son':'Muet')}${CT.gb('ls',pref.ls?'esc-port':'esc-land',pref.ls?'Portrait':'Paysage')}${hint}</div>`;
