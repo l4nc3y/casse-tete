@@ -11,7 +11,7 @@
 (()=>{
 'use strict';
 let CT,fx=null,pt=null,play=0,ac=null,mast=null;
-const PREF='casse-tete.evasion';let pref={son:1};
+const PREF='casse-tete.evasion';let pref={son:1,ls:1}; /* ls : paysage plein écran */
 try{Object.assign(pref,JSON.parse(localStorage.getItem(PREF)||'{}'))}catch(e){}
 const savePref=()=>{try{localStorage.setItem(PREF,JSON.stringify(pref))}catch(e){}};
 const LV={facile:0,moyen:1,difficile:2,expert:3};
@@ -384,7 +384,7 @@ const ROOMS={
 
 /* ==================== gros plans ==================== */
 const B=(id,x,y,w,h,t,pri)=>H(id,x,y,w,h,R(x,y,w,h,pri?U('laiton'):'#ffffff1c',12,pri?'':'stroke="#f3dfb4" stroke-opacity=".35"')+T(x+w/2,y+h/2+5,t,14.500,pri?'#3a2208':'#f7ead0','font-weight="600"'),12);
-const zoom=(t,c)=>`<g ${A('zoom','esc-zi')}><rect data-h="x" x="0" y="0" width="360" height="420" fill="#05060a" opacity=".66"/><g data-h="pan">${R(12,22,336,378,U('pan'),18,'stroke="#d9a441" stroke-opacity=".55" stroke-width="1.500"')}</g>${T(180,53,t,17,'#f3dfb4','font-weight="600"')}${c}${H('x',300,26,44,44,W('M315 41L329 55M329 41L315 55','#f3dfb4',2.6))}</g>`;
+const zoom=(t,c)=>`<g ${A('zoom','esc-zi')}><rect data-h="x" x="-720" y="-420" width="1800" height="1260" fill="#05060a" opacity=".66"/><g data-h="pan">${R(12,22,336,378,U('pan'),18,'stroke="#d9a441" stroke-opacity=".55" stroke-width="1.500"')}</g>${T(180,53,t,17,'#f3dfb4','font-weight="600"')}${c}${H('x',300,26,44,44,W('M315 41L329 55M329 41L315 55','#f3dfb4',2.6))}</g>`;
 const medal=(i,x,y,k,col)=>at(x,y,P('M-7 -26H7L4 -8H-4Z',col?BCOL[i]:'#8a7350')+C(0,4,14,col?BCOL[i]:'#a98a55','stroke="#ffe6a6" stroke-width="2.500"')+at(0,4,SY[MARK[i]]('#fff6dc'),.95),k);
 const shown=p=>p.L>1?p.ord.slice().reverse():p.ord;
 const AXP={3:[[92,160],[180,214],[268,160]],4:[[104,140],[256,140],[104,240],[256,240]],5:[[84,140],[180,140],[276,140],[132,240],[228,240]],6:[[84,140],[180,140],[276,140],[84,240],[180,240],[276,240]]};
@@ -591,7 +591,7 @@ const GR={wH:['#33726e','#12302f'],wB:['#6b3042','#2a1019'],wK:['#b98755','#5a3a
   nuit:['#14234a','#4f70a4'],aube:['#8fc4ea','#ffd9a0'],steel:['#e4edf2','#6d7c89'],cuivre:['#f3ab72','#8a4a1e'],pap:['#fdf3da','#e4cd9a'],pan:['#33283a','#15101c'],eau:['#a9e8f8','#2f86b5'],feuille:['#9bdb74','#2f7a3a'],cab:['#5f4d2e','#1e170e'],laiton:['#ffe6a6','#b5771f']};
 const grads=t=>Object.entries(t).map(([k,[a,b]])=>`<linearGradient id="esc-${k}" x1="0" y1="0" x2="${k==='laiton'||k==='steel'?.4:0}" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`).join('');
 const DEFS=grads(GR)
-  +'<linearGradient id="esc-glowV" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe6a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffe6a8" stop-opacity=".05"/></linearGradient><radialGradient id="esc-glow"><stop stop-color="#ffe2a0" stop-opacity=".6"/><stop offset="1" stop-color="#ffcf70" stop-opacity="0"/></radialGradient><radialGradient id="esc-vig" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></radialGradient><clipPath id="esc-hublot"><circle cx="180" cy="64" r="35"/></clipPath>';
+  +'<linearGradient id="esc-glowV" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe6a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffe6a8" stop-opacity=".05"/></linearGradient><radialGradient id="esc-glow"><stop stop-color="#ffe2a0" stop-opacity=".6"/><stop offset="1" stop-color="#ffcf70" stop-opacity="0"/></radialGradient><radialGradient id="esc-vig" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></radialGradient><linearGradient id="esc-ailG" x1="1" y1="0" x2="0" y2="0"><stop stop-color="#07060a" stop-opacity="0"/><stop offset=".09" stop-color="#07060a" stop-opacity=".4"/><stop offset=".3" stop-color="#07060a" stop-opacity=".64"/></linearGradient><linearGradient id="esc-ailD" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#07060a" stop-opacity="0"/><stop offset=".09" stop-color="#07060a" stop-opacity=".4"/><stop offset=".3" stop-color="#07060a" stop-opacity=".64"/></linearGradient><clipPath id="esc-cadre"><rect x="-720" y="0" width="1800" height="420"/></clipPath><clipPath id="esc-hublot"><circle cx="180" cy="64" r="35"/></clipPath>';
 const CSS=`#app.gm-evasion{color-scheme:dark;--sl:0%;--sc1:#2a1d14;--sc2:#0c0908;--sx:radial-gradient(80% 40% at 50% 10%,rgba(255,190,100,.16),transparent)}
 .gm-evasion .stage{padding:4px 8px}
 .gm-evasion .tools{gap:7px;padding-block:6px 10px}
@@ -662,6 +662,43 @@ const CSS=`#app.gm-evasion{color-scheme:dark;--sl:0%;--sc1:#2a1d14;--sc2:#0c0908
 @keyframes esc-pend{from{transform:rotate(9deg)}to{transform:rotate(-9deg)}}
 @keyframes esc-spin{to{transform:rotate(360deg)}}
 @keyframes esc-sway{from{transform:rotate(-1.500deg)}to{transform:rotate(1.500deg)}}
+/* paysage plein écran */
+#esc-safe{position:fixed;visibility:hidden;pointer-events:none;width:0;height:0;padding:max(env(safe-area-inset-top,0px),var(--mt,0px)) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+.esc-ail{pointer-events:none}.esc-ail *{animation:none!important}
+.esc-ls #app.gm-evasion{--gp:10px;--gl:calc(var(--esc-l) + var(--gp));--gr:calc(var(--esc-r) + var(--gp));--gt:calc(var(--esc-t) + 8px);--gb:calc(var(--esc-d) + 10px);--wl:calc(var(--esc-side) - var(--gl) - var(--gp));--wr:calc(var(--esc-side) - var(--gr) - var(--gp))}
+.esc-ls #app.gm-evasion .game,.esc-ls #app.gm-evasion .shw{position:absolute;inset:0!important}
+.esc-rot #app.gm-evasion .game,.esc-rot #app.gm-evasion .shw{inset:0 auto auto 0!important;width:var(--esc-w);height:var(--esc-h);transform-origin:0 0;transform:translateX(var(--esc-h)) rotate(90deg)}
+.esc-ls #app.gm-evasion .stage{position:absolute;inset:0;padding:0;display:block}
+.esc-ls .esc{border-radius:0;box-shadow:none}
+.esc-ls #app.gm-evasion .gbar,.esc-ls #app.gm-evasion .tools{display:contents}
+.esc-ls #app.gm-evasion .gbar>*,.esc-ls #app.gm-evasion .tools>*,.esc-ls #app.gm-evasion .hintbar{position:absolute;z-index:2;margin:0}
+.esc-ls #app.gm-evasion .gbar>.ib{top:var(--gt);background:rgba(5,6,10,.5)}
+.esc-ls #app.gm-evasion .gbar>.ib:first-child{left:var(--gl)}
+.esc-ls #app.gm-evasion .gbar>.ib:last-child{right:var(--gr)}
+.esc-ls #app.gm-evasion .gbar>div:nth-child(2){top:var(--gt);left:calc(var(--gl) + 52px);width:calc(var(--wl) - 52px);height:44px;display:grid;align-content:center}
+.esc-ls #app.gm-evasion .gt{display:none}
+.esc-ls #app.gm-evasion .gs{white-space:normal;line-height:1.25;font-size:13.5px;margin:0;color:#f3e6cc}
+.esc-ls .hb-txt{text-wrap:pretty}
+.esc-ls #app.gm-evasion .timer{top:calc(var(--gt) + 5px);right:calc(var(--gr) + 52px);background:rgba(5,6,10,.5);box-shadow:none}
+.esc-ls .esc-msg{left:var(--gl);width:var(--wl);top:calc(var(--gt) + 56px);max-height:calc(100% - var(--gt) - 56px - var(--gb));overflow:auto;min-height:0;padding:10px 12px;border-radius:14px;background:rgba(5,6,10,.55);text-align:left;justify-items:start;text-wrap:pretty}
+.esc-ls .esc-inv{right:var(--gr);width:var(--wr);top:calc(var(--gt) + 56px);max-height:calc(100% - var(--gt) - 56px - var(--gb) - 116px);overflow-y:auto;grid-template-columns:repeat(3,minmax(0,1fr))}
+.esc-ls .esc-inv>*{height:46px;background:rgba(255,255,255,.1)}
+.esc-ls #app.gm-evasion .tools>.trow{right:var(--gr);width:var(--wr);bottom:var(--gb);grid-auto-flow:row;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.esc-ls #app.gm-evasion .tools .tbtn{grid-column:span 2;height:50px;font-size:11.5px;border-radius:12px;background:rgba(40,34,30,.86)}
+.esc-ls #app.gm-evasion .tools .tbtn:nth-child(n+4){grid-column:span 3}
+.esc-ls #app.gm-evasion .tools .tbtn .ic{width:21px;height:21px}
+.esc-ls #app.gm-evasion .tools>.acts{right:var(--gr);width:var(--wr);bottom:var(--gb);grid-template-columns:1fr}
+.esc-ls #app.gm-evasion .hintbar{z-index:3;left:var(--gl);width:var(--wl);padding:0;top:calc(var(--gt) + 56px);max-height:calc(100% - var(--gt) - 56px - var(--gb));overflow-y:auto;border-radius:16px}
+.esc-ls #app.gm-evasion .hintbar:not([hidden])~.tools .esc-msg{display:none}
+.esc-ls #app.gm-evasion .hbox{padding:10px}
+.esc-ls #app.gm-evasion .hb-top>.ic{display:none}
+.esc-ls #app.gm-evasion .hb-act{justify-content:stretch}.esc-ls #app.gm-evasion .hbb{flex:1 1 auto;padding:0 8px}
+.esc-lit #app.gm-evasion .tools{display:none}
+.esc-ls .esc-pap{padding:10px 60px}
+.esc-ls .esc-pap>div{max-width:min(560px,100%)}
+.esc-ls #app.gm-evasion .shw{align-items:center}
+.esc-ls #app.gm-evasion .sheet{border-radius:20px;max-width:min(620px,calc(100% - var(--esc-l) - var(--esc-r) - 24px));max-height:calc(100% - 20px);padding:18px 20px}
+.esc-ls .esc-pl>div{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(prefers-reduced-motion:reduce){.esc *,.esc-inv *{animation:none!important}.esc .esc-ding{animation:esc-ding .4s ease-out!important}}`;
 
 /* ==================== lieux ==================== */
@@ -711,14 +748,58 @@ const VUES={}; /* vignettes de la fiche, 96 × 64 (evasion-vignettes.js) */
 window.ESC={add,vues:o=>Object.assign(VUES,o),PZ,U,R,C,E,P,W,T,H,B,at,A,SY,star,hash,floor,door,loot,flame,key,gear,bricks,item,win,setFx,snd,say,bad,go,give,lose,look,open,enter,ri,pick,zoom,
   fx:()=>fx&&fx.S===CT.S?fx:null,mix:a=>CT.shuffle(a),grad:t=>CT.sprite(grads(t)),sprite:t=>CT.sprite(t),ct:()=>CT,css:t=>CT.css(t)};
 
+/* ==================== paysage plein écran ====================
+   Android et ordinateur : vrai plein écran, orientation verrouillée. L'iPhone n'offre ni l'un ni l'autre aux pages web : l'image est
+   tournée d'un quart de tour, et reste droite si le téléphone pivote de lui-même. La mise en page tient à deux classes de <html>,
+   esc-ls (paysage) et esc-rot (image tournée), sans effet sur les autres jeux.
+   Les pièces sont dessinées sur 360 × 420 : en paysage, wings() prolonge le décor de chaque côté par son reflet, sans les éléments
+   à toucher. Une pièce ajoutée n'a donc rien de particulier à prévoir. */
+let LS=false,WW=0,HH=0,noFs=false; /* noFs : le joueur a quitté le plein écran, ne pas l'y remettre à chaque toucher */
+const root=document.documentElement,box=document.getElementById('app');
+const inGame=()=>CT.view==='game'&&box.classList.contains('gm-evasion');
+const touch=()=>!!(window.matchMedia&&matchMedia('(any-pointer:coarse)').matches);
+const fsOn=()=>document.fullscreenElement||document.webkitFullscreenElement;
+/* échelle de l'image : toute la hauteur, en gardant au moins 140 px de chaque côté */
+const scaleL=()=>Math.max(.4,Math.min(HH/420,(WW-280)/360));
+function layout(){
+  const w=box.clientWidth,h=box.clientHeight,in_=inGame(),rot=!!(in_&&pref.ls&&h>w&&touch()),on=rot||!!(in_&&w>h&&(pref.ls||h<520)),old=LS+'/'+WW+'/'+HH;
+  LS=on;WW=rot?h:w;HH=rot?w:h;
+  root.classList.toggle('esc-ls',on);root.classList.toggle('esc-rot',rot);
+  if(on){
+    /* marges de l'encoche, moins ce que la page a déjà laissé libre */
+    let p=document.getElementById('esc-safe');if(!p){p=document.createElement('i');p.id='esc-safe';document.body.appendChild(p)}
+    const c=getComputedStyle(p),b=box.getBoundingClientRect(),n=(k,free)=>Math.max(0,(parseFloat(c[k])||0)-Math.max(0,free));
+    const t=n('paddingTop',b.top),r=n('paddingRight',innerWidth-b.right),d=n('paddingBottom',innerHeight-b.bottom),l=n('paddingLeft',b.left);
+    const m=rot?{t:r,r:d,d:l,l:t}:{t,r,d,l},set=(k,v)=>root.style.setProperty('--esc-'+k,Math.round(v)+'px');
+    set('w',WW);set('h',HH);set('side',(WW-360*scaleL())/2);for(const k in m)set(k,m[k]);
+  }
+  if(in_&&CT.S&&old!==LS+'/'+WW+'/'+HH){CT.tools();spec.fit(CT.S);CT.render()}
+}
+function fsEnter(){
+  if(fsOn())return;const f=root.requestFullscreen||root.webkitRequestFullscreen;if(!f)return;
+  try{Promise.resolve(f.call(root,{navigationUI:'hide'})).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{}).then(layout)}catch(e){}
+}
+function fsLeave(){if(fsOn())try{const p=(document.exitFullscreen||document.webkitExitFullscreen).call(document);if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+/* sur téléphone, le plein écran se demande au premier toucher ; sur ordinateur, seulement par le bouton Paysage */
+const fsAuto=()=>{if(pref.ls&&!noFs&&touch()&&inGame())fsEnter()};
+function wings(){
+  const g=CT.board.querySelector('.esc-room');if(!g)return;
+  const c=g.cloneNode(true);c.removeAttribute('class');c.removeAttribute('style');
+  /* seul le décor se prolonge : tout ce qui précède le premier élément à toucher, puis les bandes et voiles de toute la largeur */
+  let seen=false;for(const e of[...c.children]){if(e.matches('[data-h]')||e.querySelector('[data-h]'))seen=true;if(seen&&!(e.getAttribute('width')==='360'||e.querySelector('[width="360"]')||/^M0 .*H360|L360 /.test(e.getAttribute('d')||'')))e.remove()}
+  for(const e of c.querySelectorAll('[data-h],text'))e.remove();
+  for(const x of[1,719])/* 1 : léger recouvrement, sinon un trait fin paraît à la jonction */{const a=document.createElementNS('http://www.w3.org/2000/svg','g');a.setAttribute('class','esc-ail');a.setAttribute('transform',`matrix(-1 0 0 1 ${x} 0)`);a.append(...c.cloneNode(true).childNodes);g.before(a)}
+}
+
 /* ==================== jeu ==================== */
 const spec={
   name:'Évasion',alias:'Escape game',fam:'aventure',ord:1,pal:'ochre',noun:'partie',
   modeArt:k=>VUES[k]||'',modeLabel:'Lieu',
   modes:MODES,recKey:(d,o)=>`evasion-${d}${o&&o.mode&&o.mode!=='manoir'?'.'+o.mode:''}`,
   rule:'Choisissez un lieu, fouillez ses pièces, résolvez ses énigmes et trouvez la sortie.',
-  rules:`<ul><li>Chaque lieu a son histoire, ses pièces à débloquer et ses propres énigmes. Au Manoir, la grande porte du hall attend ses rouages, cachés dans la maison.</li><li>Touchez ce que vous voyez pour l’examiner. Une porte ouverte mène à la pièce voisine.</li><li>Les objets trouvés sont rangés sous l’image. Pour en utiliser un, touchez-le, puis touchez l’endroit où il sert. Deux objets peuvent aussi aller ensemble.</li><li>Codes, heures et combinaisons changent à chaque partie : une réponse déjà connue ne servira pas deux fois.</li></ul>
+  rules:`<ul><li>Chaque lieu a son histoire, ses pièces à débloquer et ses propres énigmes. Au Manoir, la grande porte du hall attend ses rouages, cachés dans la maison.</li><li>Touchez ce que vous voyez pour l’examiner. Une porte ouverte mène à la pièce voisine.</li><li>Les objets trouvés sont rangés à droite de l’image, ou dessous en portrait. Pour en utiliser un, touchez-le, puis touchez l’endroit où il sert. Deux objets peuvent aussi aller ensemble.</li><li>Codes, heures et combinaisons changent à chaque partie : une réponse déjà connue ne servira pas deux fois.</li></ul>
     <p>Le Plan montre les étages et permet d’aller d’un coup dans une pièce ouverte. Le Carnet garde les indices que vous avez lus. L’Indice commence par une piste vague, puis se précise ; il peut aussi faire l’étape à votre place.</p>
+    <p>Le jeu s’affiche en paysage, plein écran : tournez le téléphone vers la gauche. Le bouton Portrait revient à l’image debout.</p>
     <p>Au Manoir, le niveau change le nombre de pièces : quatre en Facile, sept en Expert. Dans les autres lieux, les cinq pièces sont toujours là, et le niveau rend les énigmes plus longues et les indices moins directs.</p>`,
   labelName:'Tableaux',label:(d,o)=>{const L=LV[d]||0,c=SCN[o&&o.mode]||SCN.manoir;return String(c.house(L).length)},
   winTitle:S=>SC(S).win,histMax:30,toolsLive:true,snapKeys:['st'],
@@ -731,8 +812,12 @@ const spec={
   glyph:'<g fill="none" stroke="#fff" stroke-width="3.500" stroke-linejoin="round" stroke-linecap="round"><path d="M12 42V18a12 12 0 0 1 24 0v24z"/><path d="M6 42h36"/></g><circle cx="24" cy="24" r="4" fill="#fff"/><path d="M22 26h4l2 9h-8z" fill="#fff"/>',
   setup(ct){
     CT=ct;ct.css(CSS);
+    /* la taille est relue sur la page elle-même, à chaque changement réel : pendant une rotation, l'iPhone annonce d'abord l'ancienne */
+    new ResizeObserver(()=>{if(inGame()||LS)layout()}).observe(box);
+    new MutationObserver(()=>{if(inGame())layout();else if(LS){fsLeave();layout();root.classList.remove('esc-lit')}}).observe(box,{attributes:true,attributeFilter:['class']});
+    for(const n of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(n,()=>{if(!inGame())return;if(!fsOn())noFs=true;layout()});
     ct.sprite(DEFS+`<symbol id="esc-plan" viewBox="0 0 24 24"><path d="M3.500 11 12 4l8.500 7v9h-17z"/><path d="M3.500 14.500h17M12 14.500V20M12 4v7"/></symbol><symbol id="esc-carnet" viewBox="0 0 24 24"><rect x="5" y="3.500" width="14" height="17" rx="2"/><path d="M8.500 3.500v17M12 8.500h4M12 12h4"/></symbol>
-<symbol id="esc-son" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500l4.500 4v-13l-4.500 4z" fill="currentColor"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></symbol><symbol id="esc-muet" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500l4.500 4v-13l-4.500 4z" fill="currentColor"/><path d="M16 9.500l5 5M21 9.500l-5 5"/></symbol>`);
+<symbol id="esc-land" viewBox="0 0 24 24"><rect x="2.500" y="6.500" width="19" height="11" rx="2"/><path d="M18.500 11v2"/></symbol><symbol id="esc-port" viewBox="0 0 24 24"><rect x="6.500" y="2.500" width="11" height="19" rx="2"/><path d="M11 18.500h2"/></symbol><symbol id="esc-son" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500l4.500 4v-13l-4.500 4z" fill="currentColor"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></symbol><symbol id="esc-muet" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500l4.500 4v-13l-4.500 4z" fill="currentColor"/><path d="M16 9.500l5 5M21 9.500l-5 5"/></symbol>`);
   },
   /* le lieu n'est connu qu'à init (réglages de la fiche) : le tirage s'y fait, une seule fois par partie */
   gen:d=>({d}),
@@ -740,29 +825,35 @@ const spec={
     if(!p.sc){const k=o&&SCN[o.mode]?o.mode:'manoir';Object.assign(p,SCN[k].gen(d));p.sc=k}
     const c=SCN[p.sc];return{st:{f:{},inv:[],ax:[]},v:Object.assign({r:c.first,z:null,sel:null,msg:c.start,n:[]},c.init(p))};
   },
+  resumed(){noFs=false;layout();fsAuto()},
   fit(S){
+    if(LS){CT.board.style.cssText=`width:${WW}px;height:${HH}px`;return}
     const k=Math.max(.5,Math.min((CT.stage.clientWidth-20)/360,(CT.stage.clientHeight-14)/420,1.7));
     CT.board.style.cssText=`width:${Math.floor(360*k)}px;height:${Math.floor(420*k)}px`;
   },
   render(S){
     const {v,st}=S,c=SC(S),pp=c.papers[v.z];CT.board.className='esc';
-    let h=`<svg viewBox="0 0 360 420"><g ${A('*entree','esc-in')}>${c.rooms[v.r](S)}<rect width="360" height="420" fill="${U('vig')}" pointer-events="none"/></g>`;
+    const k=LS?scaleL():1,w=LS?WW/k:360,H0=LS?HH/k:420,x0=180-w/2;
+    let h=`<svg viewBox="${x0.toFixed(1)} ${(210-H0/2).toFixed(1)} ${w.toFixed(1)} ${H0.toFixed(1)}"><g ${A('*entree','esc-in')}${LS?' clip-path="url(#esc-cadre)"':''}><g class="esc-room">${c.rooms[v.r](S)}</g>`;
+    if(LS)h+=`<g pointer-events="none">${R(-720,0,720,420,U('ailG'))}${R(360,0,720,420,U('ailD'))}</g>`;
+    h+=`<rect x="${x0.toFixed(1)}" width="${w.toFixed(1)}" height="420" fill="${U('vig')}" pointer-events="none"/></g>`;
     if(v.z&&!pp&&c.zooms[v.z])h+=c.zooms[v.z](S);
-    if(st.f.sortie)h+=`<g ${A('sortie','esc-white')}>${R(0,0,360,420,'#fff3d8',0,'opacity=".86"')}${T(180,205,c.out,36,'#6a3f10','font-weight="600"')}</g>`;
+    if(st.f.sortie)h+=`<g ${A('sortie','esc-white')}>${R(-720,-420,1800,1260,'#fff3d8',0,'opacity=".86"')}${T(180,205,c.out,36,'#6a3f10','font-weight="600"')}</g>`;
     h+='</svg>';
     if(pp){const [t,b]=pp(S);h+=`<div class="esc-pap" data-h="x"><div><h4>${t}</h4>${b}</div></div>`}
-    CT.board.innerHTML=h;
-    CT.sub(`${CT.LL(spec,S.diff)} · ${c.room[v.r]}`);
+    CT.board.innerHTML=h;if(LS)wings();root.classList.toggle('esc-lit',!!(LS&&pp));
+    CT.sub(LS?c.room[v.r]:`${CT.LL(spec,S.diff)} · ${c.room[v.r]}`);
   },
   tools(S,{hint}){
     const {st,v}=S,{names:NAMES,item}=SC(S),n=Math.max(6,st.inv.length),got=fx&&fx.S===S&&Date.now()-fx.t<500&&fx.g;
     return `<p class="esc-msg" aria-live="polite">${v.msg}</p><div class="esc-inv" style="--c:${n}">${st.inv.map((k,i)=>`<button data-act="g" data-x="obj-${k}" aria-pressed="${v.sel===k}" aria-label="${NAMES[k]}"${got&&i===st.inv.length-1?' class="esc-new"':''}><svg viewBox="-20 -20 40 40" aria-hidden="true">${item(k)}</svg></button>`).join('')}${'<i></i>'.repeat(n-st.inv.length)}</div>
-      <div class="trow">${CT.gb('plan','esc-plan','Plan')}${CT.gb('carnet','esc-carnet','Carnet')}${CT.gb('son',pref.son?'esc-son':'esc-muet',pref.son?'Son':'Muet')}${hint}</div>`;
+      <div class="trow t5">${CT.gb('plan','esc-plan','Plan')}${CT.gb('carnet','esc-carnet','Carnet')}${CT.gb('son',pref.son?'esc-son':'esc-muet',pref.son?'Son':'Muet')}${CT.gb('ls',pref.ls?'esc-port':'esc-land',pref.ls?'Portrait':'Paysage')}${hint}</div>`;
   },
   act(S,x){
     audio();
     if(x==='son'){pref.son=pref.son?0:1;savePref();audio();CT.tools();return}
-    if(S.done)return;
+    if(x==='ls'){pref.ls=pref.ls?0:1;savePref();noFs=false;if(pref.ls)fsEnter();else fsLeave();layout();CT.tools();return}
+    if(S.done)return;fsAuto();
     if(x==='plan'){plan(S);return}
     if(x==='carnet'){book(S);return}
     if(x.startsWith('aller-')){CT.closeSheet();enter(x.slice(6))}
@@ -779,7 +870,7 @@ const spec={
   up(S,e,cancel){
     const h=pt;pt=null;if(cancel||!h)return;
     const el=document.elementFromPoint(e.clientX,e.clientY),t=el&&el.closest('[data-h]');if(!t||t.dataset.h!==h||!CT.board.contains(t))return;
-    audio();act(S,h);
+    audio();fsAuto();act(S,h);
   },
   key(S,e){if(e.key==='Escape'&&S.v.z&&!S.done){act(S,'x');e.preventDefault()}},
   won:S=>!!S.st.f.sortie,
