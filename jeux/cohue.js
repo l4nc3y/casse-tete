@@ -442,8 +442,8 @@ function scenery(S,L,W){
     const q=W.segs.find(s=>s.a<=x&&s.b>x);if(q&&q.k)continue;
     const u=landAt(S,x),D=LANDS[u];plant(mask(3,u,c*5&3,mix(D.hill[2],D.sky[2],.13)),X(x),Y(y)+.1*k,k*(.72+h*.4),c&1);
   }
-  for(let m=Math.max(250,Math.ceil((x0-1)/250)*250);m<x1+1;m+=250)sign(W,m,nf(m),mix(edge,'#ffffff',.2));
-  if(best>30&&best>x0-1&&best<x1+1)sign(W,best,solo(modeOf(S))?'Fantôme':'Record','#ffb86b');
+  for(let m=Math.max(250,Math.ceil((x0-1)/250)*250);m<x1+1;m+=250)sign(W,m,nf(m)+' m',mix(edge,'#ffffff',.2),.8);
+  if(best>30&&best>x0-1&&best<x1+1)sign(W,best,solo(modeOf(S))?'Fantôme':'Record','#ffb86b',1);
   /* sol */
   for(let i=0;i<W.segs.length;i++){
     const s=W.segs[i];if(s.b<x0||s.a>x1)continue;
@@ -477,12 +477,15 @@ function scenery(S,L,W){
   for(const h of W.haz)if(h.b>x0-1&&h.a<x1+1)(h.k?hooks:stakes)(h,L);
   for(const d of W.drum)if(d.x>x0-1&&d.x<x1+1)vent(d);
 }
-/* borne gravée */
-function sign(W,x,t,c){
-  const y=top(W,x-.1,x+.1);if(y===PIT)return;const px=X(x),py=Y(y);
-  cx.font=`500 ${(.42*k).toFixed(1)}px ${FONT}`;const w=cx.measureText(t).width+.4*k;
-  cx.fillStyle=INK;cx.beginPath();cx.moveTo(px-w/2,py);cx.lineTo(px-w/2+.05*k,py-1.5*k);cx.lineTo(px,py-1.75*k);cx.lineTo(px+w/2-.05*k,py-1.5*k);cx.lineTo(px+w/2,py);cx.closePath();cx.fill();cx.strokeStyle=al(c,.55);cx.lineWidth=.035*k;cx.stroke();
-  cx.fillStyle=c;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(t,px,py-1.05*k);
+/* repère de distance : un mât très fin et son fanion, sans masse sombre ; au-dessus d'un vide, le mât monte des profondeurs */
+function sign(W,x,t,c,a){
+  let y=top(W,x-.1,x+.1);const pit=y===PIT;if(pit){y=top(W,x-12,x);if(y===PIT)return}
+  const px=X(x),py=Y(y),q=Math.max(.27*k,10.5*DPR),h=py-2.15*k;
+  cx.font=`500 ${q.toFixed(1)}px ${FONT}`;const w=cx.measureText(t).width+q*1.15,e=q*1.5,wv=u=>Math.sin(clock*2.4-u*2.6+x)*q*.09*u; /* le fanion ondule vers sa pointe */
+  cx.strokeStyle=al(c,a*.62);cx.lineWidth=Math.max(1,.022*k);cx.beginPath();cx.moveTo(px,pit?cv.height:py);cx.lineTo(px,h-q*.12);cx.stroke();
+  cx.beginPath();cx.moveTo(px,h);for(let i=1;i<=8;i++)cx.lineTo(px+w*i/8,h+wv(i/8));cx.lineTo(px+w-q*.32,h+e/2+wv(.95));for(let i=8;i>=0;i--)cx.lineTo(px+w*i/8,h+e+wv(i/8));cx.closePath();
+  cx.fillStyle=al(c,a*.2);cx.fill();cx.strokeStyle=al(c,a*.34);cx.lineWidth=Math.max(.8,.014*k);cx.stroke();
+  cx.fillStyle=al(c,a*.95);cx.textAlign='left';cx.textBaseline='middle';cx.fillText(t,px+q*.38,h+e*.53+wv(.4));
 }
 /* bloc de pierre */
 function block(s,L){
@@ -1302,7 +1305,7 @@ const spec={
   rules:`<ul><li>Plus vous gardez le doigt posé, plus le saut est haut et long. Un second appui en l’air donne un double saut.</li><li>Un bloc ou un mur vous arrête : la foule avance, et vous êtes éliminé si le bord gauche vous rattrape. Tant que vous êtes à l’écran, vous revenez peu à peu à votre place.</li><li>Les pieux et les crochets, rougeoyants, vous ralentissent ; ils sont facultatifs, et chaque réglage a ses records. Une chute dans un gouffre élimine, sauf s’il reste un second souffle : trois en Facile, un en Moyen.</li><li>Les bouches de vapeur, bleutées, vous propulsent. Les braises achètent des lueurs au vestiaire, sans effet sur la course.</li></ul>
     <p><b>Les modes</b></p><ul>${MODES.map(m=>`<li><b>${m[1]}</b> : ${m[2]}</li>`).join('')}</ul>
     <p>Les autres coureurs sont joués par l’appareil : le jeu marche sans réseau. Au Monde du jour, ils font la même course toute la journée. La silhouette pâle est votre meilleure course du jour. Finir premier du monde du jour donne le feu sacré.</p>
-    <p>Au Duel, vous courez seul avec votre fantôme, sur un parcours qui ne change jamais ou sur celui du jour. Il court juste devant vous. La borne « Fantôme » marque la distance à dépasser.</p>
+    <p>Au Duel, vous courez seul avec votre fantôme, sur un parcours qui ne change jamais ou sur celui du jour. Il court juste devant vous. Le fanion « Fantôme » marque la distance à dépasser.</p>
     <p>Vers l’inconnu, la vue est plus rapprochée, les sauts portent un peu plus loin et les plateaux sont plus espacés. Plus l’allure monte, moins vous avez de temps pour voir venir la suite. Un vide court se passe d’un saut simple, un gouffre demande le double saut, et un double saut de trop peut vous faire dépasser le plateau suivant. L’allure monte régulièrement et atteint son maximum à 1 500 m. Sur un parcours toujours nouveau, le fantôme court jusqu’à la distance de votre meilleure course ; sur le parcours fixe, il refait votre course appui par appui. Il court juste derrière vous, pour ne rien dévoiler.</p>
     <p>La musique change en cours de route : versions du morceau et compositions s’enchaînent au hasard. Le bouton Musique permet de les écouter et d’en écarter.</p>
     <p>Au clavier : espace ou flèche haut pour sauter, P pour la pause.</p>
