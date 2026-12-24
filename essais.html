@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Essais des jeux</title>
+<!-- Page d'essais (ne pas publier). Ouvrir dans Edge ou Chrome sur le PC : elle charge les vrais jeux dans un cadre
+     à la taille d'un iPhone, lance une partie par niveau, la joue avec les indices et relève les erreurs.
+     Le localStorage est neutralisé dans le cadre : ni les parties ni les records ne sont touchés. -->
+<script>
+const JEUX=['grilles','nonogramme','calcudoku','futoshiki','hitori','akari','nurikabe','paires','hashi',
+  'slitherlink','masyu','rails','shikaku','galaxies','gratteciel','kakuro','killer','irregulier','hidato','heyawake','aquarium',
+  'klondike','freecell','mahjong','spider','pyramide','golf',
+  'reversi','puissance4','dames','awale','gomoku','moulin','morpion',
+  'demineur','billes','allume','taquin','code','caisses','tubes','tuyaux','hanoi',
+  'motsmeles','motmystere','evasion','evasion-enigmes','evasion-sousmarin','evasion-temple','evasion-station',
+  'evasion-enigmes2','evasion-train','evasion-phare','evasion-pyramide','evasion-labo','evasion-galion','evasion-chateau','phoenix','briques','serpent','cohue','cube',
+  'fusion','tour','survivant','rebonds','blocs','bulles','ascension','helice','orbite','flipper'];
+const ARCADE=JEUX.slice(-10); /* les dix jeux bâtis sur arcade.js */
+const NOUVEAUX=['slitherlink','masyu','rails','shikaku','galaxies','gratteciel','kakuro','killer','irregulier','hidato','heyawake','aquarium',
+  'spider','pyramide','golf','awale','gomoku','moulin','morpion','caisses','tubes','tuyaux','hanoi','motsmeles','motmystere','evasion','briques','serpent','cohue','cube',...ARCADE];
+const CADRE=location.hash==='#cadre';
+if(CADRE){
+  /* neutralise la sauvegarde, puis relève tout ce que la console signale en erreur */
+  Storage.prototype.getItem=()=>null;Storage.prototype.setItem=()=>{};Storage.prototype.removeItem=()=>{};
+  window.ERR=[];
+  const txt=a=>a instanceof Error?`${a.message} [${(a.stack||'').split('\n').slice(0,3).join(' < ').replace(/file:\/\/\S*\//g,'')}]`:String(a);
+  const ce=console.error.bind(console);
+  console.error=(...a)=>{window.ERR.push(a.map(txt).join(' '));ce(...a)};
+  addEventListener('error',e=>{const s=e.target&&e.target.src;window.ERR.push(s?`fichier non chargé : ${s.split('/').pop()}`:`${e.message} (${(e.filename||'').split('/').pop()}:${e.lineno}:${e.colno})`)},true);
+  addEventListener('unhandledrejection',e=>window.ERR.push(txt(e.reason)));
+}
+</script>
+<script>if(CADRE)document.write('<link rel="stylesheet" href="app.css">');</script>
+<style>
+.ess{height:100vh;overflow:auto;font:15px/1.45 system-ui,sans-serif;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) 392px;gap:20px;align-items:start;background:#f5f7f6;color:#15201b;user-select:text}
+.ess h1{font:600 24px/1.2 system-ui,sans-serif;margin:0 0 4px}
+.ess p{margin:4px 0 12px;color:#54615b}
+.ess iframe{width:390px;height:700px;border:1px solid #b9c4be;border-radius:18px;background:#fff;position:sticky;top:0}
+.ess .bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+.ess button,.ess select,.ess input{font:inherit;padding:8px 12px;border-radius:9px;border:1px solid #b9c4be;background:#fff;color:inherit}
+.ess button.p{background:#1d6244;color:#fff;border-color:#1d6244}
+.ess table{border-collapse:collapse;width:100%;font-size:13.5px;background:#fff}
+.ess th,.ess td{text-align:left;padding:5px 8px;border-bottom:1px solid #e1e7e3;vertical-align:top}
+.ess td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ess .ok{color:#1d6b40;font-weight:600}.ess .av{color:#9a5b00;font-weight:600}.ess .ko{color:#b3261e;font-weight:600}
+.ess ul{margin:0;padding-left:16px}
+@media(max-width:900px){.ess{grid-template-columns:minmax(0,1fr)}.ess iframe{position:static}}
+</style>
+</head>
+<body>
+<script>
+if(CADRE){
+  document.write('<div id="app"></div><script src="app.js"><\/script><script src="arcade.js"><\/script>'+JEUX.map(j=>`<script src="jeux/${j}.js"><\/script>`).join('')+'<script>ESSAIS()<\/script>');
+}else PANNEAU();
+
+/* ---------- panneau : lance les essais et affiche le rapport ---------- */
+function PANNEAU(){
+  document.body.innerHTML=`<div class="ess"><div>
+    <h1>Essais des jeux</h1>
+    <p>Chaque partie est lancée puis jouée avec les indices du jeu. Laissez cet onglet au premier plan : en arrière-plan, le navigateur ralentit tout.</p>
+    <div class="bar"><button class="p" id="arc">Tester les ${ARCADE.length} jeux d’arcade récents</button><button id="new">Tester les ${NOUVEAUX.length} nouveaux</button><button id="all">Tout tester</button>
+      <select id="one"></select><button id="go1">Tester ce jeu</button>
+      <label>Parties par niveau <input id="rep" type="number" min="1" max="20" value="1" style="width:4.5em"></label>
+      <button id="stop">Arrêter</button><button id="copy">Copier le rapport</button></div>
+    <p id="st">Chargement…</p>
+    <table><thead><tr><th>Jeu</th><th>Niveau</th><th>Création</th><th>Indices</th><th>Indice le plus long</th><th>Fin</th><th>Remarques</th></tr></thead><tbody id="tb"></tbody></table>
+  </div><iframe id="fr" src="${location.pathname.split('/').pop()||'essais.html'}#cadre"></iframe></div>`;
+  const q=s=>document.getElementById(s),fr=q('fr'),lignes=[];
+  let t0=0;
+  const envoi=m=>fr.contentWindow.postMessage(m,'*');
+  const lance=jeux=>{q('tb').innerHTML='';lignes.length=0;t0=Date.now();envoi({do:'run',jeux,rep:Math.max(1,+q('rep').value||1)})};
+  q('arc').onclick=()=>lance(ARCADE);q('new').onclick=()=>lance(NOUVEAUX);q('all').onclick=()=>lance(null);q('go1').onclick=()=>lance([q('one').value]);q('stop').onclick=()=>envoi({do:'stop'});
+  q('copy').onclick=()=>{
+    const t=lignes.map(l=>[l.v,l.nom,l.niv,'création '+l.gen+' ms','indices '+l.ind,'max '+l.max+' ms',l.fin,...l.rem].join(' | ')).join('\n');
+    const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();q('st').textContent='Rapport copié.';
+  };
+  addEventListener('message',e=>{
+    if(e.source!==fr.contentWindow)return;const m=e.data;
+    if(m.k==='pret'){
+      q('one').innerHTML=m.jeux.map(([g,n])=>`<option value="${g}">${n}</option>`).join('');
+      const abs=NOUVEAUX.filter(g=>!m.jeux.some(x=>x[0]===g));
+      q('st').textContent=`${m.jeux.length} jeux chargés.`+(abs.length?` Absents : ${abs.join(', ')}.`:'');
+      for(const x of m.rem)ligne({v:'KO',nom:'Chargement',niv:'',gen:'',ind:'',max:'',fin:'',rem:[x]});
+    }else if(m.k==='etat')q('st').textContent=m.t;
+    else if(m.k==='ligne')ligne(m.l);
+    else if(m.k==='fin'){const n=v=>lignes.filter(l=>l.v===v).length;q('st').textContent=`Terminé en ${Math.round((Date.now()-t0)/1000)} s : ${n('OK')} corrects, ${n('A VOIR')} à voir, ${n('KO')} en erreur.`}
+  });
+  function ligne(l){
+    lignes.push(l);const tr=document.createElement('tr'),c=(t,k)=>{const d=document.createElement('td');if(k)d.className=k;d.textContent=t;tr.appendChild(d);return d};
+    c(l.nom);c(l.niv);c(l.gen===''?'':l.gen+' ms','n');c(l.ind,'n');c(l.max===''?'':l.max+' ms','n');c(l.fin);
+    const d=c('');const s=document.createElement('span');s.className=l.v==='OK'?'ok':l.v==='KO'?'ko':'av';s.textContent=l.v;d.appendChild(s);
+    if(l.rem.length){const u=document.createElement('ul');for(const r of l.rem){const i=document.createElement('li');i.textContent=r;u.appendChild(i)}d.appendChild(u)}
+    q('tb').appendChild(tr);
+  }
+}
+
+/* ---------- dans le cadre : pilote les vrais boutons de l'application ---------- */
+function ESSAIS(){
+  const dit=m=>parent.postMessage(m,'*'),dodo=ms=>new Promise(r=>setTimeout(r,ms)),$=s=>document.querySelector(s);
+  let stop=false,cours=false;
+  const clic=(a,d={})=>{const b=document.createElement('button');b.dataset.act=a;Object.assign(b.dataset,d);b.hidden=true;document.body.appendChild(b);b.click();b.remove()};
+  const attend=async(f,ms)=>{const t=Date.now();while(!f()){if(Date.now()-t>ms||stop)return false;await dodo(15)}return true};
+  /* chemin de la première valeur que JSON ne rend pas à l'identique */
+  function impur(o,ch='',vus=new Set()){
+    if(o===null||typeof o==='string'||typeof o==='boolean')return '';
+    if(o===undefined)return ch+' = undefined';
+    if(typeof o==='number')return Number.isFinite(o)?'':ch+' = '+o;
+    if(typeof o!=='object')return ch+' : '+typeof o;
+    if(!Array.isArray(o)&&Object.getPrototypeOf(o)!==Object.prototype)return ch+' : '+(o.constructor&&o.constructor.name);
+    if(vus.has(o))return '';vus.add(o);
+    if(Array.isArray(o)){for(let i=0;i<o.length;i++){const r=i in o?impur(o[i],`${ch}[${i}]`,vus):`${ch}[${i}] vide`;if(r)return r}return ''}
+    for(const k in o){const r=impur(o[k],ch+'.'+k,vus);if(r)return r}
+    return '';
+  }
+  const etat=S=>{const {el,aides,hints,hist,sel,pen,...r}=S;return JSON.stringify(r)};
+  const SUSPECT=/undefined|\bNaN\b|\[object|\$\{|\bnull\b/;
+
+  /* contrôles qui ne demandent pas de partie */
+  function fiche(g,G){
+    const r=[];
+    if(!G.vignette)r.push('pas de vignette');if(!G.glyph)r.push('pas de pictogramme');
+    if(!G.rule||!G.rules)r.push('règles absentes');
+    if(/[a-zà-ÿ]'[a-zà-ÿ]/i.test(((G.rule||'')+(G.rules||'')).replace(/<[^>]*>/g,'')))r.push('apostrophe droite dans les règles');
+    const jum=Object.values(CT.GAMES).filter(x=>x!==G&&(x.fam||'grilles')===(G.fam||'grilles')&&x.ord===G.ord);
+    if(jum.length)r.push('même rang que '+jum.map(x=>x.name).join(', '));
+    return r;
+  }
+  function debord(){
+    const b=CT.board.getBoundingClientRect(),s=CT.stage.getBoundingClientRect(),r=[];
+    if(b.width<40||b.height<40)r.push(`plateau minuscule (${Math.round(b.width)} × ${Math.round(b.height)})`);
+    if(b.width>s.width+1)r.push(`plateau trop large (${Math.round(b.width)} px pour ${Math.round(s.width)})`);
+    if(b.height>s.height+1)r.push(`plateau trop haut (${Math.round(b.height)} px pour ${Math.round(s.height)})`);
+    if(CT.toolsEl.scrollWidth>CT.toolsEl.clientWidth+1)r.push('outils trop larges');
+    return r;
+  }
+
+  async function partie(g,G,d,l){
+    const note=t=>{if(!l.rem.includes(t)&&l.rem.length<12)l.rem.push(t)},ko=t=>{l.v='KO';note(t)},voir=t=>{if(l.v==='OK')l.v='A VOIR';note(t)};
+    const errs=()=>{while(ERR.length)ko('erreur : '+ERR.shift())};
+    ERR.length=0;
+    /* création : mesurée sans modifier le jeu */
+    const gen=G.gen;let ms=0,rate=0;
+    G.gen=function(x){const t=performance.now();let p=null;try{p=gen.call(G,x);return p}finally{ms=Math.max(ms,performance.now()-t);if(!p)rate++}};
+    const avant=CT.S;
+    clic('diff',{g,d});clic('play',{g});
+    if(!$('#sheet').hidden&&$('#sheet [data-act=ok]'))$('#sheet [data-act=ok]').click();
+    const pret=await attend(()=>CT.S&&CT.S!==avant&&CT.S.g===g,30000);
+    G.gen=gen;l.gen=Math.max(l.gen,Math.round(ms));
+    if(rate)voir(`${rate} création(s) sans résultat`);
+    if(!pret){errs();ko('partie non créée');return}
+    const S=CT.S;await dodo(60);errs();
+    if(l.gen>1500)voir('création longue pour un téléphone');
+    let im=impur(S.p,'p');if(im)ko('état non enregistrable : '+im);
+    im=impur(S,'S');if(im)ko('état non enregistrable : '+im);
+    if(!CT.board.innerHTML&&!CT.board.querySelector('canvas'))ko('plateau vide');
+    for(const t of debord())voir(t);
+    if(SUSPECT.test($('#gsub').textContent+$('#tools').textContent+$('#board').textContent))voir('texte suspect à l’écran : '+$('#gsub').textContent);
+    /* retour à l'accueil puis reprise, comme après une interruption */
+    clic('home');await dodo(30);clic(G.direct?'open':'resume',{g});if(G.direct)await attend(()=>CT.S&&CT.S.g===g&&!CT.busy,4000);await dodo(60);errs();
+    if(!CT.S||CT.S.g!==g){ko('reprise impossible');return}
+    if(!G.explain&&!G.hint){await dodo(1800);errs();im=impur(CT.S,'S');if(im)ko('état non enregistrable : '+im);l.fin='affichage seul';clic('home');await dodo(30);return}
+    /* partie jouée avec les indices */
+    const t0=Date.now();let n=0,fige=0;
+    while(!CT.S.done&&!stop){
+      if(Date.now()-t0>90000||n>=700){voir('partie arrêtée : trop longue');break}
+      if(!await attend(()=>!CT.busy||CT.S.done,8000)){ko('l’ordinateur ne rend pas la main');break}
+      if(CT.S.done)break;
+      if(!$('#sheet').hidden){l.fin='bloquée : '+$('#sheet h3').textContent;break}
+      const T=performance.now();clic('hint');l.max=Math.max(l.max,Math.round(performance.now()-T));
+      let k=0;while($('#hintbar [data-act=hint-more]')&&k++<6){if(SUSPECT.test($('#hintbar').textContent))ko('indice mal écrit : '+$('.hb-txt').textContent.slice(0,140));$('#hintbar [data-act=hint-more]').click()}
+      if(!$('#hintbar').hidden){
+        const t=$('.hb-txt')?$('.hb-txt').textContent:'';
+        if(SUSPECT.test(t))ko('indice mal écrit : '+t.slice(0,140));
+        const b=$('#hintbar [data-act=hint-apply]');
+        if(!b){if(G.versus&&fige++<3){clic('hint-close');await dodo(400);continue}l.fin='sans piste : '+t.slice(0,110);break}
+        const av=etat(CT.S),h=CT.S.hist.length;b.click();errs();
+        if(etat(CT.S)===av){if(++fige>4){ko('indice sans effet : '+t.slice(0,110));break}await dodo(250);continue}
+        fige=0;n++;
+        /* annulation : l'état doit revenir, puis le coup est rejoué au tour suivant */
+        if((n===2||n===5)&&!G.versus&&!CT.S.done&&!CT.busy){
+          await dodo(700);
+          if(!CT.S.done&&!CT.busy){const mi=CT.S.hist.length;clic('undo');errs();if(mi===h+1&&etat(CT.S)!==av)voir('« Annuler » ne rend pas exactement l’état précédent (coup '+n+')')}
+        }
+      }else{errs();await dodo(60)}
+      errs();
+      im=n%10===1?impur(CT.S,'S'):'';if(im){ko('état non enregistrable : '+im);break}
+      await dodo(CT.busy?40:0);
+    }
+    l.ind=Math.max(l.ind,n);
+    if(CT.S.done){
+      const r=CT.S.result;l.fin=r==='win'?'gagnée':r==='lose'?'perdue':'nulle';
+      await dodo(1000);errs();
+      if($('#sheet').hidden)voir('feuille de fin absente');else if(SUSPECT.test($('#sheet').textContent))ko('feuille de fin mal écrite : '+$('#sheet').textContent.slice(0,140));
+      if(r!=='win'&&!G.versus)voir('les indices mènent à une partie non gagnée');
+    }else if(l.fin&&(G.fam||'grilles')==='grilles')ko('grille non terminée par les indices');
+    else if(l.fin)voir('partie non terminée par les indices');
+    if(l.max>1200)voir('indice lent pour un téléphone');
+    clic('close');clic('home');await dodo(40);errs();
+  }
+
+  async function tout(jeux,rep){
+    if(cours)return;cours=true;stop=false;
+    const liste=Object.keys(CT.GAMES).filter(g=>!jeux||jeux.includes(g));
+    for(const g of liste){
+      const G=CT.GAMES[g],fi=fiche(g,G);
+      /* tous les niveaux dans le premier mode, puis le deuxième niveau dans chacun des autres modes (tous les niveaux pour les lieux d'Évasion) */
+      const lvs=G.levels||CT.DIFFS,aut=g==='evasion'?lvs:[lvs[1]||lvs[0]],runs=lvs.map(([d,n])=>[d,n,G.modes&&G.modes[0][0]]).concat((G.modes||[]).slice(1).flatMap(m=>aut.map(([d,n])=>[d,`${n}, ${m[1]}`,m[0]])));
+      for(const [d,nom,mode] of runs){
+        if(mode)clic('opt',{g,k:'mode',v:mode});
+        const l={v:'OK',nom:G.name,niv:nom,gen:0,ind:0,max:0,fin:'',rem:[]};
+        for(let i=0;i<rep&&!stop;i++){
+          dit({k:'etat',t:`${G.name}, ${nom.toLowerCase()}${rep>1?`, partie ${i+1} sur ${rep}`:''}…`});
+          try{await partie(g,G,d,l)}catch(e){l.v='KO';l.rem.push('essai interrompu : '+e.message)}
+        }
+        if(stop)break;
+        if(fi.length){if(l.v==='OK')l.v='A VOIR';l.rem.push(...fi.splice(0))}
+        dit({k:'ligne',l});
+      }
+      if(stop)break;
+    }
+    cours=false;dit({k:'fin'});
+  }
+  addEventListener('message',e=>{if(e.source!==parent)return;if(e.data.do==='run')tout(e.data.jeux,e.data.rep);else if(e.data.do==='stop')stop=true});
+  /* l'application démarre après le chargement du document */
+  setTimeout(()=>dit({k:'pret',jeux:Object.values(CT.GAMES).map(G=>[G.id,G.name]),rem:ERR.splice(0)}),700);
+}
+</script>
+</body>
+</html>
