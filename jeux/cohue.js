@@ -19,10 +19,10 @@ const LV={
 };
 /* Vers l'inconnu : allure de v à vm, en accélération constante, atteinte à la distance X ; vue : ce qu'on voit devant soi en portrait, en secondes de course */
 const INC={
-  facile:{v:5.5,vm:9.5,X:1500,rs:3,vue:.8},
-  moyen:{v:6,vm:11.5,X:1500,rs:1,vue:.68},
-  difficile:{v:7,vm:13,X:1500,rs:0,vue:.58},
-  expert:{v:8,vm:14.5,X:1500,rs:0,vue:.5}
+  facile:{v:5.5,vm:11.4,X:1200,rs:3,vue:.8},
+  moyen:{v:6,vm:13.8,X:1200,rs:1,vue:.68},
+  difficile:{v:7,vm:15.6,X:1200,rs:0,vue:.58},
+  expert:{v:8,vm:17.4,X:1200,rs:0,vue:.5}
 };
 /* sauts : élan au sol, élan en l'air, gravité, gravité pendant l'appui ; ceux de l'inconnu montent un peu plus haut et portent plus loin */
 const PH={J0:13.5,J2:12.6,G:52,GH:30},PI={J0:13.9,J2:12.7,G:47,GH:27};
@@ -208,9 +208,9 @@ const day=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*
 const DORD=['facile','moyen','difficile','expert'];
 const daySeed=(dy,d)=>(dy*31+DORD.indexOf(d)*977+4211)%2147480000;
 function fresh(d,mode,g,sd,today,fixe){ /* today : duel sur le monde du jour ; fixe : inconnu sur un parcours qui ne change pas */
-  const L=lvOf(d,mode),dy=day(),daily=mode==='jour'||today,seed=daily?daySeed(dy,d):mode==='duel'||fixe?daySeed(mode==='duel'?0:2,d):sd||1+(Math.random()*2147480000|0);
+  const L=lvOf(d,mode),dy=day(),daily=mode==='jour'||today,seed=daily?daySeed(dy,d):mode==='duel'||fixe?daySeed(mode==='duel'?0:3,d):sd||1+(Math.random()*2147480000|0);
   const st={mode:'play',seed,day:daily?dy:0,cam:0,n:0,wait:1,rest:0,stars:0,rec:[],me:runner(0,0),riv:[],gh:null,dn:0,gd:g&&g.d||0,gp:0}; /* gd : distance du fantôme ; gp : fantôme dépassé */
-  st.me.rs=L.rs;if(mode==='inconnu')st.ph=2; /* version des sauts et des parcours */
+  st.me.rs=L.rs;if(mode==='inconnu')st.ph=3; /* version des sauts et des parcours */
   const n=mode==='debout'?29:solo(mode)?0:9,r=rng(seed+((mode==='jour'?0:1)*7919)),nm=NAMES.slice(),q=mode==='debout'?2.1:1;
   for(let i=0;i<n;i++){
     const R=runner(n>10?-3.2+i*.26:[-2.6,-1.9,-1.2,-.6,.7,1.4,2.1,2.9,3.6][i],0),a=r();
@@ -588,7 +588,7 @@ const today=()=>{const d=day();if(pref.j.day!==d)pref.j={day:d};return pref.j};
 
 /* meilleure course à battre, avec ses appuis : celle du jour, ou celle du parcours fixe du duel ; à part sans pieux */
 const store=o=>o&&o.mode==='inconnu'?pref.q||(pref.q={}):o&&o.mode==='duel'&&o.par!=='jour'?pref.g||(pref.g={}):today(); /* pref.q : vers l'inconnu */
-const slot=(d,o)=>d+(o&&o.mode==='inconnu'&&o.inc==='fixe'?'-g':'')+(spiky(o)?'':'-s');
+const slot=(d,o)=>d+(o&&o.mode==='inconnu'&&o.inc==='fixe'?'-h':'')+(spiky(o)?'':'-s');
 const best1=(d,o)=>{const m=o&&o.mode||'jour';return m==='jour'||solo(m)?store(o)[slot(d,o)]||null:null};
 
 /* ---------- sons de synthèse, musique ---------- */
@@ -1298,7 +1298,7 @@ const spec={
   },
   labelName:'Course',retry:true,
   /* les records d'avant, courus avec pieux, gardent leur clé */
-  recKey:(d,o)=>`cohue-${d}${o&&o.mode!=='jour'?'.'+o.mode:''}${o&&o.mode==='duel'&&o.par==='jour'?'j':''}${o&&o.mode==='inconnu'&&o.inc==='fixe'?'g':''}${spiky(o)?'':'-s'}`,
+  recKey:(d,o)=>`cohue-${d}${o&&o.mode!=='jour'?'.'+o.mode:''}${o&&o.mode==='duel'&&o.par==='jour'?'j':''}${o&&o.mode==='inconnu'&&o.inc==='fixe'?'h':''}${spiky(o)?'':'-s'}`,
   recNote:(d,o)=>spiky(o)?' avec pieux':'',
   winTitle:S=>solo(modeOf(S))?'Fantôme battu':'Dernier debout',loseTitle:S=>!solo(modeOf(S))?'Fin de course':S.st.gd?'Le fantôme l’emporte':'Fantôme enregistré',
   rule:'Courez le plus loin possible au milieu de la foule. Touchez pour sauter, encore une fois en l’air pour le double saut.',
@@ -1306,7 +1306,7 @@ const spec={
     <p><b>Les modes</b></p><ul>${MODES.map(m=>`<li><b>${m[1]}</b> : ${m[2]}</li>`).join('')}</ul>
     <p>Les autres coureurs sont joués par l’appareil : le jeu marche sans réseau. Au Monde du jour, ils font la même course toute la journée. La silhouette pâle est votre meilleure course du jour. Finir premier du monde du jour donne le feu sacré.</p>
     <p>Au Duel, vous courez seul avec votre fantôme, sur un parcours qui ne change jamais ou sur celui du jour. Il court juste devant vous. Le fanion « Fantôme » marque la distance à dépasser.</p>
-    <p>Vers l’inconnu, la vue est plus rapprochée, les sauts portent un peu plus loin et les plateaux sont plus espacés. Plus l’allure monte, moins vous avez de temps pour voir venir la suite. Un vide court se passe d’un saut simple, un gouffre demande le double saut, et un double saut de trop peut vous faire dépasser le plateau suivant. L’allure monte régulièrement et atteint son maximum à 1 500 m. Sur un parcours toujours nouveau, le fantôme court jusqu’à la distance de votre meilleure course ; sur le parcours fixe, il refait votre course appui par appui. Il court juste derrière vous, pour ne rien dévoiler.</p>
+    <p>Vers l’inconnu, la vue est plus rapprochée, les sauts portent un peu plus loin et les plateaux sont plus espacés. Plus l’allure monte, moins vous avez de temps pour voir venir la suite. Un vide court se passe d’un saut simple, un gouffre demande le double saut, et un double saut de trop peut vous faire dépasser le plateau suivant. L’allure monte régulièrement et atteint son maximum à 1 200 m. Sur un parcours toujours nouveau, le fantôme court jusqu’à la distance de votre meilleure course ; sur le parcours fixe, il refait votre course appui par appui. Il court juste derrière vous, pour ne rien dévoiler.</p>
     <p>La musique change en cours de route : versions du morceau et compositions s’enchaînent au hasard. Le bouton Musique permet de les écouter et d’en écarter.</p>
     <p>Au clavier : espace ou flèche haut pour sauter, P pour la pause.</p>
     <p>Le bouton Paysage passe en plein écran, téléphone couché. Sur iPhone, l’image pivote d’elle-même : tournez le téléphone vers la gauche. Pour ne plus voir les barres de Safari, ajoutez le site à l’écran d’accueil.</p>
@@ -1397,7 +1397,7 @@ const spec={
     dirty=true;
   },
   resumed(S){
-    if(modeOf(S)==='inconnu'&&S.st.ph!==2&&!S.done)S.st=spec.init({},S.diff,S.opt).st; /* course commencée avec d'autres sauts : son parcours n'existe plus */
+    if(modeOf(S)==='inconnu'&&S.st.ph!==3&&!S.done)S.st=spec.init({},S.diff,S.opt).st; /* course commencée avec d'autres sauts : son parcours n'existe plus */
     if(cur!==S.st){resetFx();cur=S.st;songStop(.2,true);acc=0;WL=null;camY=S.st.me.gy;hold=false;best=bestOf(S)}
     paused=true;cd=0;ptr=null;dirty=true;
     songLoad();layout();CT.tools();subtitle(S,true);kick();
