@@ -220,7 +220,10 @@ function modesHtml(g){
   const G=GAMES[g],o=curOpt(g);if(!o)return '';
   const vis=(G.opts||[]).filter(q=>!q.if||q.if(o)),row=q=>`<div class="optr"><span class="lab">${q.n}</span>${seg('opt',q.k,q.v,o[q.k],g,q.v.length,q.n)}</div>`;
   const main=vis.filter(q=>q.main),more=vis.filter(q=>!q.main),m=G.modes&&G.modes.find(x=>x[0]===o.mode),ch=more.filter(q=>o[q.k]!==q.v[0][0]).length;
-  return (G.modes?`${seg('opt','mode',G.modes,o.mode,g,G.modes.length===4||G.modes.length===2?2:3,'Mode',' modes'+(G.modes.length===5?' m5':''))}${m&&m[2]?`<p class="rule">${m[2]}</p>`:''}`:'')+main.map(row).join('')
+  /* modeArt(clé) : dessin 96 × 64 d'un mode ; les modes se choisissent alors par vignettes, cochées une fois gagnées */
+  const won=k=>levels(G).filter(([d])=>db.wins[recK(g,d,{...o,mode:k})]).map(l=>l[1]),wl=G.modeArt?won(o.mode):[];
+  const pics=()=>`<div class="vues" role="group" aria-label="${G.modeLabel||'Mode'}">${G.modes.map(([k,n])=>{const w=won(k).length;return `<button data-act="opt" data-g="${g}" data-k="mode" data-v="${k}" aria-pressed="${k===o.mode}"><span class="vue"><svg viewBox="0 0 96 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${G.modeArt(k)}</svg>${w?`<i class="vok" role="img" aria-label="Terminé">${ic('u-check')}</i>`:''}</span><span class="vn">${n}</span></button>`}).join('')}</div>`;
+  return (G.modes?`${G.modeArt?pics():seg('opt','mode',G.modes,o.mode,g,G.modes.length===4||G.modes.length===2?2:3,'Mode',' modes'+(G.modes.length===5?' m5':''))}${wl.length?`<p class="rule"><b>Terminé</b> en niveau ${wl.join(', ').toLowerCase()}.</p>`:''}${m&&m[2]?`<p class="rule">${m[2]}</p>`:''}`:'')+main.map(row).join('')
     +(more.length?`<button class="optb" data-act="opts" data-g="${g}" aria-expanded="${optsOpen}">Réglages${ch?` <b>${ch} modifié${ch>1?'s':''}</b>`:''}<svg class="ic" aria-hidden="true"><use href="#u-back"/></svg></button>${optsOpen?more.map(row).join(''):''}`:'');
 }
 

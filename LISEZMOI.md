@@ -114,11 +114,15 @@ gros plans dans `ZOOMS`, textes à lire dans `PAPERS`. Le réglage du son est so
 Les autres lieux d'Évasion ont cinq tableaux chacun et se choisissent sur la fiche du jeu : Sous-marin
 (`evasion-sousmarin.js`), Temple (`evasion-temple.js`), Station spatiale (`evasion-station.js`), Train de nuit
 (`evasion-train.js`), Phare (`evasion-phare.js`), Pyramide (`evasion-pyramide.js`), Labo secret (`evasion-labo.js`),
-Galion (`evasion-galion.js`), Château hanté (`evasion-chateau.js`). Ils partagent deux bibliothèques d'énigmes, à charger
-avant eux : `evasion-enigmes.js` (interrupteurs, code, carte, réglages liés, déductions, ordre, câbles, dalles, miroirs,
-balance, onde) et `evasion-enigmes2.js` (tuyaux, labyrinthe, signal en morse, mélodie, motif, triage, formule). Pour
-ajouter un lieu : un fichier `jeux/evasion-<lieu>.js` qui appelle `ESC.add(...)` (format décrit dans `evasion.js`), à
-déclarer dans les deux `index.html`, `sw.js` et `essais.html`.
+Galion (`evasion-galion.js`), Château hanté (`evasion-chateau.js`), Fête foraine (`evasion-foire.js`), Musée la nuit
+(`evasion-musee.js`), Alchimiste (`evasion-alchimie.js`), Studio de cinéma (`evasion-cinema.js`), Cité engloutie
+(`evasion-cite.js`). Ils partagent trois bibliothèques d'énigmes, à charger avant eux : `evasion-enigmes.js`
+(interrupteurs, code, carte, réglages liés, déductions, ordre, câbles, dalles, miroirs, balance, onde),
+`evasion-enigmes2.js` (tuyaux, labyrinthe, signal en morse, mélodie, motif, triage, formule) et `evasion-enigmes3.js`
+(palais des glaces, lasers, mélanges, montage, écluses). Les vignettes de la fiche sont dans `evasion-vignettes.js`,
+une par lieu ; un lieu gagné y porte une coche. Tout jeu peut avoir les siennes : champ `modeArt(clé)` du contrat, qui
+rend un dessin SVG de 96 × 64. Pour ajouter un lieu : un fichier `jeux/evasion-<lieu>.js` qui appelle `ESC.add(...)`
+(format décrit dans `evasion.js`) et sa vignette, à déclarer dans les deux `index.html`, `sw.js` et `essais.html`.
 
 **iPhone** (`iphone.js`) : sur l'icône de l'écran d'accueil, iOS peut décaler les appuis de la hauteur de la barre
 d'état. Le fichier recale la page, mesure le décalage restant par deux cibles et corrige les appuis pour tous les

@@ -125,8 +125,8 @@ taking(GOALS,NAMES);
 const GOAL=Object.fromEntries(GOALS.map(q=>[q.k,q]));
 const val=(x,S)=>typeof x==='function'?x(S):x;
 const ready=(q,S)=>!S.st.f[q.k]&&(q.lv||0)<=S.p.L&&(!q.if||!!q.if(S.st.f,S));
-/* étape à conseiller : d'abord dans la pièce où l'on se trouve */
-const next=S=>{const l=SC(S).goals.filter(q=>ready(q,S));return l.find(q=>!q.r||q.r===S.v.r)||l[0]||null};
+/* étape à conseiller : d'abord l'énigme ouverte, puis la pièce où l'on se trouve */
+const next=S=>{const l=SC(S).goals.filter(q=>ready(q,S));return l.find(q=>q.k===S.v.z)||l.find(q=>!q.r||q.r===S.v.r)||l[0]||null};
 /* franchit une étape : seul endroit où la partie avance */
 function go(k){
   const S=CT.S,q=SC(S).goal[k],n0=S.st.inv.length;if(!q||!ready(q,S))return false;
@@ -707,12 +707,14 @@ function add(id,D){
   MODES.push([id,D.n,D.d]);
 }
 /* pour les autres fichiers : outils de dessin, actions, bibliothèque d'énigmes */
-window.ESC={add,PZ,U,R,C,E,P,W,T,H,B,at,A,SY,star,hash,floor,door,loot,flame,key,gear,bricks,item,win,setFx,snd,say,bad,go,give,lose,look,open,enter,ri,pick,zoom,
+const VUES={}; /* vignettes de la fiche, 96 × 64 (evasion-vignettes.js) */
+window.ESC={add,vues:o=>Object.assign(VUES,o),PZ,U,R,C,E,P,W,T,H,B,at,A,SY,star,hash,floor,door,loot,flame,key,gear,bricks,item,win,setFx,snd,say,bad,go,give,lose,look,open,enter,ri,pick,zoom,
   fx:()=>fx&&fx.S===CT.S?fx:null,mix:a=>CT.shuffle(a),grad:t=>CT.sprite(grads(t)),sprite:t=>CT.sprite(t),ct:()=>CT,css:t=>CT.css(t)};
 
 /* ==================== jeu ==================== */
 const spec={
   name:'Évasion',alias:'Escape game',fam:'aventure',ord:1,pal:'ochre',noun:'partie',
+  modeArt:k=>VUES[k]||'',modeLabel:'Lieu',
   modes:MODES,recKey:(d,o)=>`evasion-${d}${o&&o.mode&&o.mode!=='manoir'?'.'+o.mode:''}`,
   rule:'Choisissez un lieu, fouillez ses pièces, résolvez ses énigmes et trouvez la sortie.',
   rules:`<ul><li>Chaque lieu a son histoire, ses pièces à débloquer et ses propres énigmes. Au Manoir, la grande porte du hall attend ses rouages, cachés dans la maison.</li><li>Touchez ce que vous voyez pour l’examiner. Une porte ouverte mène à la pièce voisine.</li><li>Les objets trouvés sont rangés sous l’image. Pour en utiliser un, touchez-le, puis touchez l’endroit où il sert. Deux objets peuvent aussi aller ensemble.</li><li>Codes, heures et combinaisons changent à chaque partie : une réponse déjà connue ne servira pas deux fois.</li></ul>

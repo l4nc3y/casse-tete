@@ -82,6 +82,18 @@ h1{font:600 clamp(40px,8vw,54px)/1.02 Outfit,system-ui,sans-serif;letter-spacing
 .seg.modes.m5{grid-template-columns:repeat(6,minmax(0,1fr))}
 .seg.modes.m5 button{grid-column:span 2}
 .seg.modes.m5 button:nth-child(n+4){grid-column:span 3}
+/* modes choisis par vignettes (lieux d'Évasion) */
+.vues{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px}
+@media(min-width:520px){.vues{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.vues button{display:grid;gap:4px;align-content:start;text-align:center;min-width:0}
+.vue{position:relative;display:block;aspect-ratio:3/2;border-radius:12px;overflow:hidden;background:var(--surf2);box-shadow:inset 0 0 0 1px var(--line)}
+.vue>svg{display:block;width:100%;height:100%}
+.vues button[aria-pressed=true] .vue{box-shadow:0 0 0 2px var(--bg),0 0 0 5px var(--acc)}
+.vn{font-size:12.5px;line-height:1.2;font-weight:500;color:var(--muted)}
+.vues button[aria-pressed=true] .vn{color:var(--ink);font-weight:600}
+.vues button:active .vue{transform:scale(.96)}
+.vok{position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:50%;background:#2f9a57;color:#fff;display:grid;place-items:center;box-shadow:0 0 0 2px #fff}
+.vok .ic{width:14px;height:14px;stroke-width:3}
 .fmode .fart{height:92px}
 .fmode .fart .fvg{height:76px;width:76px}
 .fmode>.acts{position:sticky;bottom:0;background:var(--bg);box-shadow:0 0 0 8px var(--bg),0 24px 0 16px var(--bg)}

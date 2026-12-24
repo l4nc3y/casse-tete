@@ -1,6 +1,6 @@
 // Service worker de Casse-tête : réseau d'abord, cache en secours (jeu jouable hors ligne).
 // Une mise à jour publiée sur GitHub Pages est prise dès que le téléphone a du réseau.
-const CACHE = 'casse-tete-v23';
+const CACHE = 'casse-tete-v24';
 const JEUX = ['grilles', 'nonogramme', 'calcudoku', 'futoshiki', 'hitori', 'akari', 'nurikabe', 'paires', 'hashi',
   'slitherlink', 'masyu', 'rails', 'shikaku', 'galaxies', 'gratteciel', 'kakuro', 'killer', 'irregulier',
   'hidato', 'heyawake', 'aquarium',
@@ -8,7 +8,9 @@ const JEUX = ['grilles', 'nonogramme', 'calcudoku', 'futoshiki', 'hitori', 'akar
   'reversi', 'puissance4', 'dames', 'awale', 'gomoku', 'moulin', 'morpion',
   'demineur', 'billes', 'allume', 'taquin', 'code', 'caisses', 'tubes', 'tuyaux', 'hanoi',
   'motsmeles', 'motmystere', 'evasion', 'evasion-enigmes', 'evasion-sousmarin', 'evasion-temple', 'evasion-station',
-  'evasion-enigmes2', 'evasion-train', 'evasion-phare', 'evasion-pyramide', 'evasion-labo', 'evasion-galion', 'evasion-chateau', 'phoenix', 'briques', 'serpent', 'cohue', 'cube',
+  'evasion-enigmes2', 'evasion-train', 'evasion-phare', 'evasion-pyramide', 'evasion-labo', 'evasion-galion', 'evasion-chateau',
+  'evasion-vignettes', 'evasion-enigmes3', 'evasion-foire', 'evasion-musee', 'evasion-alchimie', 'evasion-cinema', 'evasion-cite',
+  'phoenix', 'briques', 'serpent', 'cohue', 'cube',
   'fusion', 'tour', 'survivant', 'rebonds', 'blocs', 'bulles', 'ascension', 'helice', 'orbite', 'flipper'];
 const FILES = ['./', './index.html', './app.css', './app.js', './arcade.js', './iphone.js', './manifest.webmanifest',
   './apple-touch-icon.png', './icon-192.png', './icon-512.png', ...JEUX.map(j => `./jeux/${j}.js`)];

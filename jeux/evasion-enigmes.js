@@ -45,7 +45,7 @@ PZ.interr={
 
 /* ---------- code à molettes : e.k nombre de signes, e.sym(i) dessin d'un signe (chiffre par défaut), e.make(L) → {a réponse, …} ---------- */
 PZ.code={
-  gen:(L,e)=>e.make(L),
+  gen(L,e){let d;do d=e.make(L);while(d.a.every(x=>!x));return d}, /* jamais tout à zéro : ce serait la position de départ */
   init:d=>({w:d.a.map(()=>0)}),
   draw(S,d,q,e){
     const n=d.a.length,g=Math.min(66,300/n),x=i=>180+(i-(n-1)/2)*g;
