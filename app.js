@@ -1,5 +1,6 @@
 /* Casse-tête : moteur commun (accueil en tuiles, fiche, état de partie, outils, historique, records).
    Les jeux sont dans jeux/*.js. Fichier commun aux deux versions (claude.ai et GitHub Pages).
+   Les jeux d'arcade courts passent par un socle, arcade.js, qui a son propre contrat en tête de fichier.
 
    ===== Contrat d'un jeu =====
    Un fichier de jeu s'enregistre ainsi, sans rien utiliser de CT au chargement :
@@ -219,7 +220,7 @@ function modesHtml(g){
   const G=GAMES[g],o=curOpt(g);if(!o)return '';
   const vis=(G.opts||[]).filter(q=>!q.if||q.if(o)),row=q=>`<div class="optr"><span class="lab">${q.n}</span>${seg('opt',q.k,q.v,o[q.k],g,q.v.length,q.n)}</div>`;
   const main=vis.filter(q=>q.main),more=vis.filter(q=>!q.main),m=G.modes&&G.modes.find(x=>x[0]===o.mode),ch=more.filter(q=>o[q.k]!==q.v[0][0]).length;
-  return (G.modes?`${seg('opt','mode',G.modes,o.mode,g,G.modes.length===4?2:3,'Mode',' modes'+(G.modes.length===5?' m5':''))}${m&&m[2]?`<p class="rule">${m[2]}</p>`:''}`:'')+main.map(row).join('')
+  return (G.modes?`${seg('opt','mode',G.modes,o.mode,g,G.modes.length===4||G.modes.length===2?2:3,'Mode',' modes'+(G.modes.length===5?' m5':''))}${m&&m[2]?`<p class="rule">${m[2]}</p>`:''}`:'')+main.map(row).join('')
     +(more.length?`<button class="optb" data-act="opts" data-g="${g}" aria-expanded="${optsOpen}">Réglages${ch?` <b>${ch} modifié${ch>1?'s':''}</b>`:''}<svg class="ic" aria-hidden="true"><use href="#u-back"/></svg></button>${optsOpen?more.map(row).join(''):''}`:'');
 }
 

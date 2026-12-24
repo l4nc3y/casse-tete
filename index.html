@@ -18,13 +18,14 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600&display=swap">
 <link rel="stylesheet" href="app.css">
-<!-- Version autonome (GitHub Pages). Le jeu (app.css, app.js, jeux/*.js) est commun avec Personnel/index.html (claude.ai).
+<!-- Version autonome (GitHub Pages). Le jeu (app.css, app.js, arcade.js, jeux/*.js, sons/) est commun avec Personnel/index.html (claude.ai).
      Seule différence de mise en page : marges de sécurité haut et bas de l'iPhone, ci-dessous. -->
 <style>.view{top:max(env(safe-area-inset-top,0px),var(--mt,0px));bottom:env(safe-area-inset-bottom,0px)}</style>
 </head>
 <body>
 <div id="app"></div>
 <script src="app.js"></script>
+<script src="arcade.js"></script>
 <script src="jeux/grilles.js"></script>
 <script src="jeux/nonogramme.js"></script>
 <script src="jeux/calcudoku.js"></script>
@@ -75,6 +76,16 @@
 <script src="jeux/serpent.js"></script>
 <script src="jeux/cohue.js"></script>
 <script src="jeux/cube.js"></script>
+<script src="jeux/fusion.js"></script>
+<script src="jeux/tour.js"></script>
+<script src="jeux/survivant.js"></script>
+<script src="jeux/rebonds.js"></script>
+<script src="jeux/blocs.js"></script>
+<script src="jeux/bulles.js"></script>
+<script src="jeux/ascension.js"></script>
+<script src="jeux/helice.js"></script>
+<script src="jeux/orbite.js"></script>
+<script src="jeux/flipper.js"></script>
 <script src="iphone.js"></script>
 </body>
 </html>

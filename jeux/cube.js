@@ -539,10 +539,16 @@ function pause(){if(phase!=='play'&&phase!=='count')return;steer.clear();setPhas
 function title(){G=run(pref.w);Object.assign(fx,{bits:[],pal:0,palT:1,shake:0});setPhase('title');show('title')}
 /* fin de course : crédits, tableau des scores, record du site */
 function over(){
-  const s=pts(G),rec=s>best(),cr=TUNE.award(s,rec);won={rec,cr};pref.cr+=cr;const L=hiList().filter(h=>h.id!==G.id);L.push({s,n:G.n,id:G.id,c:G.cont});L.sort((a,b)=>b.s-a.s);L.length=Math.min(L.length,10);
-  if(pref.w){pref.wh=L;if(rec)pref.wb=s}else{pref.hi=L;if(rec)pref.best=s}savePref();
-  if(CT.mark)CT.mark(s);setPhase('over');show('over');sound('coin');
+  const s=pts(G),rec=s>best(),cr=TUNE.award(s,rec);won={rec,cr};pref.cr+=cr;keep(s,rec);setPhase('over');show('over');sound('coin');
 }
+/* score gardé au tableau et au record ; une course reprise garde le meilleur de ses scores */
+function keep(s,rec){
+  const old=hiList().find(h=>h.id===G.id),L=hiList().filter(h=>h.id!==G.id);L.push(old&&old.s>=s?old:{s,n:G.n,id:G.id,c:G.cont});L.sort((a,b)=>b.s-a.s);L.length=Math.min(L.length,10);
+  if(pref.w){pref.wh=L;if(rec)pref.wb=s}else{pref.hi=L;if(rec)pref.best=s}savePref();
+  if(CT.mark)CT.mark(s);
+}
+/* course quittée depuis la pause : le score compte, sans crédit */
+function quit(){const s=pts(G);if(s>0&&!G.dead)keep(s,s>best());title()}
 async function share(b){
   const t=`CUBE RACER : ${nf(pts(G))} points, palier ${G.n+1}${G.w?', monde ouvert':''}. Qui fait mieux ?${/^http/.test(location.protocol)?' '+location.href.split('#')[0]:''}`;let ok=false;
   try{await navigator.clipboard.writeText(t);ok=true}catch(e){try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0;-webkit-user-select:text;user-select:text';document.body.appendChild(a);a.select();ok=document.execCommand('copy');a.remove()}catch(_){}}
@@ -662,7 +668,7 @@ function press(x,b){
   else if(x==='title'){if(from.s&&(shown==='help'||shown==='scores'||shown==='settings')){const s=from.s;from.s='';show(s)}else title()}
   else if(x==='pause')pause();
   else if(x==='resume')ready(countdown);
-  else if(x==='quit')title();
+  else if(x==='quit')quit();
   else if(x==='continue')show('buy');
   else if(x==='over')show('over');
   else if(x==='refill'){pref.cr+=TUNE.refill;savePref();sound('coin');show('buy')}
