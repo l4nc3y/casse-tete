@@ -1051,9 +1051,9 @@ const songStop=(t,back)=>MUS.shut(t,back);
 function songGo(){if(song.st<0)return MUS.can();songLoad();return songReady()||MUS.own(MUS.pre)}
 /* musique de secours, si le fichier manque et que toutes les compositions sont écartées :bourdon, battement de cœur et cloches éparses, en mode phrygien, tirés de la graine du monde */
 function music(S){
-  if(!pref.mus||!ac||ac.state!=='running')return;
-  if(S.st.mode!=='play'){songStop(1.2,true);return}
-  if(songGo()){MUS.run();return}if(song.st>=0)return;
+  if(!ac||ac.state!=='running')return;
+  if(!pref.mus){songStop(.3);return}
+  if(songGo()||MUS.can()){MUS.run();return}if(song.st>=0||!S||!S.st)return; /* les compositions jouent pendant que le morceau s'analyse */
   const st=S.st,T=ac.currentTime,beat=60/(92+Math.min(34,st.cam/45))/2,root=55*Math.pow(2,(st.seed%5)/12),P=[0,1,3,5,7,8,10,12],bass=[0,0,1,-2];
   if(mt<T-.3||mt>T+1)mt=T+.05;
   while(mt<T+.14){
@@ -1067,6 +1067,15 @@ function music(S){
     mt+=beat;mi++;
   }
 }
+
+/* La musique ne dépend pas de la course : elle dure tant que le jeu est à l'écran, menus compris.
+   Le minuteur prend le relais quand plus aucune image n'est dessinée (écran de fin, préparation d'une partie). */
+let amb=0;
+function ambiance(){
+  if(CT.view!=='game'||document.getElementById('app').dataset.g!=='cohue'){clearInterval(amb);amb=0;songStop(.4);return}
+  if(document.hidden)return;if(!MUS.pre)music(CT.S);
+}
+const ambOn=()=>{if(!amb)amb=setInterval(ambiance,100)};
 
 /* ---------- dessin d'une image ---------- */
 const FONT='Outfit,system-ui,sans-serif';let DPR=2;
@@ -1213,17 +1222,18 @@ function release(S){if(!hold)return;hold=false;const st=S&&S.st;if(st&&st.rec&&s
 function setPause(S,p){
   if(paused===p)return;
   release(S);paused=p;dirty=true;cd=0;
-  if(p){ptr=null;songStop(.15);CT.save()}
+  if(p){ptr=null;CT.save()}
   else{if(MUS.pre)MUS.hear(null);audio();if(pref.ls)fsEnter();last=performance.now();acc=0;S.st.wait=0;if(S.st.mode==='play'){cd=CD;cdn=0}}
   CT.tools();
 }
 function frame(now){
-  raf=0;const S=CT.S;if(!alive(S)){cur=null;songStop(.4);return}
+  raf=0;const S=CT.S;if(!alive(S)){cur=null;return}
   raf=requestAnimationFrame(frame);
   const dt=Math.min(.06,Math.max(0,(now-last)/1000)),st=S.st;last=now;
   if(!paused&&(sheetOpen()||document.hidden))setPause(S,true);
   if(paused){
     if(MUS.pre){if(!sheetOpen())MUS.hear(null);else if(song.st<0&&!MUS.own(MUS.pre)){MUS.hear(null);again(jukebox)}else if(ac&&ac.state==='running'&&songGo())MUS.run()} /* écoute depuis l'écran Musique */
+    else music(S);
     if(dirty){dirty=false;draw(S,1)}return;
   }
   if(++seen>40){slow=slow?slow*.98+dt*.02:dt;if(seen>140&&slow>.0222&&qual>.5){qual*=.78;seen=0;slow=0;spec.fit(S)}}
@@ -1270,7 +1280,7 @@ function jukebox(){
   const off=pref.mo||[],D=MUS.DESC,g=song.g,N=['do','do dièse','ré','mi bémol','mi','fa','fa dièse','sol','la bémol','la','si bémol','si'];
   const row=k=>{const p=MUS.pre===k,o=off.includes(k);return `<div${o?' class="off"':''}><button data-act="g" data-x="ec-${k}" aria-pressed="${p}" aria-label="${p?'Arrêter':'Écouter'} ${D[k][0]}">${CT.ic(p?'coh-pause':'u-play')}</button><span><b>${D[k][0]}</b><small>${D[k][1]}</small></span><button class="coh-k" data-act="g" data-x="mo-${k}" aria-pressed="${!o}" aria-label="${D[k][0]} : ${o?'écartée':'gardée'}">${o?'Écartée':'Gardée'}</button></div>`};
   const list=(t,f)=>`<p class="lab">${t}</p><div class="coh-m">${Object.keys(D).filter(f).map(row).join('')}</div>`;
-  CT.sheet(`<h3>Musique</h3><p>${song.st<0?'Le fichier du morceau est introuvable ou illisible : seules les compositions sont jouées.':'Pendant la course, les musiques s’enchaînent au hasard. Écoutez-les, écartez celles qui ne vous plaisent pas.'}</p>
+  CT.sheet(`<h3>Musique</h3><p>${song.st<0?'Le fichier du morceau est introuvable ou illisible : seules les compositions sont jouées.':'Les musiques s’enchaînent au hasard, dans les menus comme en course. Écoutez-les, écartez celles qui ne vous plaisent pas.'}</p>
     <button class="btn sec" data-act="g" data-x="mus-on">${pref.mus?'Couper la musique':'Activer la musique'}</button>
     ${song.st<0?'':list('Autour du morceau',k=>!MUS.own(k)&&(!g||!g.raw||k==='origine'))}
     ${list('Compositions',MUS.own)}
@@ -1376,7 +1386,9 @@ const spec={
     ct.board.addEventListener('touchstart',e=>{if(inGame()&&!sheetOpen()&&e.cancelable)e.preventDefault()},{passive:false});
     ct.board.addEventListener('touchend',()=>{if(inGame())audio()});
     document.addEventListener('keyup',e=>{if(e.key===' '||e.key==='ArrowUp')release(CT.S)});
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;if(MUS.pre){MUS.hear(null);if(sheetOpen()&&inGame())again(jukebox)}if(alive(CT.S)&&!paused)setPause(CT.S,true)});
+    /* l'iPhone n'autorise le son qu'au moment d'un appui : la vignette et les boutons de la fiche en font partie */
+    for(const n of['click','touchend'])document.addEventListener(n,e=>{const b=e.target.closest&&e.target.closest('[data-g=cohue]');if(b)songLoad();if(b||inGame())audio()},true);
+    document.addEventListener('visibilitychange',()=>{if(ac&&!document.hidden&&inGame())ac.resume().catch(()=>{});if(!document.hidden)return;if(ac&&ac.state==='running')ac.suspend().catch(()=>{});if(MUS.pre){MUS.hear(null);if(sheetOpen()&&inGame())again(jukebox)}if(alive(CT.S)&&!paused)setPause(CT.S,true)});
   },
   gen:()=>({seed:1+(Math.random()*2147480000|0)}), /* « Rejouer » reprend le même parcours */
   init(p,d,o){const m=o&&o.mode||'jour',t=best1(d,o);const fx=m==='inconnu'&&o.inc==='fixe';return{st:fresh(d,m,t,m==='inconnu'?0:p&&p.seed,m==='duel'&&o.par==='jour',fx)}}, /* vers l'inconnu, même « Rejouer » change de parcours */
@@ -1398,9 +1410,9 @@ const spec={
   },
   resumed(S){
     if(modeOf(S)==='inconnu'&&S.st.ph!==3&&!S.done)S.st=spec.init({},S.diff,S.opt).st; /* course commencée avec d'autres sauts : son parcours n'existe plus */
-    if(cur!==S.st){resetFx();cur=S.st;songStop(.2,true);acc=0;WL=null;camY=S.st.me.gy;hold=false;best=bestOf(S)}
+    if(cur!==S.st){resetFx();cur=S.st;acc=0;WL=null;camY=S.st.me.gy;hold=false;best=bestOf(S)}
     paused=true;cd=0;ptr=null;dirty=true;
-    songLoad();layout();CT.tools();subtitle(S,true);kick();
+    songLoad();ambOn();layout();CT.tools();subtitle(S,true);kick();
   },
   tools:S=>`<div class="trow t5${paused?'':' run'}">${CT.gb('son',pref.son?'coh-son':'coh-muet',pref.son?'Son':'Muet',pref.son)}${CT.gb('mus','coh-mus','Musique',pref.mus)}${CT.gb('tenue','coh-tenue','Vestiaire')}${CT.gb('ls',pref.ls?'coh-port':'coh-land',pref.ls?'Portrait':'Paysage')}${paused?CT.gb('play','u-play',S.st.wait?'Partir':'Reprendre'):CT.gb('pause','coh-pause','Pause')}</div>`,
   down(S,e){
@@ -1418,7 +1430,7 @@ const spec={
     else if(x==='mus'){setPause(S,true);jukebox()}
     else if(x==='mus-on'){pref.mus=pref.mus?0:1;savePref();if(!pref.mus)MUS.hear(null);audio();CT.tools();dirty=true;again(jukebox)}
     else if(/^ec-/.test(x)){const k=x.slice(3);if(!pref.mus){pref.mus=1;savePref();CT.tools()}audio();MUS.hear(MUS.pre===k?null:k);again(jukebox)}
-    else if(/^mo-/.test(x)){const k=x.slice(3),o=pref.mo||[];pref.mo=o.includes(k)?o.filter(z=>z!==k):[...o,k];savePref();again(jukebox)}
+    else if(/^mo-/.test(x)){const k=x.slice(3),o=pref.mo||[];pref.mo=o.includes(k)?o.filter(z=>z!==k):[...o,k];savePref();if(!MUS.pre&&pref.mo.includes(k)&&MUS.name===MUS.DESC[k][0])songStop(.2,true);again(jukebox)}
     else if(x==='ls'){
       setPause(S,true);pref.ls=pref.ls?0:1;savePref();if(pref.ls)fsEnter();else fsLeave();layout();CT.tools();dirty=true;
     }

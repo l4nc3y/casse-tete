@@ -632,27 +632,30 @@ const PISTES={
 };
 /* dosage : [fond, rythme, arpège, chant, roulement, ouverture du filtre en hertz, temps de passage] */
 const MIX={
-  accueil:[.7,0,.75,0,0,2600,.5],course:[1,.95,.6,0,0,16000,.25],plein:[1,1,.55,.95,0,16000,.4],
-  approche:[.9,.35,.9,0,.45,900,.7],gorge:[1,1,.85,0,.95,16000,.08],pause:[.6,0,.25,0,0,520,.15],choc:[.5,0,0,0,0,240,.12]
+  accueil:[.9,.4,.85,0,0,6500,.5],course:[1,.95,.6,0,0,16000,.25],plein:[1,1,.55,.95,0,16000,.4],
+  approche:[.9,.35,.9,0,.45,900,.7],gorge:[1,1,.85,0,.95,16000,.08],pause:[.8,.25,.6,0,0,2200,.25],choc:[.7,0,.2,0,0,700,.1]
 };
 const NOMS=Object.keys(PISTES);
-const music={buf:null,wait:false,src:null,g:[],out:null,f:null,key:'',vol:-1,
+const music={buf:null,wait:false,src:null,t0:0,g:[],out:null,f:null,key:'',vol:-1,
+  /* fond et arpège d'abord : la musique commence dès qu'ils sont prêts, les autres pistes la rejoignent en mesure */
   load(){if(this.buf||this.wait||!pref.mus||!(window.OfflineAudioContext||window.webkitOfflineAudioContext))return;this.wait=true;const B=[];
-    NOMS.reduce((p,k)=>p.then(()=>PISTES[k]()).then(b=>{B.push(b);return new Promise(r=>setTimeout(r,30))}),Promise.resolve()).then(()=>{this.buf=B},()=>{this.buf=null}).then(()=>{if(this.buf)this.wait=false})},
+    [0,2,1,3,4].reduce((p,i)=>p.then(()=>PISTES[NOMS[i]]()).then(b=>{B[i]=b;if(B[0]&&B[2])this.buf=B;return new Promise(r=>setTimeout(r,20))}),Promise.resolve()).catch(e=>console.error(e))},
   /* toutes les pistes partent ensemble, sur le premier temps */
   play(){
     if(!this.buf||!ac||ac.state!=='running'||!pref.mus)return;this.stop(.05);
     if(!this.out){this.out=ac.createGain();this.out.gain.value=0;this.f=ac.createBiquadFilter();this.f.type='lowpass';this.f.frequency.value=2600;const c=ac.createDynamicsCompressor();c.threshold.value=-14;c.ratio.value=3.5;c.attack.value=.006;c.release.value=.18;this.f.connect(c);c.connect(this.out);this.out.connect(ac.destination);this.vol=-1}
-    const T=ac.currentTime+.06;this.g=[];this.key='';this.src=this.buf.map(b=>{const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=0;s.buffer=b;s.loop=true;s.connect(g);g.connect(this.f);s.start(T);this.g.push(g);return s});
+    this.t0=ac.currentTime+.06;this.g=[];this.key='';this.src=[];this.join();
   },
-  stop(t){if(!this.src)return;const T=ac.currentTime;this.src.forEach((s,i)=>{const g=this.g[i].gain;g.cancelScheduledValues(T);g.setTargetAtTime(0,T,(t||.1)/3);try{s.stop(T+(t||.1)*2)}catch(e){}});this.src=null;this.key=''},
+  join(){for(let i=0;i<NOMS.length;i++){const b=this.buf[i];if(!b||this.src[i])continue;
+    const T=Math.max(this.t0,ac.currentTime+.05),s=ac.createBufferSource(),g=ac.createGain();g.gain.value=0;s.buffer=b;s.loop=true;s.connect(g);g.connect(this.f);s.start(T,(T-this.t0)%b.duration);this.g[i]=g;this.src[i]=s;this.key=''}},
+  stop(t){if(!this.src)return;const T=ac.currentTime;this.src.forEach((s,i)=>{const g=this.g[i].gain;g.cancelScheduledValues(T);g.setTargetAtTime(0,T,(t||.1)/3);try{s.stop(T+(t||.1)*2)}catch(e){}});this.src=null;this.nb=0;this.key=''},
   mood(){
-    if(phase==='crash')return'choc';if(phase==='pause'||phase==='count')return'pause';if(phase!=='play')return'accueil';
+    if(phase==='crash')return'choc';if(phase==='pause')return'pause';if(phase==='count')return'course';if(phase!=='play')return'accueil';
     const K=G.w&&canNear(G);if(K)return G.d<K.Z0-G.v*.25?'approche':'gorge';return G.n||G.t>14?'plein':'course';
   },
   tick(){
     if(!pref.mus){if(this.src)this.stop(.2);return}if(!this.buf){this.load();return}if(!ac||ac.state!=='running')return;
-    if(!this.src){this.play();if(!this.src)return}
+    if(!this.src){this.play();if(!this.src)return}else if(this.nb!==NOMS.length)this.join();this.nb=this.src.filter(Boolean).length;
     if(this.vol!==pref.mus){this.vol=pref.mus;this.out.gain.setTargetAtTime(pref.mus*pref.mus*.72,ac.currentTime,.05)}
     const k=this.mood();if(k===this.key)return;this.key=k;const M=MIX[k],T=ac.currentTime;
     this.g.forEach((g,i)=>g.gain.setTargetAtTime(M[i],T,M[6]));this.f.frequency.setTargetAtTime(M[5],T,M[6]);
@@ -724,7 +727,7 @@ function setPhase(p){phase=p;wake(p==='play'||p==='count')}
 /* l'écran ne doit pas s'éteindre pendant une course sans appui (inclinaison) */
 let lock=null,want=false;
 function wake(on){want=on;if(!navigator.wakeLock)return;if(on&&(!lock||lock.released))navigator.wakeLock.request('screen').then(l=>{lock=l;if(!want){l.release().catch(()=>{});lock=null}}).catch(()=>{});else if(!on&&lock){lock.release().catch(()=>{});lock=null}}
-function start(){G=run(pref.w);Object.assign(fx,{bits:[],pal:0,palT:1,shake:0,cam:0,roll:0});acc=0;steer.clear();setPhase('play');music.play();cont=false;show('');tierLabel();lastS=-1;hudUp();if(!pref.seen){pref.seen=1;savePref();toast('C’est parti',{cotes:'Touchez à gauche ou à droite',glisser:'Glissez pour diriger',incliner:'Penchez le téléphone'}[pref.ctl])}}
+function start(){G=run(pref.w);Object.assign(fx,{bits:[],pal:0,palT:1,shake:0,cam:0,roll:0});acc=0;steer.clear();setPhase('play');cont=false;show('');tierLabel();lastS=-1;hudUp();if(!pref.seen){pref.seen=1;savePref();toast('C’est parti',{cotes:'Touchez à gauche ou à droite',glisser:'Glissez pour diriger',incliner:'Penchez le téléphone'}[pref.ctl])}}
 function countdown(){steer.clear();setPhase('count');cnt=3;wait=.55;show('');tierLabel();lastS=-1;hudUp();toast('3');sound('count')}
 function pause(){if(phase!=='play'&&phase!=='count')return;steer.clear();setPhase('pause');show('pause')}
 function title(){G=run(pref.w);Object.assign(fx,{bits:[],pal:0,palT:1,shake:0});setPhase('title');show('title')}
@@ -963,6 +966,8 @@ const spec={
 @media(prefers-reduced-motion:reduce){.cub-toast.on{animation-name:cubr}@keyframes cubr{0%,80%{opacity:1}100%{opacity:0}}}`);
     document.addEventListener('keyup',e=>{const k=KEYS[e.key];if(k)steer[k]=false});
     document.addEventListener('visibilitychange',()=>{if(document.hidden){if(alive())pause();if(ac&&ac.state==='running')ac.suspend().catch(()=>{})}else if(ac&&alive())ac.resume().catch(()=>{})}); /* pas de musique page cachée */
+    /* l'iPhone n'autorise le son qu'au moment d'un appui : celui qui ouvre le jeu compte, la musique part donc dès l'accueil */
+    for(const n of['click','touchend'])document.addEventListener(n,e=>{if(alive()||e.target.closest&&e.target.closest('[data-act=open][data-g=cube]')){audio();music.load()}},true);
     window.addEventListener('blur',()=>{if(alive())pause()});
   },
   gen:()=>({}),
