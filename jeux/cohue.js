@@ -46,7 +46,7 @@ const PICS=new Set([2,7,13,14]); /* obstacles de PAT qui en contiennent */
    segs : sols et blocs, de a à b, dessus à la hauteur y (un trou est une absence de sol) ; led : passerelles, traversables par-dessous
    haz : pieux et crochets ; drum : bouches de vapeur ; stars : braises ; tips : sauts conseillés [x, durée d'appui], suivis par la foule avec plus ou moins d'adresse */
 const J0=13.5,J2=12.6,G=52,GH=30,HOLD=.28,RW=.3,RH=.92; /* sauts, gravité, gravité pendant l'appui, demi-largeur et hauteur d'un coureur */
-const PIT=-99,PV=4; /* PV : version des parcours. Une course commencée avant, sans st.pv, garde le sien ; un fantôme d'avant n'a plus d'appuis à rejouer */
+const PIT=-99,PV=5; /* PV : version des parcours. Une course commencée avant, sans st.pv, garde le sien ; un fantôme d'avant n'a plus d'appuis à rejouer */
 function mkWorld(seed,L,sp,pv){
   const r=rng(seed*7+13),W={seed,L,r,X:-14,y:0,segs:[],led:[],haz:[],drum:[],stars:[],tips:[],ns:0,last:-1,fav:[],sp:sp!==false,pv:pv||0};
   ground(W,30);
@@ -95,7 +95,7 @@ function plateau(W){
   tip(W,W.X-v*.07,c||dy>.3?HOLD:0);if(c===2)tip(W,W.X+v*.45,HOLD);
   W.X+=w;W.y+=dy;
   /* plateau court après un vide qui ne demandait qu'un saut simple : un double saut lancé par prudence le survole */
-  const a=W.X,cut=c<2&&W.X>60&&r()<.34+.24*D;
+  const a=W.X,cut=c<2&&W.X>60&&r()<.34+.24*D&&!(W.pv&&W.bref);W.bref=cut; /* jamais deux plateaux courts de suite */
   if(cut)ground(W,Math.max(.48*v,(air2(dy,.36)-.16)*v-w));
   else ground(W,v*(lerp(1.5,.82,D)+r()*lerp(.5,.42,D)));
   if(r()<.45){const n=3+(r()*2|0);for(let i=0;i<n;i++)star(W,a+v*.12+(i+.5)*(W.X-a-v*.12)/(n+.5),W.y+.6)}
@@ -104,23 +104,23 @@ function plateau(W){
   }
 }
 /* ---------- plateaux courts ----------
-   Deux à quatre pierres de suite : on se pose, on repart aussitôt. PC : temps passé sur une pierre si l'on ne saute pas, en secondes, au début puis
+   Un seul à la fois, semé au hasard entre les autres obstacles : on se pose, on repart aussitôt vers un sol normal. PC : temps passé dessus si l'on ne saute pas, en secondes, au début puis
    loin dans la course. S'y ajoute la tolérance commune à tous les sauts : un appui un peu avant de toucher le sol (touche), ou jusqu'à 0,08 s après le bord.
-   Chaque pierre est posée là où retombe un vrai saut (vol) parti de la précédente : bref (0), tenu (1) ou double (2). */
-const PC={facile:[.3,.25],moyen:[.26,.215],difficile:[.23,.19],expert:[.21,.175]};
+   Il est posé là où retombe un vrai saut (vol) parti du bord précédent, et la suite de même : bref (0), tenu (1) ou double (2). */
+const PC={facile:[.38,.31],moyen:[.33,.27],difficile:[.29,.24],expert:[.26,.215]};
 const vol=(P,h,t2,dy)=>{let y=0,q=P.J0,k=h,t=0,two=t2>0;while(t<3){if(two&&t>=t2){two=false;q=P.J2;k=HOLD}const up=k>0&&q>0;if(up)k-=DT;else k=0;q=Math.max(-24,q-(up?P.GH:P.G)*DT);y+=q*DT;t+=DT;if(q<=0&&y<=dy)break}return t};
 const TAP=.07,DEUX=.45; /* appui bref ; délai du second saut */
-function pierres(W,v,D,deux){
-  const r=W.r,P=W.L.X?PI:PH,d=Object.keys(LV).find(k=>LV[k]===W.L||INC[k]===W.L)||'moyen',n=2+(r()<.6?1:0)+(D>.5&&r()<.45?1:0);
+function court(W,v,D,deux){
+  const r=W.r,P=W.L.X?PI:PH,d=Object.keys(LV).find(k=>LV[k]===W.L||INC[k]===W.L)||'moyen',n=1;
   let x=W.X-v*.07,a=0; /* x : départ du prochain saut */
   for(let i=0;i<=n;i++){
-    const fin=i===n,k=fin?(r()<.5?1:0):deux&&(i===0||r()<.55)?2:r()<.5?1:0;
+    const fin=i===n,k=fin?(D>.15&&r()<.3?2:r()<.5?1:0):deux?2:r()<.5?1:0;
     let dy=r()<.5?0:r()<.5?1:-1;if(W.y+dy>4||!k&&dy>0)dy=-1;if(W.y+dy<-2)dy=0;
     const h=k?HOLD:TAP,T=vol(P,h,k===2?DEUX:0,dy),c=x+T*v;
     W.tips.push([x,h,1]);if(k===2)W.tips.push([x+DEUX*v,HOLD,2]);
     /* braises le long du bon saut : elles disent s'il est simple ou double */
     if(k===2)for(let q=0;q<4;q++)star(W,x+v*T*(.2+q*.2),W.y+2.5+(q%3?1:0));
-    /* vers l'inconnu, la pierre n'est pas en vue au moment du départ : elle est un peu plus longue */
+    /* vers l'inconnu, le plateau n'est pas en vue au moment du départ : il est un peu plus long */
     const l=fin?0:Math.max(.9,lerp(...PC[d],D)*(k===2?1.15:1)*(W.L.X?k?1.15:1.05:1)*v-2*RW);
     W.X=Math.max(W.X+.12*v,fin?c-v*.25:c-l/2);W.y+=dy;ground(W,fin?v*.6:l);if(!fin&&k!==2&&r()<.6)star(W,c,W.y+.6);
     x=Math.min(c+v*.04,W.X-v*.03);
@@ -130,11 +130,11 @@ function pierres(W,v,D,deux){
 function extend(W,x){
   while(W.X<x){
     if(W.L.X){
-      if(W.pv&&W.X>90&&W.last!==9&&W.r()<.2+.08*Math.min(1,W.X/1200)){W.last=9;pierres(W,vAt(W.L,W.X),Math.min(1,W.X/1200),W.r()<.5)}else plateau(W);
+      if(W.pv&&W.X>90&&!W.bref&&W.r()<.24+.08*Math.min(1,W.X/1200)){W.bref=true;court(W,vAt(W.L,W.X),Math.min(1,W.X/1200),W.r()<.5)}else plateau(W);
       continue;
     }
     const r=W.r,v=vAt(W.L,W.X),D=1-Math.exp(-W.X/700),ok=[];
-    if(W.pv&&W.X>70&&W.last!==99&&r()<.17+.07*D){W.last=99;ground(W,v*(.8-.3*D+r()*.3));pierres(W,v,D,D>.15&&r()<.5);continue}
+    if(W.pv&&W.X>70&&W.last!==99&&r()<.24+.08*D){W.last=99;ground(W,v*(.8-.3*D+r()*.3));court(W,v,D,D>.15&&r()<.45);continue}
     PAT.forEach((p,i)=>{if((W.sp||!PICS.has(i))&&p[0]<=D&&i!==W.last&&!(i===3&&W.y>3))for(let n=W.fav.includes(i)?3:p[0]>D-.25?2:1;n--;)ok.push(i)});
     let i=ok[r()*ok.length|0];if(W.y>5)i=4;
     const p=PAT[W.last=i],rest=v*(.62-.34*D+r()*(.5-.22*D)+p[1]);
@@ -232,7 +232,7 @@ const gau=r=>rnd(r)+rnd(r)+rnd(r)-1.5; /* écart type 0,5 */
 function aim(W,r,v){const t=W.tips[r.k-W.t0];if(!t)return;const q=r.q*(t[2]?.5:1);r.ax=t[0]+gau(r)*2*q*v;r.ah=t[1]?clamp(t[1]+gau(r)*q*1.5,.03,HOLD):0;r.no=rnd(r)<r.e*(t[2]?.4:1)*(1+r.x/900)?1:0;r.gr=t[2]===1?1:0}
 function rival(st,W,r,v){
   while(r.k-W.t0<W.tips.length&&r.ax===null)aim(W,r,v);
-  if(r.ax!==null&&r.x>=r.ax&&r.bu<=0&&!(r.gr&&!r.on&&r.fl>.08&&r.x<r.ax+v*.3)){ /* gr : attendre d'avoir touché la pierre */
+  if(r.ax!==null&&r.x>=r.ax&&r.bu<=0&&!(r.gr&&!r.on&&r.fl>.08&&r.x<r.ax+v*.3)){ /* gr : attendre d'avoir touché le plateau */
     if(!r.no){press(r);r.hd=r.ah}r.k++;r.ax=null;aim(W,r,v)}
   /* bloqué contre un mur : saute dès qu'il réagit, et encore en l'air s'il le faut */
   if(r.hit){r.wt+=DT;if(r.on&&r.wt>.12+r.q||!r.on&&r.j&&r.vy<1){press(r);r.hd=HOLD;r.wt=0}}else r.wt=0;
@@ -1354,7 +1354,7 @@ const spec={
     <p>Les autres coureurs sont joués par l’appareil : le jeu marche sans réseau. Au Monde du jour, ils font la même course toute la journée. La silhouette pâle est votre meilleure course du jour. Finir premier du monde du jour donne le feu sacré.</p>
     <p>Au Duel, vous courez seul avec votre fantôme, sur un parcours qui ne change jamais ou sur celui du jour. Il court juste devant vous. Le fanion « Fantôme » marque la distance à dépasser.</p>
     <p>Vers l’inconnu, la vue est plus rapprochée, les sauts portent un peu plus loin et les plateaux sont plus espacés. Plus l’allure monte, moins vous avez de temps pour voir venir la suite. Un vide court se passe d’un saut simple, un gouffre demande le double saut, et un double saut de trop peut vous faire dépasser le plateau suivant. L’allure monte régulièrement et atteint son maximum à 1 200 m. Sur un parcours toujours nouveau, le fantôme court jusqu’à la distance de votre meilleure course ; sur le parcours fixe, il refait votre course appui par appui. Il court juste derrière vous, pour ne rien dévoiler.</p>
-    <p>Par endroits, dans tous les modes, des plateaux très courts se suivent : posez-vous et repartez aussitôt, d’un saut bref, tenu ou double. Un appui juste avant de toucher le sol compte. Des braises en hauteur, au-dessus du vide, annoncent un double saut.</p>
+    <p>Dans tous les modes, des plateaux courts apparaissent au hasard, un seul à la fois : posez-vous et repartez aussitôt, d’un saut bref, tenu ou double. Un appui juste avant de toucher le sol compte. Des braises en hauteur, au-dessus du vide, annoncent un double saut.</p>
     <p>La musique change en cours de route : versions du morceau et compositions s’enchaînent au hasard. Le bouton Musique permet de les écouter et d’en écarter.</p>
     <p>Au clavier : espace ou flèche haut pour sauter, P pour la pause.</p>
     <p>Le bouton Paysage passe en plein écran, téléphone couché. Sur iPhone, l’image pivote d’elle-même : tournez le téléphone vers la gauche. Pour ne plus voir les barres de Safari, ajoutez le site à l’écran d’accueil.</p>
@@ -1447,7 +1447,7 @@ const spec={
     dirty=true;
   },
   resumed(S){
-    if(modeOf(S)==='inconnu'&&S.st.ph!==3&&!S.done)S.st=spec.init({},S.diff,S.opt).st; /* course commencée avec d'autres sauts : son parcours n'existe plus */
+    if((modeOf(S)==='inconnu'&&S.st.ph!==3||S.st.pv&&S.st.pv<PV)&&!S.done)S.st=spec.init(S.p||{},S.diff,S.opt).st; /* course commencée avec d'autres sauts : son parcours n'existe plus */
     if(cur!==S.st){resetFx();cur=S.st;acc=0;WL=null;camY=S.st.me.gy;hold=false;best=bestOf(S)}
     paused=true;cd=0;ptr=null;dirty=true;
     songLoad();ambOn();layout();CT.tools();subtitle(S,true);kick();
