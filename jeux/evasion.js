@@ -125,6 +125,8 @@ taking(GOALS,NAMES);
 const GOAL=Object.fromEntries(GOALS.map(q=>[q.k,q]));
 const val=(x,S)=>typeof x==='function'?x(S):x;
 const ready=(q,S)=>!S.st.f[q.k]&&(q.lv||0)<=S.p.L&&(!q.if||!!q.if(S.st.f,S));
+/* avancement : part des étapes franchies parmi celles que compte le lieu à ce niveau ; 100 % seulement dehors */
+const pct=S=>{if(S.st.f.sortie)return 100;const l=SC(S).goals.filter(q=>(q.lv||0)<=S.p.L);return Math.min(99,Math.round(100*l.filter(q=>S.st.f[q.k]).length/l.length))};
 /* étape à conseiller : d'abord l'énigme ouverte, puis la pièce où l'on se trouve */
 const next=S=>{const l=SC(S).goals.filter(q=>ready(q,S));return l.find(q=>q.k===S.v.z)||l.find(q=>!q.r||q.r===S.v.r)||l[0]||null};
 /* franchit une étape : seul endroit où la partie avance */
@@ -592,7 +594,13 @@ const GR={wH:['#33726e','#12302f'],wB:['#6b3042','#2a1019'],wK:['#b98755','#5a3a
 const grads=t=>Object.entries(t).map(([k,[a,b]])=>`<linearGradient id="esc-${k}" x1="0" y1="0" x2="${k==='laiton'||k==='steel'?.4:0}" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`).join('');
 const DEFS=grads(GR)
   +'<linearGradient id="esc-glowV" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe6a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffe6a8" stop-opacity=".05"/></linearGradient><radialGradient id="esc-glow"><stop stop-color="#ffe2a0" stop-opacity=".6"/><stop offset="1" stop-color="#ffcf70" stop-opacity="0"/></radialGradient><radialGradient id="esc-vig" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></radialGradient><linearGradient id="esc-ailG" x1="1" y1="0" x2="0" y2="0"><stop stop-color="#07060a" stop-opacity="0"/><stop offset=".09" stop-color="#07060a" stop-opacity=".4"/><stop offset=".3" stop-color="#07060a" stop-opacity=".64"/></linearGradient><linearGradient id="esc-ailD" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#07060a" stop-opacity="0"/><stop offset=".09" stop-color="#07060a" stop-opacity=".4"/><stop offset=".3" stop-color="#07060a" stop-opacity=".64"/></linearGradient><clipPath id="esc-cadre"><rect x="-720" y="0" width="1800" height="420"/></clipPath><clipPath id="esc-hublot"><circle cx="180" cy="64" r="35"/></clipPath>';
-const CSS=`#app.gm-evasion{color-scheme:dark;--sl:0%;--sc1:#2a1d14;--sc2:#0c0908;--sx:radial-gradient(80% 40% at 50% 10%,rgba(255,190,100,.16),transparent)}
+const bar0={S:null,n:0}; /* dernier avancement affiché : la barre glisse depuis lui */
+const CSS=`.esc-av{position:absolute;left:0;right:0;top:0;height:4px;pointer-events:none;background:rgba(0,0,0,.42);z-index:1;overflow:hidden}
+.esc-av::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#c07f22,#ffd36b);transform-origin:0 50%;transform:scaleX(var(--b));animation:esc-av .7s ease-out}
+@keyframes esc-av{from{transform:scaleX(var(--a))}}
+@media(prefers-reduced-motion:reduce){.esc-av::before{animation:none}}
+.gm-evasion .gs{font-weight:600;color:#f3e6cc}
+#app.gm-evasion{color-scheme:dark;--sl:0%;--sc1:#2a1d14;--sc2:#0c0908;--sx:radial-gradient(80% 40% at 50% 10%,rgba(255,190,100,.16),transparent)}
 .gm-evasion .stage{padding:4px 8px}
 .gm-evasion .tools{gap:7px;padding-block:6px 10px}
 .esc{border-radius:18px;overflow:hidden;box-shadow:0 0 0 2px #7a4f12,0 0 0 5px #2a1a0c,0 18px 34px -10px rgba(0,0,0,.8)}
@@ -829,6 +837,7 @@ const spec={
   modes:MODES,recKey:(d,o)=>`evasion-${d}${o&&o.mode&&o.mode!=='manoir'?'.'+o.mode:''}`,
   rule:'Choisissez un lieu, fouillez ses pièces, résolvez ses énigmes et trouvez la sortie.',
   rules:`<ul><li>Chaque lieu a son histoire, ses pièces à débloquer et ses propres énigmes. Au Manoir, la grande porte du hall attend ses rouages, cachés dans la maison.</li><li>Touchez ce que vous voyez pour l’examiner. Une porte ouverte mène à la pièce voisine.</li><li>Les objets trouvés sont rangés à droite de l’image, ou dessous en portrait. Pour en utiliser un, touchez-le, puis touchez l’endroit où il sert. Deux objets peuvent aussi aller ensemble.</li><li>Codes, heures et combinaisons changent à chaque partie : une réponse déjà connue ne servira pas deux fois.</li></ul>
+    <p>Le pourcentage affiché en haut, et la fine barre dorée, disent où vous en êtes de l’évasion.</p>
     <p>Le Plan montre les étages et permet d’aller d’un coup dans une pièce ouverte. Le Carnet garde les indices que vous avez lus. L’Indice commence par une piste vague, puis se précise ; il peut aussi faire l’étape à votre place.</p>
     <p>Le jeu s’affiche en paysage, plein écran : tournez le téléphone vers la gauche. Le bouton Portrait revient à l’image debout.</p>
     <p>Au Manoir, le niveau change le nombre de pièces : quatre en Facile, sept en Expert. Dans les autres lieux, les cinq pièces sont toujours là, et le niveau rend les énigmes plus longues et les indices moins directs.</p>`,
@@ -875,7 +884,9 @@ const spec={
     h+='</svg>';
     if(pp){const [t,b]=pp(S);h+=`<div class="esc-pap" data-h="x"><div><h4>${t}</h4>${b}</div></div>`}
     CT.board.innerHTML=h;if(LS)wings();root.classList.toggle('esc-lit',!!(LS&&pp));
-    CT.sub(LS?c.room[v.r]:`${CT.LL(spec,S.diff)} · ${c.room[v.r]}`);
+    const n=pct(S),old=bar0.S===S?bar0.n:n;bar0.S=S;bar0.n=n;
+    CT.board.insertAdjacentHTML('beforeend',`<i class="esc-av" role="progressbar" aria-label="Avancement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${n}" style="--a:${old/100};--b:${n/100}"></i>`);
+    CT.sub(LS?`${n} % · ${c.room[v.r]}`:`${n} % · ${c.room[v.r]} · ${CT.LL(spec,S.diff)}`);
   },
   tools(S,{hint}){
     if(S.p.sc&&!SCN[S.p.sc])return'<p class="esc-msg">Ouverture du lieu…</p>';

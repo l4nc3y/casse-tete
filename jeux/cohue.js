@@ -46,9 +46,9 @@ const PICS=new Set([2,7,13,14]); /* obstacles de PAT qui en contiennent */
    segs : sols et blocs, de a à b, dessus à la hauteur y (un trou est une absence de sol) ; led : passerelles, traversables par-dessous
    haz : pieux et crochets ; drum : bouches de vapeur ; stars : braises ; tips : sauts conseillés [x, durée d'appui], suivis par la foule avec plus ou moins d'adresse */
 const J0=13.5,J2=12.6,G=52,GH=30,HOLD=.28,RW=.3,RH=.92; /* sauts, gravité, gravité pendant l'appui, demi-largeur et hauteur d'un coureur */
-const PIT=-99;
-function mkWorld(seed,L,sp){
-  const r=rng(seed*7+13),W={seed,L,r,X:-14,y:0,segs:[],led:[],haz:[],drum:[],stars:[],tips:[],ns:0,last:-1,fav:[],sp:sp!==false};
+const PIT=-99,PV=4; /* PV : version des parcours. Une course commencée avant, sans st.pv, garde le sien ; un fantôme d'avant n'a plus d'appuis à rejouer */
+function mkWorld(seed,L,sp,pv){
+  const r=rng(seed*7+13),W={seed,L,r,X:-14,y:0,segs:[],led:[],haz:[],drum:[],stars:[],tips:[],ns:0,last:-1,fav:[],sp:sp!==false,pv:pv||0};
   ground(W,30);
   for(let i=0;i<3;i++)W.fav.push(r()*PAT.length|0); /* chaque monde a ses obstacles favoris */
   return W;
@@ -103,11 +103,38 @@ function plateau(W){
     ground(W,v*.3);if(W.sp&&r()<.5){const q=1+r()*v*.08;tip(W,W.X-v*.13);bram(W,W.X,q);ground(W,q)}else{tip(W,W.X-RW-v*.2);crate(W,1+r()*.5,1)}ground(W,v*(.75+r()*.3));
   }
 }
+/* ---------- plateaux courts ----------
+   Deux à quatre pierres de suite : on se pose, on repart aussitôt. PC : temps passé sur une pierre si l'on ne saute pas, en secondes, au début puis
+   loin dans la course. S'y ajoute la tolérance commune à tous les sauts : un appui un peu avant de toucher le sol (touche), ou jusqu'à 0,08 s après le bord.
+   Chaque pierre est posée là où retombe un vrai saut (vol) parti de la précédente : bref (0), tenu (1) ou double (2). */
+const PC={facile:[.3,.25],moyen:[.26,.215],difficile:[.23,.19],expert:[.21,.175]};
+const vol=(P,h,t2,dy)=>{let y=0,q=P.J0,k=h,t=0,two=t2>0;while(t<3){if(two&&t>=t2){two=false;q=P.J2;k=HOLD}const up=k>0&&q>0;if(up)k-=DT;else k=0;q=Math.max(-24,q-(up?P.GH:P.G)*DT);y+=q*DT;t+=DT;if(q<=0&&y<=dy)break}return t};
+const TAP=.07,DEUX=.45; /* appui bref ; délai du second saut */
+function pierres(W,v,D,deux){
+  const r=W.r,P=W.L.X?PI:PH,d=Object.keys(LV).find(k=>LV[k]===W.L||INC[k]===W.L)||'moyen',n=2+(r()<.6?1:0)+(D>.5&&r()<.45?1:0);
+  let x=W.X-v*.07,a=0; /* x : départ du prochain saut */
+  for(let i=0;i<=n;i++){
+    const fin=i===n,k=fin?(r()<.5?1:0):deux&&(i===0||r()<.55)?2:r()<.5?1:0;
+    let dy=r()<.5?0:r()<.5?1:-1;if(W.y+dy>4||!k&&dy>0)dy=-1;if(W.y+dy<-2)dy=0;
+    const h=k?HOLD:TAP,T=vol(P,h,k===2?DEUX:0,dy),c=x+T*v;
+    W.tips.push([x,h,1]);if(k===2)W.tips.push([x+DEUX*v,HOLD,2]);
+    /* braises le long du bon saut : elles disent s'il est simple ou double */
+    if(k===2)for(let q=0;q<4;q++)star(W,x+v*T*(.2+q*.2),W.y+2.5+(q%3?1:0));
+    /* vers l'inconnu, la pierre n'est pas en vue au moment du départ : elle est un peu plus longue */
+    const l=fin?0:Math.max(.9,lerp(...PC[d],D)*(k===2?1.15:1)*(W.L.X?k?1.15:1.05:1)*v-2*RW);
+    W.X=Math.max(W.X+.12*v,fin?c-v*.25:c-l/2);W.y+=dy;ground(W,fin?v*.6:l);if(!fin&&k!==2&&r()<.6)star(W,c,W.y+.6);
+    x=Math.min(c+v*.04,W.X-v*.03);
+  }
+}
 /* prolonge le parcours jusqu'à x */
 function extend(W,x){
   while(W.X<x){
-    if(W.L.X){plateau(W);continue}
+    if(W.L.X){
+      if(W.pv&&W.X>90&&W.last!==9&&W.r()<.2+.08*Math.min(1,W.X/1200)){W.last=9;pierres(W,vAt(W.L,W.X),Math.min(1,W.X/1200),W.r()<.5)}else plateau(W);
+      continue;
+    }
     const r=W.r,v=vAt(W.L,W.X),D=1-Math.exp(-W.X/700),ok=[];
+    if(W.pv&&W.X>70&&W.last!==99&&r()<.17+.07*D){W.last=99;ground(W,v*(.8-.3*D+r()*.3));pierres(W,v,D,D>.15&&r()<.5);continue}
     PAT.forEach((p,i)=>{if((W.sp||!PICS.has(i))&&p[0]<=D&&i!==W.last&&!(i===3&&W.y>3))for(let n=W.fav.includes(i)?3:p[0]>D-.25?2:1;n--;)ok.push(i)});
     let i=ok[r()*ok.length|0];if(W.y>5)i=4;
     const p=PAT[W.last=i],rest=v*(.62-.34*D+r()*(.5-.22*D)+p[1]);
@@ -133,10 +160,18 @@ const NAMES='Corvin Sable Ombeline Ronce Cendre Vesper Malo Brume Silex Isolde G
 /* o : place dans le peloton ; j : sauts restants ; h : durée d'appui restante ; su : trébuchement ; iv : répit ; bu : second souffle ; fl : durée depuis le sol ; bf : appui mémorisé */
 const runner=(o,x)=>({o,x:x+o,y:0,px:x+o,py:0,gy:0,by:0,vy:0,on:1,j:2,h:0,su:0,iv:0,bu:0,fl:0,bf:0,rs:0,out:0,d:0,hit:0,was:0});
 function press(r){r.bf=.12}
-function hop(r,me,L){
-  const p=L.X?PI:PH;
+/* vrai si le coureur va se poser dans moins de 0,09 s : son appui attend alors le sol au lieu de gâcher le second saut en l'air.
+   Sans cela, repartir aussitôt d'un plateau court tournerait à la loterie. */
+function touche(r,W,v){
+  const P=W.L.X?PI:PH;let y=r.y,q=r.vy,x=r.x;if(q>=0)return false;
+  for(let t=0;t<.09;t+=DT){q=Math.max(-24,q-P.G*DT);const y0=y;y+=q*DT;x+=v*DT;let g=top(W,x-RW,x+RW);for(const l of W.led)if(l.a<x+RW&&l.b>x-RW&&l.y<=y0+.02&&l.y>g)g=l.y;if(g!==PIT&&g<=y0+.02&&y<=g)return true}
+  return false;
+}
+function hop(r,me,W,v){
+  const p=W.L.X?PI:PH;
   const g=r.on||r.fl<.08&&r.j===2;
   if(!g&&!r.j)return;
+  if(!g&&W.pv&&touche(r,W,v))return;
   if(!g&&r.j===2)r.j=1;
   r.vy=g?p.J0:p.J2;r.j=g?1:0;r.on=0;r.fl=1;r.h=HOLD;r.bf=0;
   if(me)ev(g?'jump':'jump2',r.x,r.y);
@@ -155,7 +190,7 @@ function stepR(st,W,r,v,hold,me){
     return;
   }
   if(r.su>0)r.su-=DT;
-  if(r.bf>0){hop(r,me,W.L);r.bf-=DT}
+  if(r.bf>0){hop(r,me,W,v);r.bf-=DT}
   /* avance */
   const px=r.x;let nx=r.x+(r.su>0?v*.35:r.x<home-.01?v*1.15:v)*DT;if(nx>home&&r.su<=0)nx=Math.max(r.x,home);
   const w=top(W,nx-RW,nx+RW);r.hit=0;
@@ -193,10 +228,12 @@ function stepR(st,W,r,v,hold,me){
    q : adresse (écart type sur l'instant d'appui, en secondes) ; e : étourderies ; k : saut conseillé suivant ; s : graine */
 function rnd(r){r.s=(r.s*16807)%2147483647;return r.s/2147483647}
 const gau=r=>rnd(r)+rnd(r)+rnd(r)-1.5; /* écart type 0,5 */
-function aim(W,r,v){const t=W.tips[r.k-W.t0];if(!t)return;r.ax=t[0]+gau(r)*2*r.q*v;r.ah=t[1]?clamp(t[1]+gau(r)*r.q*1.5,.03,HOLD):0;r.no=rnd(r)<r.e*(1+r.x/900)?1:0}
+/* t[2] : saut depuis un plateau court (1) ou second saut qui y mène (2) ; la foule s'y applique davantage */
+function aim(W,r,v){const t=W.tips[r.k-W.t0];if(!t)return;const q=r.q*(t[2]?.5:1);r.ax=t[0]+gau(r)*2*q*v;r.ah=t[1]?clamp(t[1]+gau(r)*q*1.5,.03,HOLD):0;r.no=rnd(r)<r.e*(t[2]?.4:1)*(1+r.x/900)?1:0;r.gr=t[2]===1?1:0}
 function rival(st,W,r,v){
   while(r.k-W.t0<W.tips.length&&r.ax===null)aim(W,r,v);
-  if(r.ax!==null&&r.x>=r.ax&&r.bu<=0){if(!r.no){press(r);r.hd=r.ah}r.k++;r.ax=null;aim(W,r,v)}
+  if(r.ax!==null&&r.x>=r.ax&&r.bu<=0&&!(r.gr&&!r.on&&r.fl>.08&&r.x<r.ax+v*.3)){ /* gr : attendre d'avoir touché la pierre */
+    if(!r.no){press(r);r.hd=r.ah}r.k++;r.ax=null;aim(W,r,v)}
   /* bloqué contre un mur : saute dès qu'il réagit, et encore en l'air s'il le faut */
   if(r.hit){r.wt+=DT;if(r.on&&r.wt>.12+r.q||!r.on&&r.j&&r.vy<1){press(r);r.hd=HOLD;r.wt=0}}else r.wt=0;
   const hold=r.hd>0;if(hold)r.hd-=DT;
@@ -210,14 +247,14 @@ const daySeed=(dy,d)=>(dy*31+DORD.indexOf(d)*977+4211)%2147480000;
 function fresh(d,mode,g,sd,today,fixe){ /* today : duel sur le monde du jour ; fixe : inconnu sur un parcours qui ne change pas */
   const L=lvOf(d,mode),dy=day(),daily=mode==='jour'||today,seed=daily?daySeed(dy,d):mode==='duel'||fixe?daySeed(mode==='duel'?0:3,d):sd||1+(Math.random()*2147480000|0);
   const st={mode:'play',seed,day:daily?dy:0,cam:0,n:0,wait:1,rest:0,stars:0,rec:[],me:runner(0,0),riv:[],gh:null,dn:0,gd:g&&g.d||0,gp:0}; /* gd : distance du fantôme ; gp : fantôme dépassé */
-  st.me.rs=L.rs;if(mode==='inconnu')st.ph=3; /* version des sauts et des parcours */
+  st.me.rs=L.rs;st.pv=PV;if(mode==='inconnu')st.ph=3; /* version des sauts et des parcours */
   const n=mode==='debout'?29:solo(mode)?0:9,r=rng(seed+((mode==='jour'?0:1)*7919)),nm=NAMES.slice(),q=mode==='debout'?2.1:1;
   for(let i=0;i<n;i++){
     const R=runner(n>10?-3.2+i*.26:[-2.6,-1.9,-1.2,-.6,.7,1.4,2.1,2.9,3.6][i],0),a=r();
     R.s=1+(r()*2147480000|0);Object.assign(R,{k:0,ax:null,ah:0,no:0,hd:0,wt:0});R.q=(.02+.07*a)*L.sk*q;R.e=(.004+.05*r()*(.15+a))*L.sk*q;R.a=((i*3+(seed%8))%8)+8*(r()*24|0);R.nm=nm.splice(r()*nm.length|0,1)[0]||'Coureur';st.riv.push(R);
   }
-  /* parcours inédit : le fantôme n'a pas d'appuis à rejouer, il court sans faute jusqu'à la distance de la meilleure course (to) */
-  if(g&&mode==='inconnu'&&!fixe)st.gh=Object.assign(runner(0,0),{rs:99,to:g.d,k:0,ax:null,ah:0,no:0,hd:0,wt:0,q:0,e:0,s:7});
+  /* parcours inédit, ou refait depuis : le fantôme n'a pas d'appuis à rejouer, il court sans faute jusqu'à la distance de la meilleure course (to) */
+  if(g&&(mode==='inconnu'&&!fixe||g.rec&&g.pv!==PV))st.gh=Object.assign(runner(0,0),{rs:99,to:g.d,k:0,ax:null,ah:0,no:0,hd:0,wt:0,q:0,e:0,s:7});
   else if(g&&g.rec){st.gh=Object.assign(runner(0,0),{rs:L.rs,i:0,p:0,rec:g.rec})}
   return st;
 }
@@ -225,8 +262,8 @@ function fresh(d,mode,g,sd,today,fixe){ /* today : duel sur le monde du jour ; f
 let WL=null;
 function world(S){
   const st=S.st;
-  if(!WL||WL.seed!==st.seed||WL.L!==lv(S)||WL.sp!==spiky(S.opt)||WL.lo>st.cam){
-    WL=mkWorld(st.seed,lv(S),spiky(S.opt));WL.t0=0;WL.lo=0;
+  if(!WL||WL.seed!==st.seed||WL.L!==lv(S)||WL.pv!==(st.pv||0)||WL.sp!==spiky(S.opt)||WL.lo>st.cam){
+    WL=mkWorld(st.seed,lv(S),spiky(S.opt),st.pv);WL.t0=0;WL.lo=0;
   }
   extend(WL,st.cam+45);
   if(st.cam-WL.lo>120){prune(WL,st.cam);WL.lo=st.cam-29;const k=Math.min(...st.riv.filter(r=>!r.out).map(r=>r.k),1e9);if(k<1e9&&k>WL.t0+40){WL.tips.splice(0,k-WL.t0);WL.t0=k}}
@@ -1317,6 +1354,7 @@ const spec={
     <p>Les autres coureurs sont joués par l’appareil : le jeu marche sans réseau. Au Monde du jour, ils font la même course toute la journée. La silhouette pâle est votre meilleure course du jour. Finir premier du monde du jour donne le feu sacré.</p>
     <p>Au Duel, vous courez seul avec votre fantôme, sur un parcours qui ne change jamais ou sur celui du jour. Il court juste devant vous. Le fanion « Fantôme » marque la distance à dépasser.</p>
     <p>Vers l’inconnu, la vue est plus rapprochée, les sauts portent un peu plus loin et les plateaux sont plus espacés. Plus l’allure monte, moins vous avez de temps pour voir venir la suite. Un vide court se passe d’un saut simple, un gouffre demande le double saut, et un double saut de trop peut vous faire dépasser le plateau suivant. L’allure monte régulièrement et atteint son maximum à 1 200 m. Sur un parcours toujours nouveau, le fantôme court jusqu’à la distance de votre meilleure course ; sur le parcours fixe, il refait votre course appui par appui. Il court juste derrière vous, pour ne rien dévoiler.</p>
+    <p>Par endroits, dans tous les modes, des plateaux très courts se suivent : posez-vous et repartez aussitôt, d’un saut bref, tenu ou double. Un appui juste avant de toucher le sol compte. Des braises en hauteur, au-dessus du vide, annoncent un double saut.</p>
     <p>La musique change en cours de route : versions du morceau et compositions s’enchaînent au hasard. Le bouton Musique permet de les écouter et d’en écarter.</p>
     <p>Au clavier : espace ou flèche haut pour sauter, P pour la pause.</p>
     <p>Le bouton Paysage passe en plein écran, téléphone couché. Sur iPhone, l’image pivote d’elle-même : tournez le téléphone vers la gauche. Pour ne plus voir les barres de Safari, ajoutez le site à l’écran d’accueil.</p>
@@ -1450,7 +1488,7 @@ const spec={
   finish(S){
     const st=S.st,d=dist(st.me),m=modeOf(S);pref.et+=st.stars;
     if((m==='jour'||solo(m))&&(!st.day||st.day===day())){
-      const j=store(S.opt),k=slot(S.diff,S.opt);if(d>0&&(!j[k]||d>j[k].d))j[k]=m==='inconnu'&&S.opt.inc!=='fixe'?{d}:{d,rec:st.rec.slice(0,6000)};
+      const j=store(S.opt),k=slot(S.diff,S.opt);if(d>0&&(!j[k]||d>j[k].d))j[k]=m==='inconnu'&&S.opt.inc!=='fixe'?{d}:{d,rec:st.rec.slice(0,6000),pv:st.pv};
       if(m==='jour'&&rank(st)===1&&d>=200)pref.lau=1;
     }
     savePref();
