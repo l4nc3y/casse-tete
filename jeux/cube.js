@@ -5,9 +5,9 @@
      1. TUNE      : tous les réglages de difficulté
      2. PATTERNS  : motifs de cubes, un par entrée ; pour en ajouter un, copier une ligne
      3. parcours  : assemblage des motifs, palier par palier, avec un passage toujours libre ;
-                    3 bis. WILD : motifs et assemblage du monde ouvert, sans bord
+                    3 bis. WILD : motifs et assemblage du monde ouvert, sans bord ; 3 ter. CANYON : entonnoirs et couloirs imposés
      4. partie    : déplacement, collisions, paliers, reprise
-     5. rendu 3D  6. sons  7. écrans  8. commandes et boucle  9. fiche du jeu
+     5. rendu 3D  6. sons, 6 bis. musique  7. écrans  8. commandes et boucle  9. fiche du jeu
 
    Repère : x vers la droite, z vers l'avant (distance parcourue), 1 unité = 1 cube = 1 point. */
 (()=>{
@@ -156,7 +156,7 @@ function rows(seed,n){
   return WC.rows[n]=out;
 }
 function cell(seed,n,k,i){
-  const R=rows(seed,n)[k],id=n+'.'+k+'.'+i;let c=WC.cells.get(id);if(c)return c;if(WC.cells.size>900)WC.cells.clear();
+  const R=rows(seed,n)[k],id=n+'.'+k+'.'+i;let c=WC.cells.get(id);if(c)return c;if(WC.cells.size>900){let k=300;for(const o of WC.cells.keys()){WC.cells.delete(o);if(!--k)break}} /* les plus anciennes seulement : tout vider ferait une saccade */
   const r=rng(mix(seed,n,k,i)),t=TUNE.hard(n),x0=(i+.5)*CELL+R[2],cubes=[],gems=[],b={L:R[1],t,m:TUNE.lateral(TUNE.speed(n))/TUNE.speed(n),cube(x,z,o){if(Math.abs(x)<=10.6&&z>=0&&z<=R[1])cubes.push(Object.assign({x:x0+x,z:R[0]+z,h:1,a:0,w:0,p:0,c:r()},o))},gem(x,z){if(z>=0&&z<=R[1])gems.push([x0+x,R[0]+z])}};
   if(r()>Math.max(.07,.44-.09*n)){let s=0;for(const p of WILD)if(p[1]<=n)s+=p[2];s*=r();for(const p of WILD)if(p[1]<=n&&(s-=p[2])<=0){b.way=p[4];p[3](b,r);break}}
   else for(let j=0;j<5;j++)b.gem((r()<.5?-1:1)*j*.9,R[1]*.3+j*3.4); /* clairière */
@@ -167,12 +167,105 @@ function cell(seed,n,k,i){
   WC.cells.set(id,c);return c;
 }
 /* appelle f(case) pour chaque case touchant la zone z0..z1, x0..x1 (x0 et x1 : fonctions de la distance, pour ne garder que le visible) */
-function around(seed,z0,z1,xs,f){
-  for(let n=tierOf(Math.max(0,z0));tierAt(n)<z1;n++){const L=rows(seed,n);for(let k=0;k<L.length;k++){const R=L[k];if(R[0]>z1)break;if(R[0]+R[1]<z0)continue;const w=xs(R[0]+R[1]);for(let i=Math.floor((w[0]-10.6-R[2])/CELL);i<=Math.floor((w[1]+10.6-R[2])/CELL);i++)f(cell(seed,n,k,i))}}
+function around(g,z0,z1,xs,f){
+  const seed=g.seed,K=Object.values(g.can).filter(k=>k&&k.end+20>z0);
+  for(let n=tierOf(Math.max(0,z0));tierAt(n)<z1;n++){const L=rows(seed,n);for(let k=0;k<L.length;k++){const R=L[k];if(R[0]>z1)break;if(R[0]+R[1]<z0)continue;const w=xs(R[0]+R[1]);for(let i=Math.floor((w[0]-10.6-R[2])/CELL);i<=Math.floor((w[1]+10.6-R[2])/CELL);i++){let c=cell(seed,n,k,i);for(const q of K)c=canCut(q,c);f(c)}}}
+  for(const q of K)canView(q,z0,z1,xs,f);
 }
+/* ==================== 3 ter. entonnoirs ====================
+   Dans le monde ouvert, une étape sur deux environ (CANYON.has) barre l'horizon d'un mur géant percé d'un entonnoir, qui mène à un couloir
+   sinueux et semé d'obstacles, de longueur variable. Forme et longueur ne dépendent que de la graine ; le centre est fixé quand le mur est
+   encore hors de vue (CANYON.see), face au vaisseau, où qu'il soit. Comme en mode Couloir, un passage reste toujours libre : la pente de
+   l'axe et le déport entre obstacles, ajoutés, restent sous 55 % de ce que le vaisseau sait faire. */
+const CANYON={
+  has:(seed,n)=>n>0&&(n===1||rng(mix(seed,n,991))()<.5||!CANYON.has(seed,n-1)), /* jamais au premier palier, toujours au deuxième, puis au hasard, sans deux paliers de suite sans */
+  see:155,                                        /* distance à laquelle le centre est fixé : au-delà de la vue */
+  sweep:.2,                                       /* le mur recule d'autant vers les côtés */
+  axis:.29,shift:.23,                             /* parts de la vitesse latérale prises par l'axe et par les obstacles */
+  half:t=>lerp(5.8,5.1,Math.min(1,t*1.2)),        /* demi-largeur du couloir */
+  mouth:t=>lerp(80,112,t),                        /* profondeur de l'entonnoir */
+  time:r=>3.5+r*7,                                /* durée du couloir, en secondes */
+  clear:t=>lerp(2.65,2.15,Math.min(1,t*1.2))       /* rayon toujours libre autour du passage */
+};
+/* début du mur, col et sortie, sans construire le reste */
+function canSpan(seed,n){
+  const r=rng(mix(seed,n,313)),v=TUNE.speed(n),t=TUNE.hard(n),U=CANYON.mouth(t),a=tierAt(n)+v*TUNE.calm+35,room=tierAt(n+1)-v*.6-18-a-U,len=Math.min(room,v*CANYON.time(r())),Zw=a+r()*(room-len);
+  return{Zw,Z0:Zw+U,Z1:Zw+U+len};
+}
+function canyon(seed,n,cx){
+  const {Zw,Z0,Z1}=canSpan(seed,n),r=rng(mix(seed,n,717)),v=TUNE.speed(n),t=TUNE.hard(n),m=TUNE.lateral(v)/v,w0=CANYON.half(t),e=CANYON.axis*m,end=Z1+18,cubes=[],gems=[],axis=[[Zw-400,0],[Z0,0]],rooms=[];
+  /* l'axe : zigzags, ondulations et salles se suivent */
+  let z=Z0,x=0,last=-1;const go=(X,l)=>{z+=Math.max(l||0,Math.abs(X-x)/e,.01);x=X;axis.push([z,x])};
+  go(0,v*.35);
+  while(z<Z1){
+    let k=r()*5|0;k=k<2?0:k<4?1:2;if(k===last)k=(k+1)%3;last=k;
+    if(k===0){let s=r()<.5?1:-1;const a=2.6+r()*2.6;for(let i=0,q=3+(r()*3|0);i<q&&z<Z1;i++){go(x+s*a*(i?2:1),0);go(x,1.5);s=-s}}
+    else if(k===1){const a=(r()<.5?1:-1)*(3+r()*3),z1=z,x1=x,q=e/Math.abs(a),L=(1+(r()*2|0))*6.283/q;while(z<Math.min(z1+L,Z1)){const p=(z+2-z1)*q;z+=2;x=x1+a*Math.sin(p);axis.push([z,x])}}
+    else{const a=z;go(x,v*(1.5+r()*.8));rooms.push([a,z,2.2+r()*1.6])}
+  }
+  axis.push([Z1+400,along(axis,Z1)]);
+  const at=z=>along(axis,z),s=.42*m,half=z=>{if(z<Z0)return w0+s*(Z0-z);if(z>Z1)return w0+(z-Z1)*.85;let w=w0;for(const q of rooms)w+=q[2]*smooth(q[0],q[0]+7,z)*(1-smooth(q[1]-7,q[1],z));return w},W1=half(Zw);
+  const put=(x,z,o)=>cubes.push(Object.assign({x:cx+x,z,h:1,a:0,w:0,p:0,c:2},o));
+  /* obstacles, et passage qui les évite */
+  const R=CANYON.clear(t),safe=[[Zw-400,0],[Z0+v*.5,0]],raw=[];let o=0;z=Z0+v*.75;
+  const bar=(x,z,q)=>raw.push([x,z,q]);let prev=-1;
+  while(z<Z1-v*.35){
+    const lim=w0-R-.5;let k=r()*(n>2?5:4)|0;if(k===prev)k=(k+1)%(n>2?5:4);prev=k;
+    const side=o>.2?-1:o<-.2?1:r()<.5?-1:1;let g=side*lim*(.6+r()*.4);if(k===1)g=side*Math.max(1.3+R*.55,lim*.75);g=clamp(g,-lim,lim);
+    z+=Math.max(v*lerp(1.15,.75,t),Math.abs(g-o)/(CANYON.shift*m)+1.6);if(z>Z1-4)break;o=g;
+    const c=at(z),W=half(z);safe.push([z-1.2,o],[z+1.2,o]);
+    if(k===0){const gap=lerp(6,4.7,t)/2;for(let x=-W+1;x<=W-1;x+=1.02)if(Math.abs(x-o)>gap)bar(c+x,z,{h:1.5})}       /* mur percé d'un côté */
+    else if(k===1){for(const a of[-.51,.51])for(const b of[0,1.02])bar(c+a-side*.3,z+b,{h:2.6})}                        /* pilier au milieu */
+    else if(k===2){for(let i=0;i<6+t*4;i++)bar(c+(r()*2-1)*(W-1),z-3+r()*6,{h:.8+r()*.5})}                              /* semis */
+    else if(k===3){for(let i=0;i<4;i++)gems.push([z+(i-1.5)*3,i])}                                                       /* cristaux à suivre */
+    else bar(c-Math.sign(o||1)*Math.max(.4,W-3),z,{h:1.1,a:1.1+r()*.5,w:1.5+r()*1.2,p:r()*6.3});                          /* cube qui va et vient */
+  }
+  /* éperons : quelques cubes qui dépassent d'une paroi */
+  for(let q=Z0+v*.6;q<Z1-6;q+=lerp(9,6.5,t)+r()*5){const s=r()<.5?-1:1,w=half(q),k=1+(r()*3|0);for(let i=0;i<k;i++)for(let d=0;d<2;d++)bar(at(q)+s*(w-1-i*1.02),q+d*1.02,{h:1.7-i*.3})}
+  safe.push([Z1,o],[Z1+400,o]);const off=z=>along(safe,z),way=z=>at(z)+off(z);
+  for(const[x,z,q]of raw)if(Math.abs(x-at(z))<half(z)-.4+(q.a||0)&&![-1,0,1].some(d=>Math.abs(x-way(z+d))-(q.a||0)<R))put(x,z,q);
+  /* parois : deux rangs, plus hautes vers le col */
+  let i=0;for(let z=Zw;z<end;z+=1.06,i++){const p=at(z),w=half(z),hi=z<Z0?lerp(6.5,3.2,smooth(Zw,Z0,z)):z>Z1?lerp(2.6,1.2,(z-Z1)/18):2.3+.7*Math.sin(z*.21);for(const s of[-1,1])for(let k=0;k<2;k++)put(p+s*(w+k*1.04),z,{h:k?hi:hi*.55,c:.5+.5*Math.sin(z*.11+k*.8+(s>0?0:1))})}
+  /* balises de l'entrée, et porte au-dessus du col ; y : cube en hauteur, sans collision */
+  for(const s of[-1,1])for(let a=0;a<2;a++)for(let b=0;b<2;b++)put(s*(W1+.5+a*1.02),Zw-1+b*1.02,{h:12});
+  for(const s of[-1,1])put(s*(w0+1.05),Z0,{h:6.2});for(let x=-w0-1.05;x<=w0+1.06;x+=(2*w0+2.1)/Math.round((2*w0+2.1)/1.02))put(x,Z0,{h:1,y:6.2});
+  /* cristaux : un filet montre le chemin de l'entonnoir */
+  const G=gems.map(([z])=>[way(z),z]);for(let i=0;i<5;i++)G.push([0,lerp(Zw,Z0,.35+i*.13)]);
+  const box=[],B=q=>box[Math.floor((q.z-Zw+20)/12)]||(box[Math.floor((q.z-Zw+20)/12)]={cubes:[],gems:[]});
+  for(const q of cubes)B(q).cubes.push(q);
+  G.filter(([x,z])=>!cubes.some(q=>!q.y&&Math.abs(q.z-z)<1.6&&Math.abs(q.x-cx-x)-q.a<1.5)).forEach(([x,z],i)=>{const q={x:cx+x,z,id:'c'+n+'.'+i};B(q).gems.push(q)});
+  return{n,cx,Zw,Z0,Z1,end,W1,box,at:z=>cx+at(z),way:z=>cx+way(z),half,wing:new Map(),cut:new WeakMap()};
+}
+/* le mur, sans fin de chaque côté : ses cubes naissent à la demande */
+const wall=(K,s,j)=>{const id=s*(j+1);let q=K.wing.get(id);if(!q){const u=(j>>1)*1.02+2.5,k=j&1;q={x:K.cx+s*(K.W1+u),z:K.Zw-u*CANYON.sweep+k*1.04,h:k?6.5+2.2*Math.abs(Math.sin(u*.12)):3.6,a:0,w:0,p:0,c:.5+.5*Math.sin(u*.13+k*.8)};K.wing.set(id,q)}return q};
+function canView(K,z0,z1,xs,f){
+  if(K.end<z0)return;
+  for(let i=Math.max(0,Math.floor((z0-K.Zw+20)/12)),e=Math.floor((z1-K.Zw+20)/12);i<=e&&i<K.box.length;i++)if(K.box[i])f(K.box[i]);
+  const w=xs(Math.min(z1,K.Zw)),out={cubes:[],gems:[]};
+  for(const s of[-1,1]){const a=s>0?w[0]-K.cx:K.cx-w[1],b=s>0?w[1]-K.cx:K.cx-w[0];
+    /* bande visible en largeur, puis en distance */
+    const lo=Math.max(0,a-K.W1-2.5,(K.Zw-z1)/CANYON.sweep),hi=Math.min(b-K.W1-2.5,(K.Zw+1.1-z0)/CANYON.sweep);
+    for(let j=Math.max(0,Math.floor(lo/1.02)-1)*2,e=Math.ceil(hi/1.02)*2+1;hi>=0&&j<=e;j++)out.cubes.push(wall(K,s,j))}
+  if(out.cubes.length)f(out);
+}
+/* place nette : ni cube ni cristal du monde ouvert devant le mur, dans l'entonnoir, dans le couloir ou à sa sortie */
+function inCan(K,x,z){
+  const u=Math.abs(x-K.cx),zw=K.Zw-Math.max(0,u-K.W1)*CANYON.sweep;if(z<zw-30||z>K.end+18)return false;if(z<zw+3.5)return true;
+  return z<K.Zw?false:Math.abs(x-K.at(z))<K.half(Math.min(z,K.end))+2.6;
+}
+function canCut(K,c){
+  let q=K.cut.get(c);if(q)return q;const a=c.cubes.filter(o=>!inCan(K,o.x,o.z)),b=c.gems.filter(o=>!inCan(K,o.x,o.z));
+  q=a.length===c.cubes.length&&b.length===c.gems.length?c:{cubes:a,gems:b};K.cut.set(c,q);return q;
+}
+/* prépare les entonnoirs qui approchent */
+function canPlan(g){
+  for(let n=g.n;n<g.n+3;n++){if(g.can[n]!==undefined)continue;if(!CANYON.has(g.seed,n)){g.can[n]=null;continue}if(canSpan(g.seed,n).Zw-g.d<CANYON.see)g.can[n]=canyon(g.seed,n,g.x)}
+  if(g.can[g.n-2])delete g.can[g.n-2];
+}
+const canNear=g=>{for(const k of[g.n,g.n+1]){const K=g.can[k];if(K&&K.Zw-g.d<105&&g.d<K.Z1)return K}return null};
 function hitWild(g){
-  let hit=false;around(g.seed,g.d-1.4,g.d+1.4,()=>[g.x-2.6,g.x+2.6],c=>{
-    for(const q of c.cubes)if(Math.abs(q.z-g.d)<TUNE.hitZ&&Math.abs(cubeX(q,g.t)-g.x)<TUNE.hitX)hit=true;
+  let hit=false;around(g,g.d-1.4,g.d+1.4,()=>[g.x-2.6,g.x+2.6],c=>{
+    for(const q of c.cubes)if(!q.y&&Math.abs(q.z-g.d)<TUNE.hitZ&&Math.abs(cubeX(q,g.t)-g.x)<TUNE.hitX)hit=true;
     for(const m of c.gems)if(Math.abs(m.z-g.d)<1.1&&Math.abs(m.x-g.x)<1.35&&!g.got.has(m.id)){g.got.add(m.id);g.b+=TUNE.gem;EV.push(['gem',m.x])}
   });
   return hit&&g.safe<=0;
@@ -183,11 +276,12 @@ const PX=.4,PN=111,PT=.09,PJ=28,PB=new Uint8Array(PN*PJ),PV=new Float32Array(PN*
 function pilotWild(g){
   if(g.plan&&g.t<g.plan.t)return clamp((g.plan.x-g.x)*4,-1,1);
   const h=PN>>1,top=TUNE.lateral(g.v)*.86,m=Math.floor(top*PT/PX+.001)||1,near=PX*h+2;PB.fill(0);
-  around(g.seed,g.d-1,g.d+g.v*PT*PJ+2,()=>[g.x-near,g.x+near],c=>{for(const q of c.cubes){
-    const a=(q.z-g.d-TUNE.hitZ-.1)/g.v/PT,b=(q.z-g.d+TUNE.hitZ+.1)/g.v/PT;if(b<0)continue;
+  around(g,g.d-1,g.d+g.v*PT*PJ+2,()=>[g.x-near,g.x+near],c=>{for(const q of c.cubes){
+    if(q.y)continue;const a=(q.z-g.d-TUNE.hitZ-.1)/g.v/PT,b=(q.z-g.d+TUNE.hitZ+.1)/g.v/PT;if(b<0)continue;
     for(let j=Math.max(0,Math.floor(a));j<=Math.min(PJ-1,Math.ceil(b));j++){const x=(cubeX(q,g.t+j*PT)-g.x)/PX+h,w=(TUNE.hitX+.22)/PX;for(let i=Math.max(0,Math.ceil(x-w));i<=Math.min(PN-1,Math.floor(x+w));i++)PB[j*PN+i]=1}
   }});
-  PV.fill(0,PN*PJ);
+  /* un entonnoir approche : la tranche la plus lointaine attire vers son passage */
+  const K=canNear(g),zf=g.d+g.v*PT*PJ;for(let i=0;i<PN;i++)PV[PN*PJ+i]=K?-Math.abs(g.x+(i-h)*PX-K.way(zf))*.06:0;
   for(let j=PJ-1;j>=0;j--)for(let i=0;i<PN;i++){
     const o=j*PN+i;if(PB[o]){PV[o]=-9;continue}let b=-1e9;
     for(let s=-m;s<=m;s++){const k=i+s;if(k<0||k>=PN)continue;const v=PV[(j+1)*PN+k]-Math.abs(s)*.012;if(v>b)b=v}
@@ -199,7 +293,7 @@ function pilotWild(g){
 
 /* ==================== 4. partie ==================== */
 const STEP=1/120; /* pas de calcul fixe, indépendant du nombre d'images par seconde */
-const run=w=>({w:!!w,seed:1+(Math.random()*2e9|0),d:0,x:0,vx:0,v:TUNE.speed(0),v0:0,r:1,n:0,t:0,safe:0,cont:0,b:0,got:new Set(),plan:null,id:Date.now(),dead:false});
+const run=w=>({w:!!w,seed:1+(Math.random()*2e9|0),d:0,x:0,vx:0,v:TUNE.speed(0),v0:0,r:1,n:0,t:0,safe:0,cont:0,b:0,got:new Set(),can:{},told:0,plan:null,id:Date.now(),dead:false});
 const pts=g=>Math.floor(g.d)+g.b; /* score : distance et cristaux */
 const EV=[]; /* évènements pour l'affichage et le son */
 const cubeX=(q,t)=>q.a?q.x+q.a*Math.sin(q.w*t+q.p):q.x;
@@ -212,6 +306,7 @@ function step(g,steer,sens){
   g.x+=g.vx*STEP;const m=TUNE.half-.5;if(!g.w&&Math.abs(g.x)>m){g.x=clamp(g.x,-m,m);g.vx=0}
   if(g.safe>0)g.safe-=STEP;
   if(g.d>=tierAt(g.n+1)){g.n++;g.v0=g.v;g.r=0;EV.push(['tier',g.n])}
+  if(g.w){canPlan(g);const K=canNear(g);if(K&&g.told!==K.n){g.told=K.n;EV.push(['can',K.n])}}
   if(g.w?hitWild(g):g.safe<=0&&touched(g)){g.dead=true;EV.push(['crash'])}
 }
 function touched(g){
@@ -222,7 +317,7 @@ function touched(g){
 /* pilote automatique : suit le passage libre (écran d'accueil et essais) */
 function pilot(g){if(g.w)return pilotWild(g);const a=g.d+g.v*.13,to=along(tier(g.seed,tierOf(a)).path,a);return clamp((to-g.x)*2.2,-1,1)}
 /* reprise au début du palier en cours */
-function revive(g){Object.assign(g,{d:tierAt(g.n),x:0,vx:0,v:TUNE.speed(g.n),r:1,plan:null,dead:false,safe:.6,cont:g.cont+1})}
+function revive(g){Object.assign(g,{d:tierAt(g.n),x:0,vx:0,v:TUNE.speed(g.n),r:1,plan:null,dead:false,safe:.6,cont:g.cont+1,can:{},told:0});if(g.w)canPlan(g)}
 
 /* ==================== 5. rendu 3D ==================== */
 const RM=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -355,9 +450,13 @@ let OX=0; /* origine de l'affichage : suit le vaisseau, par multiples du quadril
 function add(x,f,h,c,w,y,spin){if(IN>=MAXI)return;const i=IN++*8;IA[i]=x-OX;IA[i+1]=f;IA[i+2]=h;IA[i+3]=c;IA[i+4]=w;IA[i+5]=y||0;IA[i+6]=0;IA[i+7]=spin||0}
 
 /* effets : secousse, éclats, teinte du palier, élan de caméra */
-const fx={shake:0,bits:[],pal:0,palT:1,roll:0,cam:0,run:0,day:DAWN,gust:[]};
+const fx={shake:0,bits:[],pal:0,palT:1,roll:0,cam:0,px:0,run:0,day:DAWN,gust:[]};
 const col=()=>{const a=PAL[(fx.pal+PAL.length-1)%PAL.length],b=PAL[fx.pal%PAL.length],t=fx.palT;return a.map((c,i)=>blend(c,b[i],smooth(0,1,t)))};
 let clock=0;
+/* Le calcul avance par pas fixes, l'écran à son propre rythme : une image tombe entre deux pas. On affiche donc la partie là où elle en est
+   à cet instant précis ; sinon le vaisseau avance tantôt d'un pas, tantôt de trois, et saccade dès qu'il file de côté. */
+const VG={};
+const view=g=>{const k=g.dead?0:Math.min(acc,STEP),m=TUNE.half-.5;Object.assign(VG,g);VG.t+=k;VG.d+=g.v*k;VG.x=g.w?g.x+g.vx*k:clamp(g.x+g.vx*k,-m,m);return VG};
 function draw(g){
   if(!gl||lost)return;
   const Q=QUAL[pref.q],far=Q.far,C=col(),H=hour(fx.day),as=cv.width/cv.height,tall=as<1;
@@ -382,8 +481,8 @@ function draw(g){
   IN=0;const gems=[];
   if(g.w){
     const hw=Math.tan(fov/2)*as*1.12,xs=z=>{const w=(Math.max(0,z-g.d)+cz)*hw+4;return[cx-w,cx+w]};
-    around(g.seed,g.d-5,g.d+far,xs,c=>{
-      for(const q of c.cubes){const f=q.z-g.d;if(f>-5&&f<far&&Math.abs(q.x-cx)<(f+cz)*hw+3)add(cubeX(q,g.t),f,q.h,q.c,1)}
+    around(g,g.d-5,g.d+far,xs,c=>{
+      for(const q of c.cubes){const f=q.z-g.d;if(f>-5&&f<far&&Math.abs(q.x-cx)<(f+cz)*hw+3)add(cubeX(q,g.t),f,q.h,q.c,1,q.y)}
       for(const m of c.gems){const f=m.z-g.d;if(f>-3&&f<far*.7&&!g.got.has(m.id))gems.push(m.x,f)}
     });
   }else for(let n=Math.max(0,g.n-1);n<=g.n+1;n++){
@@ -423,25 +522,27 @@ function burst(g){
 }
 function spark(g,x){for(let i=0;i<(RM?3:9);i++)fx.bits.push({x:x+(Math.random()-.5)*.3,y:.5,f:.2,vx:(Math.random()-.5)*6+g.vx*.6,vy:2+Math.random()*4,vf:Math.random()*4,s:.05+Math.random()*.07,c:3,a:Math.random()*6+.1,w:(Math.random()-.5)*14,l:.6})}
 function stepFx(dt,g){
-  clock+=dt;fx.shake=Math.max(0,fx.shake-dt*2.1);fx.palT=Math.min(1,fx.palT+dt/TUNE.ramp);fx.day=DAWN+(g===G&&phase!=='title'?g.t:clock)/TUNE.day;
+  clock+=dt;fx.shake=Math.max(0,fx.shake-dt*2.1);fx.palT=Math.min(1,fx.palT+dt/TUNE.ramp);fx.day=DAWN+(phase!=='title'?g.t:clock)/TUNE.day;
   /* élan : le champ de vision s'ouvre avec la vitesse, et un peu plus pendant l'accélération, sans à-coup */
   const boost=g.r<1?Math.sin(Math.PI*g.r):0,want=g.dead?0:clamp((g.v-15)/28,0,1)*.6+boost*.55;fx.run+=(want-fx.run)*Math.min(1,dt*1.8);
   if(!RM){while(fx.gust.length<22)fx.gust.push({f:Math.random()*60,x:g.x+(Math.random()-.5)*18,y:.4+Math.random()*4.5,a:Math.random()});for(const q of fx.gust){q.f-=(g.v+14)*dt;if(q.f<-6){q.f=50+Math.random()*20;q.x=g.x+(Math.random()-.5)*20;q.y=.4+Math.random()*4.5}}}
-  fx.cam+=(g.x-fx.cam)*Math.min(1,dt*14);fx.roll+=((RM?0:clamp(g.vx*.0085,-.11,.11))*(g.dead?0:1)-fx.roll)*Math.min(1,dt*7);
+  /* caméra : suit avec un léger retard ; formule exacte pour un déplacement régulier, donc insensible aux écarts de durée entre images */
+  if(Math.abs(g.x-fx.px)>4)fx.px=g.x;if(dt>0){const l=(g.x-fx.px)/dt/14,e=Math.exp(-14*dt);fx.cam=g.x-l+(fx.cam-fx.px+l)*e;fx.px=g.x}
+  fx.roll+=((RM?0:clamp(g.vx*.0085,-.11,.11))*(g.dead?0:1)-fx.roll)*Math.min(1,dt*7);
   for(const b of fx.bits){b.l+=dt;b.vy-=17*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.f+=b.vf*dt;b.a+=b.w*dt;if(b.y<.02){b.y=.02;b.vy*=-.4;b.vx*=.6;b.vf*=.6;b.w*=.5}if(b.l>1.1)b.s*=1-dt*4}
   fx.bits=fx.bits.filter(b=>b.l<2);
 }
 
 /* ==================== 6. sons de synthèse ==================== */
 const PREF='casse-tete.cube';
-let pref={cr:TUNE.start,best:0,hi:[],vol:.7,sens:1,q:'haute',ctl:'cotes',seen:0,ls:0,g0:0,w:1,wb:0,wh:[]}; /* w : monde ouvert ; best et hi : couloir, wb et wh : monde ouvert */
+let pref={cr:TUNE.start,best:0,hi:[],vol:.7,mus:.8,sens:1,q:'haute',ctl:'cotes',seen:0,ls:0,g0:0,w:1,wb:0,wh:[]}; /* w : monde ouvert ; best et hi : couloir, wb et wh : monde ouvert */
 try{Object.assign(pref,JSON.parse(localStorage.getItem(PREF)||'{}'))}catch(e){}
 if(!QUAL[pref.q])pref.q='haute';
 const best=()=>pref.w?pref.wb:pref.best,hiList=()=>pref.w?pref.wh:pref.hi;
 const savePref=()=>{try{localStorage.setItem(PREF,JSON.stringify(pref))}catch(e){}};
 let ac=null,mast=null,noise=null;
 function audio(){
-  if(!pref.vol)return;
+  if(!pref.vol&&!pref.mus)return;
   try{
     if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;ac=new C();mast=ac.createGain();mast.connect(ac.destination)}
     mast.gain.value=pref.vol*.7;if(ac.state!=='running')ac.resume().catch(()=>{});
@@ -463,12 +564,100 @@ function sound(n){
     case 'tier':[523,659,784,1047].forEach((f,i)=>tone('triangle',f,f*1.005,.22,.17,i*.07));hiss(500,6000,.45,.1);break;
     case 'crash':hiss(3800,90,.6,.6);tone('sine',150,34,.55,.6);tone('sawtooth',320,60,.25,.14);break;
     case 'gem':{const n=performance.now();gemK=n-gemT<900?Math.min(gemK+1,9):0;gemT=n;const f=784*Math.pow(2,[0,2,4,7,9,12,14,16,19,21][gemK]/12);tone('triangle',f,f*1.004,.16,.13);tone('sine',f*2,f*2,.1,.05,.03);break}
+    case 'can':tone('sawtooth',82,165,.7,.12);tone('triangle',330,494,.35,.13);tone('triangle',494,659,.4,.13,.18);break;
     case 'click':tone('sine',620,760,.06,.12);break;
     case 'count':tone('sine',523,523,.09,.18);break;
     case 'go':tone('sine',784,784,.2,.2);break;
     case 'coin':tone('triangle',988,988,.09,.16);tone('triangle',1319,1319,.22,.16,.08);break;
   }}catch(e){}
 }
+
+/* ==================== 6 bis. musique ====================
+   Thème original en mi mineur, 126 à la minute, calculé une fois par l'appareil (aucun fichier à télécharger) en cinq pistes qui bouclent
+   ensemble : fond (basse et nappe), rythme, arpège, chant, roulement. Le jeu ne fait ensuite que doser les pistes selon le moment.
+   Les cristaux tintent dans la même gamme. Une mesure dure exactement 84 000 échantillons à 44 100 Hz : les boucles tombent juste. */
+const SR=44100,BAR=84000/SR,BEAT=BAR/4;
+const HARM=[[40,[52,59,64,67]],[36,[52,60,64,67]],[43,[50,59,62,67]],[38,[50,57,62,66]],[40,[52,59,64,67]],[36,[52,60,64,67]],[45,[52,57,60,64]],[35,[51,54,59,66]]]; /* basse et accord de chaque mesure */
+/* chant : [note, durée en temps], 0 = silence ; seize mesures */
+const CHANT=[
+  71,1.5,76,.5,74,1,71,1, 67,1.5,69,.5,72,1,71,1, 74,1.5,79,.5,78,1,74,1, 69,1,74,1,78,1,76,1,
+  76,1.5,79,.5,83,1.5,81,.5, 79,1,76,1,72,1,76,1, 81,1.5,79,.5,76,1,72,1, 75,2,78,1,71,1,
+  76,.5,0,.5,76,.5,79,.5,78,.5,76,.5,71,1, 72,.5,0,.5,72,.5,76,.5,74,.5,72,.5,67,1, 71,.5,0,.5,71,.5,74,.5,79,1,78,.5,74,.5, 81,1,78,1,74,1,69,1,
+  83,1.5,81,.5,79,1,76,1, 76,1.5,74,.5,72,1,67,1, 72,.5,74,.5,76,.5,79,.5,81,2, 78,1,75,1,71,2];
+const hz=n=>440*Math.pow(2,(n-69)/12);
+function stem(bars,ch,make){ /* calcule une piste ; ce qui résonne après la fin est reversé au début : la boucle ne s'entend pas */
+  const O=window.OfflineAudioContext||window.webkitOfflineAudioContext,n=bars*84000,x=new O(ch,n+SR*2,SR);make(x);
+  return new Promise((ok,no)=>{x.oncomplete=e=>ok(e.renderedBuffer);const p=x.startRendering();if(p&&p.catch)p.catch(no)}).then(b=>{const o=x.createBuffer(ch,n,SR);for(let c=0;c<ch;c++){const s=b.getChannelData(c),d=o.getChannelData(c);d.set(s.subarray(0,n));for(let i=0;i<SR*2;i++)d[i]+=s[n+i]}return o});
+}
+/* outils des pistes : x contexte, to sortie */
+function onde(x,to,type,f,t,d,v,o){ /* o : a attaque, r chute, det désaccord, q filtre [départ, fin, durée], pan */
+  o=o||{};const s=x.createOscillator(),g=x.createGain();s.type=type;s.frequency.value=f;s.detune.value=o.det||0;let n=s;
+  if(o.q){const b=x.createBiquadFilter();b.type='lowpass';b.Q.value=o.res||1;b.frequency.setValueAtTime(o.q[0],t);b.frequency.exponentialRampToValueAtTime(o.q[1],t+o.q[2]);n.connect(b);n=b}
+  const a=o.a||.004,r=o.r||.05;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.setValueAtTime(v,Math.max(t+a,t+d-r));g.gain.linearRampToValueAtTime(0,t+d+r);n.connect(g);n=g;
+  if(o.pan&&x.createStereoPanner){const p=x.createStereoPanner();p.pan.value=o.pan;n.connect(p);n=p}
+  n.connect(to);s.start(t);s.stop(t+d+r+.02);return s;
+}
+function bruit(x,to,type,f,t,d,v,q){const s=x.createBufferSource(),b=x.createBiquadFilter(),g=x.createGain();if(!x.bb){x.bb=x.createBuffer(1,SR,SR);const w=x.bb.getChannelData(0),r=rng(4242);for(let i=0;i<SR;i++)w[i]=r()*2-1}s.buffer=x.bb;b.type=type;b.frequency.value=f;b.Q.value=q||.8;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0006,t+d);s.connect(b);b.connect(g);g.connect(to);s.start(t,(t*7.3)%.5);s.stop(t+d+.01)}
+function frappe(x,to,f0,f1,t,d,v){const s=x.createOscillator(),g=x.createGain();s.frequency.setValueAtTime(f0,t);s.frequency.exponentialRampToValueAtTime(f1,t+d*.35);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0008,t+d);s.connect(g);g.connect(to);s.start(t);s.stop(t+d+.01)}
+function echo(x,to,t,fb,v){const i=x.createGain(),d=x.createDelay(2),g=x.createGain(),w=x.createGain(),f=x.createBiquadFilter();d.delayTime.value=t;g.gain.value=fb;w.gain.value=v;f.type='lowpass';f.frequency.value=3200;i.connect(to);i.connect(d);d.connect(f);f.connect(g);g.connect(d);f.connect(w);w.connect(to);return i}
+const PISTES={
+  fond:()=>stem(8,2,x=>{
+    const p=x.createGain();p.connect(x.destination); /* la grosse caisse « creuse » le fond à chaque temps */
+    for(let i=0;i<32;i++){const t=i*BEAT;p.gain.setValueAtTime(.42,t);p.gain.linearRampToValueAtTime(1,t+BEAT*.62)}
+    HARM.forEach(([b,c],m)=>{const t=m*BAR;
+      for(let i=0;i<16;i++){if(i%4===0&&i)continue;const up=i%4===2,k=b+(up?12:0),s=t+i*BEAT/4;if(i%4===3&&m%2===0&&i<12)continue;onde(x,p,'sawtooth',hz(k),s,BEAT*.2,.2,{q:[1500,260,.16],res:4});onde(x,p,'square',hz(k-(k>47?12:0)),s,BEAT*.2,.13,{q:[600,200,.18]})}
+      c.forEach((n,i)=>{for(const d of[-7,8])onde(x,p,'sawtooth',hz(n),t,BAR-.05,.034,{a:.12,r:.16,det:d,q:[700,1500,BAR*.8],pan:(d>0?1:-1)*(.35+i*.12)})});
+      onde(x,p,'sine',hz(b<40?b+12:b),t,BAR-.04,.1,{a:.02});
+    });
+  }),
+  rythme:()=>stem(4,1,x=>{const o=x.destination;
+    for(let b=0;b<16;b++){const t=b*BEAT;frappe(x,o,170,46,t,.3,.72);bruit(x,o,'highpass',3000,t,.012,.18);
+      if(b%2){for(const d of[0,.011,.023])bruit(x,o,'bandpass',1500,t+d,.05,.3,.9);bruit(x,o,'bandpass',1900,t+.03,.17,.34,.7)}
+      for(let i=0;i<4;i++)bruit(x,o,'highpass',8200,t+i*BEAT/4,i===2?.1:.032,i===2?.17:i?.075:.05)}
+    [[13.5,150],[14,130],[14.25,130],[14.5,110],[15,96],[15.5,82],[15.75,82]].forEach(([b,f])=>frappe(x,o,f*1.7,f,b*BEAT,.22,.34));
+  }),
+  arpege:()=>stem(8,2,x=>{
+    const e=echo(x,x.destination,BEAT*.75,.42,.38),P=[0,2,1,3,2,4,3,1,5,3,4,2,3,1,2,0];
+    HARM.forEach(([,c],m)=>{const l=[...c.slice(1).map(n=>n+12),...c.slice(1).map(n=>n+24)];for(let i=0;i<16;i++){const n=l[P[i]],t=m*BAR+i*BEAT/4,v=i%4===0?.13:.09;onde(x,e,'square',hz(n),t,BEAT*.16,v*.6,{q:[3600,500,.13],res:3,pan:i&1?.5:-.5,r:.04});onde(x,e,'triangle',hz(n),t,BEAT*.18,v,{pan:i&1?.5:-.5,r:.05})}});
+  }),
+  chant:()=>stem(16,1,x=>{
+    const e=echo(x,x.destination,BEAT*1.5,.34,.32);let t=0;
+    for(let i=0;i<CHANT.length;i+=2){const n=CHANT[i],d=CHANT[i+1]*BEAT;if(n){const L=[onde(x,e,'sawtooth',hz(n),t,d*.86,.1,{a:.012,r:.06,det:-6,q:[1100,2900,.09]}),onde(x,e,'sawtooth',hz(n),t,d*.86,.1,{a:.012,r:.06,det:6,q:[1100,2900,.09]}),onde(x,e,'triangle',hz(n-12),t,d*.86,.12,{a:.01,r:.06})];
+      if(d>BEAT*.9){const l=x.createOscillator(),g=x.createGain();l.frequency.value=5.4;g.gain.setValueAtTime(0,t+.18);g.gain.linearRampToValueAtTime(13,t+.4);l.connect(g);for(const s of L)g.connect(s.detune);l.start(t);l.stop(t+d+.1)}}t+=d}
+  }),
+  roulement:()=>stem(2,1,x=>{const o=x.destination;
+    for(let i=0;i<32;i++){const t=i*BEAT/4,a=[1,.45,.6,.9,.45,.6,.95,.5][i%8];frappe(x,o,i%8===6?190:150,i%8===6?104:82,t,.17,.3*a);bruit(x,o,'highpass',6500,t,.03,.1*a);if(i>=24)bruit(x,o,'bandpass',1800,t,.07,.05+.03*(i-24))}
+    for(let i=0;i<16;i++)onde(x,o,'sawtooth',hz(28+(i%8===7?1:0)),i*BEAT/2,BEAT*.3,.16,{q:[900,160,.2],res:5});
+  })
+};
+/* dosage : [fond, rythme, arpège, chant, roulement, ouverture du filtre en hertz, temps de passage] */
+const MIX={
+  accueil:[.7,0,.75,0,0,2600,.5],course:[1,.95,.6,0,0,16000,.25],plein:[1,1,.55,.95,0,16000,.4],
+  approche:[.9,.35,.9,0,.45,900,.7],gorge:[1,1,.85,0,.95,16000,.08],pause:[.6,0,.25,0,0,520,.15],choc:[.5,0,0,0,0,240,.12]
+};
+const NOMS=Object.keys(PISTES);
+const music={buf:null,wait:false,src:null,g:[],out:null,f:null,key:'',vol:-1,
+  load(){if(this.buf||this.wait||!pref.mus||!(window.OfflineAudioContext||window.webkitOfflineAudioContext))return;this.wait=true;const B=[];
+    NOMS.reduce((p,k)=>p.then(()=>PISTES[k]()).then(b=>{B.push(b);return new Promise(r=>setTimeout(r,30))}),Promise.resolve()).then(()=>{this.buf=B},()=>{this.buf=null}).then(()=>{if(this.buf)this.wait=false})},
+  /* toutes les pistes partent ensemble, sur le premier temps */
+  play(){
+    if(!this.buf||!ac||ac.state!=='running'||!pref.mus)return;this.stop(.05);
+    if(!this.out){this.out=ac.createGain();this.out.gain.value=0;this.f=ac.createBiquadFilter();this.f.type='lowpass';this.f.frequency.value=2600;const c=ac.createDynamicsCompressor();c.threshold.value=-14;c.ratio.value=3.5;c.attack.value=.006;c.release.value=.18;this.f.connect(c);c.connect(this.out);this.out.connect(ac.destination);this.vol=-1}
+    const T=ac.currentTime+.06;this.g=[];this.key='';this.src=this.buf.map(b=>{const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=0;s.buffer=b;s.loop=true;s.connect(g);g.connect(this.f);s.start(T);this.g.push(g);return s});
+  },
+  stop(t){if(!this.src)return;const T=ac.currentTime;this.src.forEach((s,i)=>{const g=this.g[i].gain;g.cancelScheduledValues(T);g.setTargetAtTime(0,T,(t||.1)/3);try{s.stop(T+(t||.1)*2)}catch(e){}});this.src=null;this.key=''},
+  mood(){
+    if(phase==='crash')return'choc';if(phase==='pause'||phase==='count')return'pause';if(phase!=='play')return'accueil';
+    const K=G.w&&canNear(G);if(K)return G.d<K.Z0-G.v*.25?'approche':'gorge';return G.n||G.t>14?'plein':'course';
+  },
+  tick(){
+    if(!pref.mus){if(this.src)this.stop(.2);return}if(!this.buf){this.load();return}if(!ac||ac.state!=='running')return;
+    if(!this.src){this.play();if(!this.src)return}
+    if(this.vol!==pref.mus){this.vol=pref.mus;this.out.gain.setTargetAtTime(pref.mus*pref.mus*.72,ac.currentTime,.05)}
+    const k=this.mood();if(k===this.key)return;this.key=k;const M=MIX[k],T=ac.currentTime;
+    this.g.forEach((g,i)=>g.gain.setTargetAtTime(M[i],T,M[6]));this.f.frequency.setTargetAtTime(M[5],T,M[6]);
+  }
+};
 
 /* ==================== 7. écrans ====================
    phase : title, play, count (compte à rebours), pause, crash (instant du choc), over */
@@ -500,11 +689,13 @@ const SCREENS={
     <li><b>Paysage :</b> l’image se couche d’elle-même : tournez le téléphone vers la gauche. Avec l’inclinaison, verrouillez la rotation de l’écran pour qu’il ne bascule pas en pleine course.</li>
     <li><b>Au clavier :</b> flèches gauche et droite, P pour la pause, Entrée pour jouer.</li>
     <li><b>Monde ouvert :</b> aucun bord, allez où vous voulez. Chaque cristal rapporte ${TUNE.gem} points. <b>Couloir :</b> deux bords, un seul chemin.</li>
+    <li><b>Entonnoirs :</b> dans le monde ouvert, dès le palier 2 et environ une étape sur deux, un mur géant barre l’horizon. Visez l’ouverture entre les deux balises, puis suivez le couloir jusqu’à la sortie.</li>
     <li><b>Speed Up :</b> à chaque palier, la vitesse monte en douceur et de nouveaux motifs apparaissent. Un passage reste toujours libre.</li>
     <li><b>Crédits :</b> +1 par course, +2 dès 1 000 points ou pour un record. ${TUNE.cost} crédits permettent de reprendre au début du dernier palier.</li></ul></div>`,
   scores:()=>`${back}<div class="cub-card"><h3>Hiscores</h3>${seg('w',WORLDS)}${hiList().length?`<ol class="cub-hi">${hiList().map(h=>`<li class="${h.id===G.id&&phase==='over'?'me':''}"><b>${nf(h.s)}</b><span>palier ${h.n+1}${h.c?` · ${h.c} reprise${h.c>1?'s':''}`:''}</span><time>${new Date(h.id).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</time></li>`).join('')}</ol>`:'<p>Aucun score pour l’instant.</p>'}</div>`,
   settings:()=>`${back}<div class="cub-card"><h3>Settings</h3>
-    <label class="cub-f">Volume <output>${Math.round(pref.vol*100)} %</output><input type="range" min="0" max="100" step="5" value="${Math.round(pref.vol*100)}" data-set="vol"></label>
+    <label class="cub-f">Musique <output>${Math.round(pref.mus*100)} %</output><input type="range" min="0" max="100" step="5" value="${Math.round(pref.mus*100)}" data-set="mus"></label>
+    <label class="cub-f">Effets <output>${Math.round(pref.vol*100)} %</output><input type="range" min="0" max="100" step="5" value="${Math.round(pref.vol*100)}" data-set="vol"></label>
     <label class="cub-f">Sensibilité <output>${Math.round(pref.sens*100)} %</output><input type="range" min="75" max="160" step="5" value="${Math.round(pref.sens*100)}" data-set="sens"></label>
     <div class="cub-f">Commandes ${seg('ctl',[['cotes','Côtés'],['glisser','Glisser'],['incliner','Incliner']])}${note()}</div>
     ${pref.ctl==='incliner'?`<div class="cub-f">Position neutre ${btn('center',pref.g0?'Remettre à plat':'Régler sur la position actuelle')}</div>`:''}
@@ -533,7 +724,7 @@ function setPhase(p){phase=p;wake(p==='play'||p==='count')}
 /* l'écran ne doit pas s'éteindre pendant une course sans appui (inclinaison) */
 let lock=null,want=false;
 function wake(on){want=on;if(!navigator.wakeLock)return;if(on&&(!lock||lock.released))navigator.wakeLock.request('screen').then(l=>{lock=l;if(!want){l.release().catch(()=>{});lock=null}}).catch(()=>{});else if(!on&&lock){lock.release().catch(()=>{});lock=null}}
-function start(){G=run(pref.w);Object.assign(fx,{bits:[],pal:0,palT:1,shake:0,cam:0,roll:0});steer.clear();setPhase('play');cont=false;show('');tierLabel();lastS=-1;hudUp();if(!pref.seen){pref.seen=1;savePref();toast('C’est parti',{cotes:'Touchez à gauche ou à droite',glisser:'Glissez pour diriger',incliner:'Penchez le téléphone'}[pref.ctl])}}
+function start(){G=run(pref.w);Object.assign(fx,{bits:[],pal:0,palT:1,shake:0,cam:0,roll:0});acc=0;steer.clear();setPhase('play');music.play();cont=false;show('');tierLabel();lastS=-1;hudUp();if(!pref.seen){pref.seen=1;savePref();toast('C’est parti',{cotes:'Touchez à gauche ou à droite',glisser:'Glissez pour diriger',incliner:'Penchez le téléphone'}[pref.ctl])}}
 function countdown(){steer.clear();setPhase('count');cnt=3;wait=.55;show('');tierLabel();lastS=-1;hudUp();toast('3');sound('count')}
 function pause(){if(phase!=='play'&&phase!=='count')return;steer.clear();setPhase('pause');show('pause')}
 function title(){G=run(pref.w);Object.assign(fx,{bits:[],pal:0,palT:1,shake:0});setPhase('title');show('title')}
@@ -607,7 +798,7 @@ function bindTouch(){
   cv.addEventListener('pointermove',e=>{
     if(!steer.p.has(e.pointerId))return;
     if(pref.ctl==='cotes')steer.p.set(e.pointerId,side(e));
-    else steer.to=clamp(steer.s0+(along1(e)-steer.x0)/Math.min(VW,460)*13*pref.sens,-TUNE.half,TUNE.half);
+    else steer.to=steer.s0+(along1(e)-steer.x0)/Math.min(VW,460)*13*pref.sens;if(!G.w&&steer.to!==null)steer.to=clamp(steer.to,-TUNE.half,TUNE.half);
   });
   const up=e=>{steer.p.delete(e.pointerId);if(!steer.p.size)steer.to=null};
   cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
@@ -617,16 +808,20 @@ function bindTouch(){
 let raf=0,last=0,acc=0,slow=0,seen=0;
 const alive=()=>CT.view==='game'&&CT.S&&CT.S.g==='cube';
 function kick(){if(!raf){last=performance.now();raf=requestAnimationFrame(frame)}}
+/* L'iPhone arrondit l'heure des images à la milliseconde : 16, 17, 17, 16... On retient la cadence réelle de l'écran quand l'écart n'est qu'un arrondi. */
+let per=0,odd=0;
+function pace(d){if(!per||odd>5){per=d;odd=0;return d}if(Math.abs(d-per)<.0021){per+=(d-per)*.04;odd=0;return per}odd++;return d}
 function frame(now){
-  raf=0;if(!alive()){wake(false);fsLeave();return}raf=requestAnimationFrame(frame);
-  const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;if(document.hidden)return;
+  raf=0;if(!alive()){wake(false);music.stop(.3);fsLeave();return}raf=requestAnimationFrame(frame);
+  const dt=pace(Math.min(.05,Math.max(0,(now-last)/1000)));last=now;if(document.hidden)return;
   /* finesse réduite d'elle-même si l'appareil ne suit pas */
   if(++seen>50){slow=slow?slow*.98+dt*.02:dt;if(seen>170&&slow>.0225&&cap>.45){cap*=.8;seen=0;slow=0;size()}}
   if(phase==='play'||phase==='title'){
     acc+=dt;const auto=phase==='title';
     while(acc>=STEP&&!G.dead){acc-=STEP;step(G,auto?pilot(G):steer.get(),auto?1:pref.ctl==='cotes'?pref.sens:1)}
     for(const e of EV){
-      if(e[0]==='tier'){fx.pal=G.n;fx.palT=0;if(!auto){toast('Speed Up',`Palier ${G.n+1}`);tierLabel();sound('tier')}}
+      if(e[0]==='can'){if(!auto){toast('Entonnoir','Visez l’ouverture');sound('can')}}
+      else if(e[0]==='tier'){fx.pal=G.n;fx.palT=0;if(!auto){toast('Speed Up',`Palier ${G.n+1}`);tierLabel();sound('tier')}}
       else if(e[0]==='gem'){if(!auto){spark(G,e[1]);sound('gem')}}
       else if(auto)title();
       else{burst(G);fx.shake=1;sound('crash');if(navigator.vibrate)try{navigator.vibrate(60)}catch(_){}setPhase('crash');wait=.95;steer.clear()}
@@ -635,8 +830,9 @@ function frame(now){
   }else if(phase==='count'){
     wait-=dt;if(wait<=0){cnt--;if(cnt>0){wait=.55;toast(String(cnt));sound('count')}else{setPhase('play');acc=0;toast('Go');sound('go')}}
   }else if(phase==='crash'){wait-=dt;if(wait<=0)over()}
-  if(phase!=='pause')stepFx(dt,G);
-  draw(G);
+  music.tick();
+  const v=view(G);if(phase!=='pause')stepFx(dt,v);
+  draw(v);
   const nuit=hour(fx.day).night>.2;if(nuit!==dark){dark=nuit;root.classList.toggle('cub-nuit',nuit)} /* textes clairs la nuit */
 }
 let dark=false;
@@ -766,7 +962,7 @@ const spec={
 .cub-ls .cub-tg{gap:8px}.cub-ls .cub-tg button{min-height:42px;font-size:15px}.cub-ls .cub-card{width:min(560px,100%)}
 @media(prefers-reduced-motion:reduce){.cub-toast.on{animation-name:cubr}@keyframes cubr{0%,80%{opacity:1}100%{opacity:0}}}`);
     document.addEventListener('keyup',e=>{const k=KEYS[e.key];if(k)steer[k]=false});
-    document.addEventListener('visibilitychange',()=>{if(document.hidden&&alive())pause()});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden){if(alive())pause();if(ac&&ac.state==='running')ac.suspend().catch(()=>{})}else if(ac&&alive())ac.resume().catch(()=>{})}); /* pas de musique page cachée */
     window.addEventListener('blur',()=>{if(alive())pause()});
   },
   gen:()=>({}),
@@ -794,7 +990,7 @@ const spec={
   }
 };
 const KEYS={ArrowLeft:'l',ArrowRight:'r',q:'l',Q:'l',a:'l',A:'l',d:'r',D:'r'};
-document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.set;if(!k||!alive())return;pref[k]=+e.target.value/100;e.target.parentNode.querySelector('output').textContent=e.target.value+' %';savePref();if(k==='vol')audio()});
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.set;if(!k||!alive())return;pref[k]=+e.target.value/100;e.target.parentNode.querySelector('output').textContent=e.target.value+' %';savePref();if(k==='vol'||k==='mus')audio()});
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.set==='vol'&&alive()){audio();sound('tier')}});
 (window.CTQ=window.CTQ||[]).push(['cube',spec]);
 })();
