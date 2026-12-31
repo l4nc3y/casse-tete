@@ -228,7 +228,7 @@ const bonusOn=st=>!!st.m&&st.m!=='mission';
 const mult=st=>bonusOn(st)?1+Math.min(4,st.ser/12|0):1; /* un cran tous les 12 ennemis sans être touché, × 5 au plus */
 function base(L){
   return{mode:'play',wave:-1,cyc:0,lt:0,score:0,tb:100000,cash:L.cash,sh:L.sh,nb:NB0,rapid:0,weps:L.weps,w:L.w,lock:0,
-    px:121,py:206,inv:0,en:new Array(26).fill(null),eb:[],pb:[],pat:{on:1,s:0,x:0,y:0},xy:[],swp:0,rest:0,cont:L.cont,chk:null,bonus:null,kills:0};
+    px:121,py:206,inv:0,en:new Array(26).fill(null),eb:[],pb:[],pat:{on:1,s:0,x:0,y:0},xy:[],rest:0,cont:L.cont,chk:null,bonus:null,kills:0};
 }
 const EV=[]; /* événements du pas de calcul, consommés par l'affichage et le son : [nom, x, y, …] */
 const ev=(...a)=>{if(EV.length<200)EV.push(a)};
@@ -437,8 +437,9 @@ function move(S,e,i){
     case 'swoop':{
       if(e.y<0){
         if(c&31)break;
-        const q=rnd(4);if(st.swp&(1<<q))break;
-        st.swp|=1<<q;e.d=q;e.x=e.ox=SWOOP[q][0];e.y=0;e.oy=0;break;
+        /* un seul ennemi par couloir. On regarde qui est vraiment à l'écran : un ennemi ressorti vivant libère sa place, sinon la vague resterait vide */
+        const q=rnd(4);if(st.en.some(o=>o&&o.t==='swoop'&&o.y>=0&&o.d===q))break;
+        e.d=q;e.x=e.ox=SWOOP[q][0];e.y=0;e.oy=0;break;
       }
       if((c&63)===d7&&!(c&1))fireAt(S,e.x+7,YY(e.y)+5,S.diff==='expert'?'ball':'aim');
       if((c+i*9)%96===0)fireAt(S,e.x+7,YY(e.y)+5,'aim');
@@ -519,7 +520,6 @@ function kill(S,i,quiet){
     if(pts>500)ev('pts',x,y,pts);
   }
   st.en[i]=null;
-  if(e.t==='swoop')st.swp&=~(1<<e.d);
   ev(boss?'bang':'boom',x,y,e.spr,big);
   if(quiet||e.t==='par')return;
   if(bonusOn(st))loot(S,x,y,boss&&st.m!=='boss');
@@ -698,7 +698,7 @@ function nextLoop(S){const st=S.st;st.loop++;st.tb=100000;st.bonus=null;startWav
 /* reprise de la vague après une défaite : score divisé par deux, bouclier de départ */
 function resumeWave(S){
   const st=S.st,k=st.chk,n=st.cont>=INF?INF:st.cont-1,L=lv(S);
-  Object.assign(st,k,{score:Math.floor(k.score/2),sh:Math.max(k.sh,bonusOn(st)?st.sh0:L.sh),ser:0,gd:0,dr:0,cont:n,mode:'play',eb:[],pb:[],px:121,py:206,inv:30,lock:0,swp:0});
+  Object.assign(st,k,{score:Math.floor(k.score/2),sh:Math.max(k.sh,bonusOn(st)?st.sh0:L.sh),ser:0,gd:0,dr:0,cont:n,mode:'play',eb:[],pb:[],px:121,py:206,inv:30,lock:0});
   startWave(S,st.wave);
 }
 
