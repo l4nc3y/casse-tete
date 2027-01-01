@@ -9,7 +9,9 @@ Projet personnel, sans lien avec MesDim ni avec les données de l'entreprise.
 | `index.html` | Page d'entrée : en-tête de l'application installable, chargement des fichiers ci-dessous | oui |
 | `app.css` | Styles communs (accueil en tuiles, fiche, barre de jeu, outils, grilles) | oui |
 | `app.js` | Moteur commun : accueil, fiche, parties, outils, annulation, records. Le contrat d'un jeu est décrit en tête du fichier | oui |
+| `arcade.js` | Socle des jeux d'arcade courts (Fusion à Flipper) ; son contrat est en tête du fichier | oui |
 | `jeux/*.js` | Un fichier par jeu ; `grilles.js` regroupe les six premiers (Camping, Tectonic, Sudoku, Binairo, Bataille d'étoiles, Bataille navale) | oui, tout le dossier |
+| `sons/` | Musique de La Cohue | oui |
 | `manifest.webmanifest` | Nom, couleurs et icônes de l'application installée | oui |
 | `sw.js` | Service worker : jeu jouable hors ligne, réseau d'abord | oui |
 | `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` | Icônes, à générer avec `icone.html` | oui |
@@ -17,7 +19,7 @@ Projet personnel, sans lien avec MesDim ni avec les données de l'entreprise.
 | `essais.html` | Page d'essais : joue chaque jeu avec ses indices et relève les erreurs | non |
 | `LISEZMOI.md` | Ce document | non |
 
-Les 56 jeux :
+Les 68 jeux :
 
 - **grilles logiques** (26) : Camping, Tectonic, Sudoku, Binairo, Bataille d'étoiles, Bataille
   navale, Nonogramme, Calcudoku, Futoshiki, Hitori, Akari, Nurikabe, Relier les paires, Hashi,
@@ -29,7 +31,9 @@ Les 56 jeux :
 - **petits jeux** (9) : Démineur, Solitaire des billes, Allume-tout, Taquin, Code couleurs,
   Pousse-caisses, Tri de couleurs, Tuyaux, Tours de Hanoï ;
 - **jeux de lettres** (2) : Mots mêlés, Mot mystère (listes de mots dans leurs fichiers) ;
-- **arcade** (6) : Phoenix Platinum, Casse-briques, Serpent, La Cohue, Cube Racer, Billard.
+- **aventure** (2) : Évasion (un fichier par lieu, `evasion-<lieu>.js`), Les Profondeurs ;
+- **arcade** (16) : Phoenix Platinum, Casse-briques, Serpent, La Cohue, Cube Racer, Billard, Fusion, La Tour,
+  Survivant, Rebonds, Blocs à poser, Bulles, Ascension, Hélice, Orbite, Flipper.
 
 **Modes de Phoenix** (décembre 2026), choisis sur la fiche du jeu :
 

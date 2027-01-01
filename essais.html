@@ -13,9 +13,13 @@ const JEUX=['grilles','nonogramme','calcudoku','futoshiki','hitori','akari','nur
   'klondike','freecell','mahjong','spider','pyramide','golf',
   'reversi','puissance4','dames','awale','gomoku','moulin','morpion',
   'demineur','billes','allume','taquin','code','caisses','tubes','tuyaux','hanoi',
-  'motsmeles','motmystere','phoenix','briques','serpent','cohue','cube','billard'];
+  'motsmeles','motmystere','phoenix','briques','serpent','cohue','cube','billard',
+  'evasion','profondeurs','fusion','tour','survivant','rebonds','blocs','bulles','ascension','helice','orbite','flipper'];
 const NOUVEAUX=['slitherlink','masyu','rails','shikaku','galaxies','gratteciel','kakuro','killer','irregulier','hidato','heyawake','aquarium',
-  'spider','pyramide','golf','awale','gomoku','moulin','morpion','caisses','tubes','tuyaux','hanoi','motsmeles','motmystere','briques','serpent','cohue','cube','billard'];
+  'spider','pyramide','golf','awale','gomoku','moulin','morpion','caisses','tubes','tuyaux','hanoi','motsmeles','motmystere','briques','serpent','cohue','cube','billard',
+  'evasion','profondeurs','fusion','tour','survivant','rebonds','blocs','bulles','ascension','helice','orbite','flipper'];
+/* lieux d'Évasion cités par index.html ; les autres sont chargés par evasion.js */
+const SUITE=['evasion-enigmes','evasion-sousmarin','evasion-temple','evasion-station','evasion-enigmes2','evasion-train','evasion-phare','evasion-pyramide','evasion-labo','evasion-galion','evasion-chateau','evasion-vignettes','evasion-enigmes3','evasion-foire','evasion-musee','evasion-alchimie','evasion-cinema','evasion-cite'];
 const CADRE=location.hash==='#cadre';
 if(CADRE){
   /* neutralise la sauvegarde, puis relève tout ce que la console signale en erreur */
@@ -48,7 +52,7 @@ if(CADRE){
 <body>
 <script>
 if(CADRE){
-  document.write('<div id="app"></div><script src="app.js"><\/script>'+JEUX.map(j=>`<script src="jeux/${j}.js"><\/script>`).join('')+'<script>ESSAIS()<\/script>');
+  document.write('<div id="app"></div><script src="app.js"><\/script><script src="arcade.js"><\/script>'+JEUX.concat(SUITE).map(j=>`<script src="jeux/${j}.js"><\/script>`).join('')+'<script>ESSAIS()<\/script>');
 }else PANNEAU();
 
 /* ---------- panneau : lance les essais et affiche le rapport ---------- */
@@ -56,7 +60,7 @@ function PANNEAU(){
   document.body.innerHTML=`<div class="ess"><div>
     <h1>Essais des jeux</h1>
     <p>Chaque partie est lancée puis jouée avec les indices du jeu. Laissez cet onglet au premier plan : en arrière-plan, le navigateur ralentit tout.</p>
-    <div class="bar"><button class="p" id="new">Tester les 27 nouveaux</button><button id="all">Tout tester</button>
+    <div class="bar"><button class="p" id="new">Tester les nouveaux</button><button id="all">Tout tester</button>
       <select id="one"></select><button id="go1">Tester ce jeu</button>
       <label>Parties par niveau <input id="rep" type="number" min="1" max="20" value="1" style="width:4.5em"></label>
       <button id="stop">Arrêter</button><button id="copy">Copier le rapport</button></div>

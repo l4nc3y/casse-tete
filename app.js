@@ -1,5 +1,6 @@
 /* Casse-tête : moteur commun (accueil en tuiles, fiche, état de partie, outils, historique, records).
    Les jeux sont dans jeux/*.js. Fichier commun aux deux versions (claude.ai et GitHub Pages).
+   Les jeux d'arcade courts passent par un socle, arcade.js, qui a son propre contrat en tête de fichier.
 
    ===== Contrat d'un jeu =====
    Un fichier de jeu s'enregistre ainsi, sans rien utiliser de CT au chargement :
@@ -9,7 +10,7 @@
    Champs de la spec (S = état de la partie, toujours passé en premier argument) :
      name, alias, rule (une phrase), rules (HTML <ul>…</ul><p>…</p>), glyph (contenu SVG, viewBox 0 0 48 48, blanc sur la couleur),
      vignette (contenu SVG, viewBox 0 0 96 96, scène en couleurs de l'accueil et de la fiche ; identifiants de dégradés préfixés v-<jeu>-)
-     fam : 'grilles' | 'cartes' | 'duel' | 'petits' | 'lettres' | 'arcade' ; ord : rang dans la famille ; pal : forest basalt brick ochre plum sea slate moss
+     fam : 'grilles' | 'cartes' | 'duel' | 'petits' | 'lettres' | 'aventure' | 'arcade' ; ord : rang dans la famille ; pal : forest basalt brick ochre plum sea slate moss
      levels : [[clé,libellé],…] (défaut : facile, moyen, difficile, expert) ; label(d) : taille affichée dans la fiche ; labelName (défaut 'Grille')
      noun : 'grille' | 'partie' (défaut : 'grille' si kind, sinon 'partie') ; versus : true pour un duel (victoires et défaites, pas de record de temps)
      modes : [[clé,libellé,phrase],…] et opts : [{k,n,v:[[valeur,libellé],…],if(o),main}] : modes et réglages proposés sur la fiche (facultatif) ;
@@ -60,7 +61,7 @@ const fmt=s=>{s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.f
 const ic=id=>`<svg class="ic" aria-hidden="true"><use href="#${id}"/></svg>`;
 const pic=id=>`<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#${id}"/></svg>`;
 const DIFFS=[['facile','Facile'],['moyen','Moyen'],['difficile','Difficile'],['expert','Expert']];
-const FAMS=[['grilles','Grilles logiques'],['cartes','Cartes et tuiles'],['duel','Contre l’ordinateur'],['petits','Petits jeux'],['lettres','Jeux de lettres'],['arcade','Arcade']];
+const FAMS=[['grilles','Grilles logiques'],['cartes','Cartes et tuiles'],['duel','Contre l’ordinateur'],['petits','Petits jeux'],['lettres','Jeux de lettres'],['aventure','Aventure'],['arcade','Arcade']];
 
 /* ---------- gabarit ---------- */
 const UI=`<symbol id="u-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
@@ -220,7 +221,10 @@ function modesHtml(g){
   const G=GAMES[g],o=curOpt(g);if(!o)return '';
   const vis=(G.opts||[]).filter(q=>!q.if||q.if(o)),row=q=>`<div class="optr"><span class="lab">${q.n}</span>${seg('opt',q.k,q.v,o[q.k],g,q.v.length,q.n)}</div>`;
   const main=vis.filter(q=>q.main),more=vis.filter(q=>!q.main),m=G.modes&&G.modes.find(x=>x[0]===o.mode),ch=more.filter(q=>o[q.k]!==q.v[0][0]).length;
-  return (G.modes?`${seg('opt','mode',G.modes,o.mode,g,G.modes.length===4?2:3,'Mode',' modes'+(G.modes.length===5?' m5':''))}${m&&m[2]?`<p class="rule">${m[2]}</p>`:''}`:'')+main.map(row).join('')
+  /* modeArt(clé) : dessin 96 × 64 d'un mode ; les modes se choisissent alors par vignettes, cochées une fois gagnées */
+  const won=k=>levels(G).filter(([d])=>db.wins[recK(g,d,{...o,mode:k})]).map(l=>l[1]),wl=G.modeArt?won(o.mode):[];
+  const pics=()=>`<div class="vues" role="group" aria-label="${G.modeLabel||'Mode'}">${G.modes.map(([k,n])=>{const w=won(k).length;return `<button data-act="opt" data-g="${g}" data-k="mode" data-v="${k}" aria-pressed="${k===o.mode}"><span class="vue"><svg viewBox="0 0 96 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${G.modeArt(k)}</svg>${w?`<i class="vok" role="img" aria-label="Terminé">${ic('u-check')}</i>`:''}</span><span class="vn">${n}</span></button>`}).join('')}</div>`;
+  return (G.modes?`${G.modeArt?pics():seg('opt','mode',G.modes,o.mode,g,G.modes.length===4||G.modes.length===2?2:3,'Mode',' modes'+(G.modes.length===5?' m5':''))}${wl.length?`<p class="rule"><b>Terminé</b> en niveau ${wl.join(', ').toLowerCase()}.</p>`:''}${m&&m[2]?`<p class="rule">${m[2]}</p>`:''}`:'')+main.map(row).join('')
     +(more.length?`<button class="optb" data-act="opts" data-g="${g}" aria-expanded="${optsOpen}">Réglages${ch?` <b>${ch} modifié${ch>1?'s':''}</b>`:''}<svg class="ic" aria-hidden="true"><use href="#u-back"/></svg></button>${optsOpen?more.map(row).join(''):''}`:'');
 }
 
@@ -1016,8 +1020,11 @@ function makeIcon(){
     const l=document.createElement('link');l.rel='apple-touch-icon';l.href=cv.toDataURL('image/png');(document.head||document.documentElement).appendChild(l);
   }catch(e){}
 }
+/* jeux ajoutés depuis : app.js les charge lui-même quand la page ne les cite pas encore */
+const PLUS=['profondeurs','billard'],HERE=((document.currentScript||{}).src||'app.js').replace(/[^/]*$/,'');
+function loadPlus(){for(const n of PLUS)if(!GAMES[n]&&![...document.scripts].some(s=>s.src.split('?')[0].endsWith(`/jeux/${n}.js`))){const s=document.createElement('script');s.src=`${HERE}jeux/${n}.js`;(document.head||document.documentElement).appendChild(s)}}
 function boot(data){
-  if(booted)return;booted=true;
+  if(booted)return;booted=true;loadPlus();
   loadDb();makeIcon();
   if(/iP(hone|ad|od)/.test(navigator.userAgent)&&!navigator.standalone)
     $('#foot').textContent+=' Pour l’installer : bouton Partager de Safari, puis « Sur l’écran d’accueil ».';
