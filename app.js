@@ -1021,7 +1021,7 @@ function makeIcon(){
   }catch(e){}
 }
 /* jeux ajoutés depuis : app.js les charge lui-même quand la page ne les cite pas encore */
-const PLUS=['profondeurs','billard'],HERE=((document.currentScript||{}).src||'app.js').replace(/[^/]*$/,'');
+const PLUS=['profondeurs','billard','brume'],HERE=((document.currentScript||{}).src||'app.js').replace(/[^/]*$/,'');
 function loadPlus(){for(const n of PLUS)if(!GAMES[n]&&![...document.scripts].some(s=>s.src.split('?')[0].endsWith(`/jeux/${n}.js`))){const s=document.createElement('script');s.src=`${HERE}jeux/${n}.js`;(document.head||document.documentElement).appendChild(s)}}
 function boot(data){
   if(booted)return;booted=true;loadPlus();

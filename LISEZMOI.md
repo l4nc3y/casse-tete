@@ -19,7 +19,7 @@ Projet personnel, sans lien avec MesDim ni avec les données de l'entreprise.
 | `essais.html` | Page d'essais : joue chaque jeu avec ses indices et relève les erreurs | non |
 | `LISEZMOI.md` | Ce document | non |
 
-Les 68 jeux :
+Les 69 jeux :
 
 - **grilles logiques** (26) : Camping, Tectonic, Sudoku, Binairo, Bataille d'étoiles, Bataille
   navale, Nonogramme, Calcudoku, Futoshiki, Hitori, Akari, Nurikabe, Relier les paires, Hashi,
@@ -32,8 +32,8 @@ Les 68 jeux :
   Pousse-caisses, Tri de couleurs, Tuyaux, Tours de Hanoï ;
 - **jeux de lettres** (2) : Mots mêlés, Mot mystère (listes de mots dans leurs fichiers) ;
 - **aventure** (2) : Évasion (un fichier par lieu, `evasion-<lieu>.js`), Les Profondeurs ;
-- **arcade** (16) : Phoenix Platinum, Casse-briques, Serpent, La Cohue, Cube Racer, Billard, Fusion, La Tour,
-  Survivant, Rebonds, Blocs à poser, Bulles, Ascension, Hélice, Orbite, Flipper.
+- **arcade** (17) : Phoenix Platinum, Casse-briques, Serpent, La Cohue, Cube Racer, Billard, Fusion, La Tour,
+  Survivant, Rebonds, Blocs à poser, Bulles, Ascension, Hélice, Orbite, Flipper, Le Dernier Phare.
 
 **Modes de Phoenix** (décembre 2026), choisis sur la fiche du jeu :
 
@@ -75,6 +75,11 @@ Commandes : côtés, glisser ou inclinaison (gyroscope ; réglages dans `TILT`).
 mouvements au premier appui sur Inclinaison et exige une page en https. Le bouton Paysage couche l'image sans dépendre de la rotation de l'écran.
 Deux mondes : `PATTERNS` pour le couloir, `WILD` pour le monde ouvert (grille sans fin, un sentier libre par
 case). `TUNE.ramp` règle la durée de l'accélération, `TUNE.day` celle du cycle jour et nuit, `HOURS` ses couleurs.
+
+**Le Dernier Phare** (`jeux/brume.js`, janvier 2027) : défense de tours en 3D, jeu original. Douze îles, trois difficultés, sans fin et
+défi du jour. Réglages en tête du fichier : `TOWERS` (tours et spécialisations), `FOES` (créatures), `MAPS` (îles et chemins), `HPM`
+(résistance par île, calibrée avec un joueur automatique), `SHOP` (atelier), `MODS` (défi du jour), `BIO` (couleurs des îles). Le calcul de
+la bataille ne dépend ni de l'écran ni du son. Progression sous la clé `casse-tete.brume`. WebGL 2 requis.
 
 **iPhone** (`iphone.js`) : sur l'icône de l'écran d'accueil, iOS peut décaler les appuis de la hauteur de la barre
 d'état. Le fichier recale la page, mesure le décalage restant par deux cibles et corrige les appuis pour tous les
