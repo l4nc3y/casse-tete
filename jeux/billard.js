@@ -738,39 +738,97 @@ function ribbon(o,pts,w,c,a0,a1,z){for(let i=0;i+1<pts.length;i++){const p=pts[i
 function ring(o,x,y,r,w,c,a,fill){const n=36;for(let i=0;i<n;i++){const s=i/n*2*PI,t=(i+1)/n*2*PI,P=(k,R)=>[x+R*Math.cos(k),y+R*Math.sin(k),.0014,...c];if(fill)o.push(...P(s,0),fill,...P(s,r),fill,...P(t,r),fill);o.push(...P(s,r-w),a,...P(s,r),a,...P(t,r),a,...P(s,r-w),a,...P(t,r),a,...P(t,r-w),a)}}
 
 /* ==================== 5. préférences, sons ==================== */
+/* Sons calculés d'après la physique des chocs, sans enregistrement.
+   Deux billes qui se heurtent ne tintent pas : leurs vibrations propres sont inaudibles. Ce qu'on entend est l'air poussé par leur arrêt
+   et leur départ brusques. La force suit la loi de Hertz pendant environ 0,28 ms, plus brève quand le choc est vif (mesures : 0,25 à 0,3 ms) ;
+   chaque bille rayonne comme une sphère accélérée, de réponse e^-u (cos u - sin u), u = ct/R. Le tapis renvoie une partie du son, puis la salle.
+   Queue : contact d'environ 1 ms, et fût en bois qui résonne. Bande : contact long et mou, étoffe et bois. */
+const SR=48000,mkN=s=>{let a=s|0||1;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
+const SND={ /* fonctions pures : rendent des tableaux d'échantillons */
+  /* choc rayonné par une sphère accélérée : dur, durée du contact en s ; R rayon ; lst [[retard, gain],…] */
+  puls(dur,R,lst,len){
+    const O=4,sr=SR*O,N=Math.ceil(len*sr),f=Math.ceil(dur*sr),w=343/R/sr,L=Math.ceil(8/w),p=new Float32Array(N),h=new Float32Array(L);for(let i=0;i<L;i++){const u=i*w;h[i]=Math.exp(-u)*(Math.cos(u)-Math.sin(u))}
+    const q=new Float32Array(f+L);for(let i=0;i<f;i++){const F=Math.pow(Math.sin(PI*(i+.5)/f),1.5);for(let j=0;j<L;j++)q[i+j]+=F*h[j]}
+    for(const [d,g] of lst){const o=Math.round(d*sr);for(let i=0;i<q.length&&i+o<N;i++)p[i+o]+=q[i]*g}
+    /* retour à la cadence normale, avec filtre */
+    const M=Math.floor(N/O),o=new Float32Array(M),K=24,c=[];let s=0;for(let k=-K;k<=K;k++){const x=k/O*.94,v=(k?Math.sin(PI*x)/(PI*x):1)*(.54+.46*Math.cos(PI*k/K));c.push(v);s+=v}for(let i=0;i<M;i++){let a=0;for(let k=-K;k<=K;k++){const j=i*O+k;if(j>=0&&j<N)a+=p[j]*c[k+K]}o[i]=a/s}return o;
+  },
+  norm(a,g){let m=0;for(const v of a)m=Math.max(m,Math.abs(v));m=(g||1)/(m||1);for(let i=0;i<a.length;i++)a[i]*=m;return a},
+  add(o,a,t,g){const k=Math.round((t||0)*SR);for(let i=0;i<a.length&&i+k<o.length;i++)o[i+k]+=a[i]*(g===undefined?1:g);return o},
+  /* corps qui résonne : [[fréquence, force, amortissement en s],…], attaque douce at */
+  body(o,t,L,g,R,at){const k=Math.round(t*SR);for(const [f,a,d] of L){const w=TAU2*f*(1+(R()-.5)*.05)/SR,ph=R()*.6,n=Math.min(o.length-k,Math.ceil(d*7*SR)),A=a*g*(.8+.4*R()),e=Math.exp(-1/(d*SR)),q=1/(at||.0004)/SR;let x=1;for(let i=0;i<n;i++){o[i+k]+=A*x*Math.sin(w*i+ph)*Math.min(1,i*q);x*=e}}return o},
+  /* souffle filtré : deux passe-bas et un passe-haut, enveloppe en cloche puis décroissance */
+  hiss(o,t,len,lo,hi,g,R,at){const k=Math.round(t*SR),n=Math.min(o.length-k,Math.ceil(len*6*SR)),a=1-Math.exp(-TAU2*hi/SR),b2=1-Math.exp(-TAU2*lo/SR),A=(at||.0006)*SR;const q=new Float32Array(Math.max(0,n));let x=0,y=0,z=0,m=1e-9;for(let i=0;i<n;i++){const r=R()*2-1;x+=a*(r-x);y+=a*(x-y);z+=b2*(y-z);m=Math.max(m,Math.abs(q[i]=(y-z)*Math.min(1,i/A)*Math.exp(-i/(len*SR))))}for(let i=0;i<n;i++)o[i+k]+=q[i]*g/m;return o},
+  ball(v,R){ /* bille contre bille, v en m/s */
+    const r=.0286,dur=clamp(.00028*Math.pow(Math.max(v,.05),-.2),.00019,.00046)*(1+(R()-.5)*.06),c=.45+.5*R(),d=2*r*c/343,e=2*r*(.35+.5*R())/343;
+    const o=SND.puls(dur,r,[[.0003,1],[.0003+d,-.92],[.0003+e,.5],[.0003+d+e,-.45]],.09);SND.norm(o);
+    SND.hiss(o,.0003,.00045,4500,12000,.14*Math.min(1,.4+v*.15),R,.0001);SND.body(o,.0004,[[178,.012,.022],[262,.015,.02],[415,.018,.014],[640,.022,.009],[1020,.025,.005]],1,R,.0008);return SND.norm(o,.95);
+  },
+  cue(v,R){ /* cuir sur la bille, puis fût en érable : modes de flexion et mode de longueur vers 1,4 kHz */
+    const o=SND.puls(.0011*Math.pow(Math.max(v,.2),-.1),.0286,[[.0003,1],[.00042,.4]],.12);SND.norm(o,.55);SND.hiss(o,.0003,.0011,900,5200,.34,R,.0003);
+    SND.body(o,.0005,[[235,.1,.013],[410,.18,.011],[690,.28,.008],[1010,.25,.007],[1395,.28,.008],[2050,.13,.005],[2790,.11,.004],[4180,.05,.0025]],1,R,.0005);return SND.norm(o,.95);
+  },
+  rail(v,R){const o=new Float32Array(SR*.3|0),h=Math.min(1,v/4);SND.hiss(o,0,.0055,260,1100+1700*h,.95,R,.0018);SND.body(o,.0008,[[88,.13,.03],[142,.24,.028],[214,.28,.022],[330,.28,.016],[505,.24,.011],[790,.14+.12*h,.007],[1250,.05+.1*h,.0045]],1,R,.0028);return SND.norm(o,.95)},
+  jaw(v,R){const o=new Float32Array(SR*.25|0);SND.hiss(o,0,.0035,400,3400,.9,R,.0006);SND.body(o,.0004,[[118,.14,.03],[196,.26,.025],[310,.32,.018],[520,.32,.011],[880,.24,.007],[1480,.14,.004]],1,R,.0012);return SND.norm(o,.95)},
+  slate(v,R){const o=SND.puls(.0006,.0286,[[.0003,1]],.25);SND.norm(o,.5);SND.hiss(o,.0002,.0016,500,3800,.5,R,.0003);SND.body(o,.0004,[[155,.14,.028],[248,.25,.026],[372,.32,.02],[575,.34,.014],[860,.3,.009],[1340,.2,.006]],1,R,.0006);return SND.norm(o,.95)},
+  low(a,f){const o=new Float32Array(a.length),k=1-Math.exp(-TAU2*f/SR);let x=0,y=0;for(let i=0;i<a.length;i++){x+=k*(a[i]-x);y+=k*(x-y);o[i]=y}return o},
+  /* poche : fond de cuir, rebond, puis filet (snooker) ou retour de bille par la gouttière */
+  pot(net,R){
+    const o=new Float32Array(SR*(net?.8:1.75)|0);SND.hiss(o,0,.010,160,1900,.95,R,.001);SND.body(o,.0005,[[74,.24,.05],[112,.34,.045],[168,.4,.036],[255,.38,.026],[400,.32,.017],[640,.22,.01],[1020,.1,.006]],1,R,.0014);
+    const t1=.085+R()*.03;SND.hiss(o,t1,.008,160,1500,.42,R,.001);SND.body(o,t1,[[96,.14,.04],[150,.18,.034],[240,.18,.022],[420,.13,.012]],1,R,.0015);
+    if(net){SND.add(o,SND.low(SND.ball(.6,R),2600),.16+R()*.05,.22);SND.hiss(o,.2,.03,300,2200,.07,R,.01);return SND.norm(o,.9)}
+    const t0=.2,t2=1.12+R()*.16,n=(t2-t0)*SR|0,k=t0*SR|0;let x=0,y=0,z=0,ph=0;const ph0=R()*6;for(let i=0;i<n;i++){const u=i/n,f=420+380*u,a=1-Math.exp(-TAU2*f/SR);x+=a*(R()*2-1-x);y+=a*(x-y);z+=.012*(y-z);ph+=TAU2*(6+7*u)/SR;o[i+k]+=(y-z)*(.62+.38*Math.sin(ph+ph0))*1.05*Math.min(1,u*9)*Math.min(1,(1-u)*14)}
+    for(let t=t0+.05;t<t2-.04;t+=.05+R()*.13)SND.body(o,t,[[300,.03,.008],[520,.035,.006],[910,.025,.004]],.5+R(),R,.0006);
+    SND.add(o,SND.low(SND.ball(.9,R),2300),t2,.42);SND.body(o,t2,[[130,.14,.035],[230,.16,.028],[390,.12,.016]],1,R,.001);SND.add(o,SND.low(SND.ball(.3,R),2000),t2+.06+R()*.03,.13);return SND.norm(o,.9);
+  },
+  off(R){const o=new Float32Array(SR*1.9|0);let t=.0,d=.44,g=1;while(d>.035){const q=new Float32Array(SR*.2|0);SND.add(q,SND.norm(SND.puls(.0004,.0286,[[.0003,1]],.02)),0,.4);SND.body(q,.0003,[[92,.25,.04],[148,.38,.034],[232,.42,.026],[365,.4,.018],[590,.34,.012],[960,.22,.007]],1,R,.0006);SND.add(o,q,t,g);t+=d;d*=.7;g*=.66}SND.hiss(o,t,.14,120,700,.1,R,.05);return SND.norm(o,.95)},
+  knock(R){const o=new Float32Array(SR*.5|0);for(const [t,g] of [[0,1],[.17,.8]]){SND.hiss(o,t,.002,250,2600,.6*g,R);SND.body(o,t,[[128,.2,.028],[205,.34,.024],[330,.42,.017],[520,.36,.011],[840,.24,.007]],g,R,.0007)}return SND.norm(o,.95)},
+  tick(R){const o=new Float32Array(SR*.05|0);SND.hiss(o,0,.0008,900,4500,.4,R,.0002);SND.body(o,0,[[620,.3,.006],[1180,.35,.004],[2100,.16,.002]],1,R,.0003);return SND.norm(o,.9)},
+  /* quelques spectateurs qui applaudissent, de part et d'autre */
+  clap(R){const l=new Float32Array(SR*3.2|0),r=new Float32Array(SR*3.2|0);for(let p=0;p<15;p++){const per=.2+R()*.07,pan=R(),hi=1500+R()*2200,lo=350+R()*500,g=.35+.65*R(),end=1.5+R()*1.3;let t=R()*.35;while(t<end){const q=new Float32Array(SR*.05|0);SND.hiss(q,0,.0035+R()*.003,lo,hi,g*Math.min(1,(end-t)*1.6+.25),R,.0005);SND.body(q,0,[[lo*1.7,.05*g,.006]],1,R);SND.add(l,q,t,Math.cos(pan*PI/2));SND.add(r,q,t+.0006*(pan-.5)+.0005,Math.sin(pan*PI/2));t+=per*(1+(R()-.5)*.16)}}let m=0;for(let i=0;i<l.length;i++)m=Math.max(m,Math.abs(l[i]),Math.abs(r[i]));for(let i=0;i<l.length;i++){l[i]*=.9/m;r[i]*=.9/m}return[l,r]},
+  /* roulement sur le drap : souffle sourd, irrégulier, en boucle */
+  roll(R){const n=SR*3|0,X=SR*.4|0,a=new Float32Array(n+X);let x=0,y=0,z=0,m=0;for(let i=0;i<n+X;i++){x+=.11*(R()*2-1-x);y+=.11*(x-y);z+=.006*(y-z);if(i%64===0)m+=.02*(R()*2-1-m*.6);a[i]=(y-z)*(1+clamp(m*6,-.5,.5))}const o=new Float32Array(n);for(let i=0;i<n;i++)o[i]=i<X?a[i]*Math.sqrt(i/X)+a[n+i]*Math.sqrt(1-i/X):a[i];return SND.norm(o,.8)},
+  /* salle de billard : bois, lampe, plafond, murs, puis fond diffus d'environ une demi-seconde, plus mat dans l'aigu */
+  room(sr,R){const n=sr*.62|0,ch=[];for(let c=0;c<2;c++){const o=new Float32Array(n);for(const [t,g,k] of [[1.1,.22,.7],[2.3,.15,.6],[4.6,.22,.62],[7.9,.19,.5],[10.6,.17,.45],[13.7,.14,.4],[17.9,.13,.36],[23.5,.1,.32]]){let i=Math.round((t*(1+(R()-.5)*.14))*sr/1000),x=g*(c?.85+.3*R():1);const s=R()<.5?-1:1;for(let j=0;j<30&&i<n;j++,i++){o[i]+=s*x*k;x*=1-k}}
+      let x=0,y=0;const i0=sr*.006|0;for(let i=i0;i<n;i++){const t=(i-i0)/sr,f=7200*Math.exp(-t*5.2)+900,a=1-Math.exp(-TAU2*f/sr);x+=a*((R()*2-1)-x);o[i]+=x*.036*Math.min(1,t*90)*Math.exp(-t*6.9/.46)*(1+.7*Math.exp(-t*9))}ch.push(o)}return ch}
+};
+const TAU2=PI*2;
+/* banque de sons : plusieurs forces et plusieurs tirages, pour qu'aucun choc ne se répète à l'identique */
+const LAY=[.15,.5,1.4,3.2,7];
+function bank(){const R=mkN(20270102),B={bb:LAY.map(v=>[0,1,2,3].map(()=>SND.ball(v,R)))};for(const [k,f,V] of [['cue','cue',[.6,3]],['rail','rail',[.5,1.6,4]],['leather','jaw',[1]],['bump','slate',[1]]])B[k]=V.map(v=>[0,1,2].map(()=>SND[f](v,R)));B.pot=[[0,1,2].map(()=>SND.pot(0,R))];B.net=[[0,1].map(()=>SND.pot(1,R))];B.off=[[SND.off(R)]];B.foul=[[SND.knock(R)]];B.click=[[0,1].map(()=>SND.tick(R))];B.win=[[SND.clap(R)]];B.roll=SND.roll(R);return B}
 const PREF='casse-tete.billard';
 let pref={vol:.7,sens:1,q:'haute',aim:'normale',cloth:'auto',ls:0,st:{},best:{},def:{},cam:'vis',lv:'moyen',seen:0,pitch:.3,dist:1},SAVE=null;
 try{const o=JSON.parse(localStorage.getItem(PREF)||'{}');Object.assign(pref,o.pref||{});SAVE=o.save||null}catch(e){}
 const savePref=()=>{try{localStorage.setItem(PREF,JSON.stringify({pref,save:SAVE}))}catch(e){}};
-let ac=null,mast=null,noise=null,roll=null;
+let ac=null,bus=null,outG=null,BK=null,roll=null;const BUF=new Map(),lastV={};
+const ready=()=>BK||(BK=bank());
 function audio(){
-  if(!pref.vol)return;
-  try{if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;ac=new C();mast=ac.createDynamicsCompressor();const g=ac.createGain();mast.g=g;mast.connect(g);g.connect(ac.destination)}mast.g.gain.value=pref.vol;if(ac.state!=='running')ac.resume().catch(()=>{})}catch(e){ac=null}
+  if(!pref.vol&&!ac)return;
+  try{if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;ac=new C();ready();
+      bus=ac.createGain();outG=ac.createGain();/* écrêtage doux : les chocs violents saturent un peu, sans étouffer la salle qui suit */const lim=ac.createWaveShaper(),cu=new Float32Array(2049),pre=ac.createGain();for(let i=0;i<2049;i++)cu[i]=Math.tanh((i/1024-1)*4*1.5);lim.curve=cu;pre.gain.value=.25;pre.connect(lim);
+      const rm=SND.room(ac.sampleRate,mkN(77)),ir=ac.createBuffer(2,rm[0].length,ac.sampleRate);rm.forEach((d,i)=>ir.getChannelData(i).set(d));const cv2=ac.createConvolver();cv2.normalize=false;cv2.buffer=ir;
+      bus.connect(pre);bus.connect(cv2);cv2.connect(pre);lim.connect(outG);outG.connect(ac.destination)}
+    outG.gain.value=pref.vol*1.35;if(ac.state!=='running')ac.resume().catch(()=>{})}catch(e){}
 }
-function nbuf(){if(!noise){noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}return noise}
-/* un son : partiels amortis et souffle filtré */
-function strikeSnd(parts,nz){
-  if(!ac||!pref.vol||ac.state!=='running')return;const T=ac.currentTime;
-  for(const [f,v,t] of parts){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(v,T);g.gain.exponentialRampToValueAtTime(.0001,T+t);o.connect(g);g.connect(mast);o.start(T);o.stop(T+t+.01)}
-  for(const [f,q,v,t,ty] of nz||[]){const s=ac.createBufferSource(),b=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nbuf();b.type=ty||'bandpass';b.frequency.value=f;b.Q.value=q;g.gain.setValueAtTime(v,T);g.gain.exponentialRampToValueAtTime(.0001,T+t);s.connect(b);b.connect(g);g.connect(mast);s.start(T,Math.random()*1.5,t+.02)}
+function bufOf(a){let b=BUF.get(a);if(!b){const L=Array.isArray(a)?a:[a];b=ac.createBuffer(L.length,L[0].length,SR);L.forEach((d,i)=>b.getChannelData(i).set(d));BUF.set(a,b)}return b}
+/* joue un son : gain, retard en s, hauteur, place à l'écran de -1 à 1 */
+function play(a,g,dly,rate,pan){
+  const s=ac.createBufferSource(),v=ac.createGain();s.buffer=bufOf(a);s.playbackRate.value=rate||1;v.gain.value=g;s.connect(v);let o=v;if(pan&&ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=clamp(pan,-1,1)*.65;v.connect(p);o=p}o.connect(bus);s.start(ac.currentTime+.004+(dly||0));
 }
-function snd(k,v){
-  if(k==='bb'){const a=Math.min(1,Math.pow(v/4.5,.8));if(a<.012)return;const j=1+(Math.random()-.5)*.06;strikeSnd([[2650*j,a*.34,.03],[5200*j,a*.20,.018],[7900*j,a*.1,.011],[920*j,a*.1,.03]],[[4200,.8,a*.5,.008]])}
-  else if(k==='rail'){const a=Math.min(1,v/4);if(a<.02)return;strikeSnd([[118,a*.5,.11],[205,a*.22,.07]],[[420,.7,a*.5,.05],[1500,.8,a*.09,.03]])}
-  else if(k==='cue'){const a=Math.min(1,.12+v/6);strikeSnd([[1180,a*.18,.03],[640,a*.2,.04],[190,a*.2,.06]],[[2300,.9,a*.3,.014]])}
-  else if(k==='pot'){strikeSnd([[96,.5,.2],[150,.25,.14]],[[300,.8,.6,.13],[900,1.1,.18,.07]]);setTimeout(()=>{strikeSnd([[140,.14,.5]],[[240,1.4,.28,.7]])},130);setTimeout(()=>snd('bb',.7),760)}
-  else if(k==='leather')strikeSnd([[130,Math.min(.4,v*.12),.1]],[[520,.8,Math.min(.5,v*.16),.06]]);
-  else if(k==='bump')strikeSnd([[88,Math.min(.5,v*.3),.09]],[[260,.7,Math.min(.5,v*.3),.05]]);
-  else if(k==='off')strikeSnd([[75,.5,.16]],[[320,.7,.7,.1]]);
-  else if(k==='click')strikeSnd([[760,.07,.04]]);
-  else if(k==='win')[523,659,784,1047].forEach((f,i)=>setTimeout(()=>strikeSnd([[f,.16,.5],[f*2,.05,.3]]),i*110));
-  else if(k==='foul')strikeSnd([[196,.16,.35],[185,.14,.4]]);
+function pickS(L,k){let i=Math.random()*L.length|0;if(L.length>1&&lastV[k]===i)i=(i+1)%L.length;lastV[k]=i;return L[i]}
+/* force d'un son selon la vitesse : [vitesse de référence, exposant, gain, seuil] */
+const LOUD={bb:[5.5,.6,1,.012],rail:[4,.95,.5,.05],cue:[6,.6,.62,0],leather:[3,.8,.6,.2],bump:[2.2,.8,.6,.3]};
+function snd(k,v,o){ /* o : {d retard, p place, n distance} */
+  if(!ac||!pref.vol||ac.state!=='running')return;const B=ready();o=o||{};const R0=P?TT(P).R:.0286,near=1/(.72+.28*(o.n||1)),j=1+(Math.random()-.5)*.03;
+  const l=LOUD[k];if(l){if(v<l[3])return;const g=Math.min(1.15,Math.pow(v/l[0],l[1]))*l[2]*near,L=B[k],ref=k==='bb'?LAY:k==='rail'?[.5,1.6,4]:k==='cue'?[.6,3]:[1];let i=0;while(i<ref.length-1&&v>Math.sqrt(ref[i]*ref[i+1]))i++;play(pickS(L[i],k+i),g,o.d,j*(k==='bb'||k==='cue'?.0286/R0:1),o.p);return}
+  if(k==='pot'){const net=P&&P.g==='sn';play(pickS(B[net?'net':'pot'][0],k),.62*near,o.d,j,o.p)}
+  else if(k==='off')play(B.off[0][0],.8,o.d,1,o.p);else if(k==='click')play(pickS(B.click[0],k),.14);else if(k==='foul')play(B.foul[0][0],.4);else if(k==='win')play(B.win[0][0],.5,.25);
 }
-/* roulement : souffle grave dont le volume suit la vitesse des billes */
+/* roulement : le volume et la clarté suivent la vitesse des billes */
 function rollSnd(v){
   if(!ac||ac.state!=='running'||!pref.vol)return;
-  if(!roll){if(v<.05)return;const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nbuf();s.loop=true;f.type='lowpass';f.frequency.value=240;g.gain.value=0;s.connect(f);f.connect(g);g.connect(mast);s.start();roll={f,g}}
-  roll.g.gain.setTargetAtTime(Math.min(.11,v*.018),ac.currentTime,.08);roll.f.frequency.setTargetAtTime(170+Math.min(5,v)*70,ac.currentTime,.1);
+  if(!roll){if(v<.05)return;const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=bufOf(ready().roll);s.loop=true;f.type='lowpass';f.frequency.value=300;f.Q.value=.3;g.gain.value=0;s.connect(f);f.connect(g);g.connect(bus);s.start();roll={f,g}}
+  const u=Math.min(7,v);roll.g.gain.setTargetAtTime(u<.03?0:.013*Math.pow(u,.8),ac.currentTime,.07);roll.f.frequency.setTargetAtTime(260+u*190,ac.currentTime,.1);
 }
 
 /* ==================== 6. déroulement ==================== */
@@ -899,19 +957,20 @@ function scene(){
 let raf=0,lastT=0,slow=0,seen=0;
 const alive=()=>CT.view==='game'&&CT.S&&CT.S.g==='billard';
 function kick(){if(!raf){lastT=performance.now();raf=requestAnimationFrame(frame)}}
-function sounds(w,i){for(;i<w.ev.length;i++){const e=w.ev[i];if(e.k==='pot'&&!replaying){const c=e.i===cueOf(P)&&P.g!=='ca';if(!c)pulse=1}snd(e.k,e.v)}return i}
+/* chaque bruit part à l'instant exact du choc, et non au début de l'image : t0 début du pas, k vitesse du temps */
+function sounds(w,i,t0,k){for(;i<w.ev.length;i++){const e=w.ev[i];if(e.k==='pot'&&!replaying){const c=e.i===cueOf(P)&&P.g!=='ca';if(!c)pulse=1}const b=e.k==='cue'?w.b[e.i]:w.b.find(q=>q.n===e.i),s=b&&toScreen([b.x,b.y,b.R]),o={d:clamp((e.t-t0)/(k||1),0,.06)};if(s){o.p=s[0]/VW*2-1;o.n=s[2]}snd(e.k,e.v,o)}return i}
 let pulse=0;
 function frame(now){
   raf=0;if(!alive()){wake(false);rollSnd(0);fsLeave();return}raf=requestAnimationFrame(frame);
   const dt=Math.min(.05,Math.max(0,(now-lastT)/1000));lastT=now;if(document.hidden||!P)return;clock+=dt;
   if(++seen>50){slow=slow?slow*.98+dt*.02:dt;if(seen>170&&slow>.0225&&cap>.45){cap*=.8;seen=0;slow=0;size()}}
   if(phase==='roll'){
-    let d=dt*(fast?3.5:1);tl+=dt;const go=W.run(d);evi=sounds(W,evi);let v=0;for(const b of W.b)if(b.on&&b.mv)v+=hyp(b.vx,b.vy);rollSnd(v);if(P.g==='ch')P.time+=dt;if(!go||W.t>90)rolled();else if(tl>2.2&&!fast)$('.bil-fast').hidden=false;if(P.g==='ch')timeUp();
+    let d=dt*(fast?3.5:1);tl+=dt;const tw=W.t,go=W.run(d);evi=sounds(W,evi,tw,fast?3.5:1);let v=0;for(const b of W.b)if(b.on&&b.mv)v+=hyp(b.vx,b.vy);rollSnd(v);if(P.g==='ch')P.time+=dt;if(!go||W.t>90)rolled();else if(tl>2.2&&!fast)$('.bil-fast').hidden=false;if(P.g==='ch')timeUp();
   }else if(phase==='fire'){aim.g-=dt*aim.gv;if(aim.g<=0)shoot(aim.v,{a:aim.a,x:aim.x,y:aim.y,el:aim.el0})}
   else if(phase==='wait'){wait-=dt;if(wait<=0){if(P.g==='de'&&!P.over&&P.try)next();else next()}}
   else if(phase==='think')thinkStep(dt);
   else if(phase==='aim'&&P.g==='ch'){P.time+=dt;timeUp()}
-  else if(phase==='replay'){const r=replaying;r.t+=dt;if(r.t>=0){if(!r.hit){r.hit=true;const s=replay.s;r.W.strike(replay.c,Math.cos(s.a),Math.sin(s.a),s.v,s.x,s.y,s.el)}const go=r.W.run(dt*.6);r.ev=sounds(r.W,r.ev);if(!go||r.W.t>20){r.end=(r.end||0)+dt;if(r.end>.9)stopReplay()}}}
+  else if(phase==='replay'){const r=replaying;r.t+=dt;if(r.t>=0){if(!r.hit){r.hit=true;const s=replay.s;r.W.strike(replay.c,Math.cos(s.a),Math.sin(s.a),s.v,s.x,s.y,s.el)}const tw=r.W.t,go=r.W.run(dt*.6);r.ev=sounds(r.W,r.ev,tw,.6);if(!go||r.W.t>20){r.end=(r.end||0)+dt;if(r.end>.9)stopReplay()}}}
   camStep(dt);draw(scene());
 }
 function stopReplay(){if(!replaying)return;const b=replaying.back;replaying=null;rollSnd(0);setPhase(b);if(b==='over')show('over');else if(b==='aim')hudUp();camS=0}
@@ -1099,7 +1158,7 @@ function bindTouch(){
 
 /* ==================== 8. fiche du jeu ==================== */
 const spec={
-  name:'Billard',alias:'Américain, anglais, snooker, français',fam:'arcade',ord:6,pal:'forest',noun:'partie',levels:[['std','Classique']],tally:n=>`${n} réussite${n>1?'s':''}`,
+  name:'Billard',alias:'Américain, anglais, snooker, français',fam:'arcade',ord:16,pal:'forest',noun:'partie',levels:[['std','Classique']],tally:n=>`${n} réussite${n>1?'s':''}`,
   direct:true,still:true,
   rule:'Huit façons de jouer, avec la physique d’une vraie table.',
   rules:'<ul><li>Voir l’écran Aide du jeu.</li></ul>',
@@ -1183,7 +1242,7 @@ const spec={
   resumed(){
     CT.sub('Classique');let ok=!!gl;if(!gl){try{ok=initGL()}catch(e){console.error(e);ok=false}}
     if(!ok){gl=null;P=null;setPhase('no3d');show('no3d');return}
-    seen=0;slow=0;title();camStep(0,true);kick();
+    seen=0;slow=0;title();camStep(0,true);kick();setTimeout(ready,350);
   },
   tools:()=>'',
   act(S,x,b){press(x,b)},
