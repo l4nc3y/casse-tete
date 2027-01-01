@@ -9,9 +9,6 @@ Projet personnel, sans lien avec MesDim ni avec les données de l'entreprise.
 | `index.html` | Page d'entrée : en-tête de l'application installable, chargement des fichiers ci-dessous | oui |
 | `app.css` | Styles communs (accueil en tuiles, fiche, barre de jeu, outils, grilles) | oui |
 | `app.js` | Moteur commun : accueil, fiche, parties, outils, annulation, records. Le contrat d'un jeu est décrit en tête du fichier | oui |
-| `arcade.js` | Socle des dix jeux d'arcade courts (Fusion à Flipper) : toile, boucle, pause, sons, effets, défi du jour. Sans lui, ces dix jeux n'apparaissent pas | oui |
-| `iphone.js` | Correctif des appuis décalés sur l'icône de l'écran d'accueil | oui |
-| `sons/` | Musique de La Cohue (`cohue.mp3`) | oui, tout le dossier |
 | `jeux/*.js` | Un fichier par jeu ; `grilles.js` regroupe les six premiers (Camping, Tectonic, Sudoku, Binairo, Bataille d'étoiles, Bataille navale) | oui, tout le dossier |
 | `manifest.webmanifest` | Nom, couleurs et icônes de l'application installée | oui |
 | `sw.js` | Service worker : jeu jouable hors ligne, réseau d'abord | oui |
@@ -20,7 +17,7 @@ Projet personnel, sans lien avec MesDim ni avec les données de l'entreprise.
 | `essais.html` | Page d'essais : joue chaque jeu avec ses indices et relève les erreurs | non |
 | `LISEZMOI.md` | Ce document | non |
 
-Les 66 jeux :
+Les 56 jeux :
 
 - **grilles logiques** (26) : Camping, Tectonic, Sudoku, Binairo, Bataille d'étoiles, Bataille
   navale, Nonogramme, Calcudoku, Futoshiki, Hitori, Akari, Nurikabe, Relier les paires, Hashi,
@@ -32,30 +29,7 @@ Les 66 jeux :
 - **petits jeux** (9) : Démineur, Solitaire des billes, Allume-tout, Taquin, Code couleurs,
   Pousse-caisses, Tri de couleurs, Tuyaux, Tours de Hanoï ;
 - **jeux de lettres** (2) : Mots mêlés, Mot mystère (listes de mots dans leurs fichiers) ;
-- **aventure** (1) : Évasion (jeu d'évasion) ;
-- **arcade** (15) : Phoenix Platinum, Casse-briques, Serpent, La Cohue, Cube Racer, Fusion, La Tour,
-  Survivant, Rebonds, Blocs à poser, Bulles, Ascension, Hélice, Orbite, Flipper.
-
-**Les dix jeux d'arcade courts** (24 décembre 2026) partagent `arcade.js`. Les réglages de difficulté
-sont dans le champ `lv` de chaque fichier, avec leur signification en commentaire.
-
-| Jeu | Fichier | Principe | Défi du jour |
-|---|---|---|---|
-| Fusion | `fusion.js` | Lâcher des astres dans un bocal, marier les jumeaux | oui |
-| La Tour | `tour.js` | Poser chaque étage au bon moment | oui |
-| Survivant | `survivant.js` | Tenir face à une horde, armes automatiques, améliorations au choix | non |
-| Rebonds | `rebonds.js` | Salves de billes contre des briques numérotées | oui |
-| Blocs à poser | `blocs.js` | Trois pièces à placer, lignes et colonnes à effacer | oui |
-| Bulles | `bulles.js` | Viser et grouper trois bulles semblables | oui |
-| Ascension | `ascension.js` | Rebondir de feuille en feuille, au doigt ou en inclinant | oui |
-| Hélice | `helice.js` | Tourner la tour pour laisser tomber la bille | oui |
-| Orbite | `orbite.js` | Un appui inverse le sens de la comète | oui |
-| Flipper | `flipper.js` | Deux leviers, trois couloirs, six cibles, un puits | non |
-
-Au Défi du jour, le départ et la graine de tirage sont les mêmes toute la journée ; quand le tirage dépend
-de la partie (Blocs à poser, Bulles), la suite change avec les coups joués. Le réglage du son est commun
-aux dix jeux, sous la clé `casse-tete.arcade` du `localStorage` ; l'inclinaison d'Ascension est sous
-`casse-tete.ascension`, et l'iPhone redemande un appui sur Incliner à chaque ouverture.
+- **arcade** (6) : Phoenix Platinum, Casse-briques, Serpent, La Cohue, Cube Racer, Billard.
 
 **Modes de Phoenix** (décembre 2026), choisis sur la fiche du jeu :
 
@@ -83,15 +57,8 @@ couleur étant réservée aux dangers, aux braises et à la lueur du joueur. Si 
 la finesse de l'image baisse d'elle-même. Paysage plein écran : vrai plein écran verrouillé
 sur Android ; sur iPhone, où les pages web n'y ont pas droit, l'image est tournée d'un quart de tour
 (classes `coh-ls` et `coh-rot` de `<html>`, sans effet sur les autres jeux). La musique est `sons/cohue.mp3`,
-fournie par Thierry et libre de droits (confirmé le 24/12/2026) ; sans ce fichier, le jeu ne joue que
-ses compositions. De 33 s à 1 min 45, elle forme une boucle parfaite de 72 s. Le jeu l'analyse au
-premier lancement (`listen` : tempo, mesures, notes de chaque mesure), puis enchaîne au hasard huit
-versions fabriquées en direct (`MUS`, table `PL`) : l'original, Abysses, Tambours, Galop, Brume, Éclats,
-Veillée et Cortège. Aucun fichier de plus : elles transforment le morceau et y ajoutent des instruments
-de synthèse. S'y mêlent huit compositions originales dans un style proche (table `OWN`, fonction `piece`),
-qui n'empruntent rien au morceau : La Meute, Steppe, Boréale, Forge, Caravane, Sept lieues, Néon et Valse des
-ombres ; accords, tempo et mélodie sont retirés au sort à chaque passage. Le bouton Musique ouvre un écran pour écouter chaque version et en écarter ; il affiche
-aussi le tempo et la tonalité trouvés. Si les coupes tombent à côté du rythme, imposer le découpage dans `GRID`.
+fournie par Thierry (vérifier les droits avant toute publication) : une fois lue jusqu'à 1 min 45,
+elle reprend à 33 s, en boucle ; sans ce fichier, le jeu joue une musique de synthèse.
 Braises, lueurs et record du jour sont sous la clé
 `casse-tete.cohue` du `localStorage`.
 
@@ -104,25 +71,6 @@ Commandes : côtés, glisser ou inclinaison (gyroscope ; réglages dans `TILT`).
 mouvements au premier appui sur Inclinaison et exige une page en https. Le bouton Paysage couche l'image sans dépendre de la rotation de l'écran.
 Deux mondes : `PATTERNS` pour le couloir, `WILD` pour le monde ouvert (grille sans fin, un sentier libre par
 case). `TUNE.ramp` règle la durée de l'accélération, `TUNE.day` celle du cycle jour et nuit, `HOURS` ses couleurs.
-
-**Évasion** (décembre 2026) : jeu d'évasion en images fixes, dessinées en SVG (`jeux/evasion.js`). Une maison, quatre
-étages : hall, bibliothèque, cuisine et cave en Facile ; l'atelier en plus en Moyen, la serre en Difficile, l'observatoire
-en Expert. Codes, ordres et mesures sont tirés au sort par `gen`. Tout le scénario tient dans la table `GOALS` : chaque
-étape y a sa pièce, sa condition, son effet et ses pistes, et l'aide lit la même table. Dessins des pièces dans `ROOMS`,
-gros plans dans `ZOOMS`, textes à lire dans `PAPERS`. Le réglage du son est sous la clé `casse-tete.evasion`.
-
-Les autres lieux d'Évasion ont cinq tableaux chacun et se choisissent sur la fiche du jeu : Sous-marin
-(`evasion-sousmarin.js`), Temple (`evasion-temple.js`), Station spatiale (`evasion-station.js`), Train de nuit
-(`evasion-train.js`), Phare (`evasion-phare.js`), Pyramide (`evasion-pyramide.js`), Labo secret (`evasion-labo.js`),
-Galion (`evasion-galion.js`), Château hanté (`evasion-chateau.js`), Fête foraine (`evasion-foire.js`), Musée la nuit
-(`evasion-musee.js`), Alchimiste (`evasion-alchimie.js`), Studio de cinéma (`evasion-cinema.js`), Cité engloutie
-(`evasion-cite.js`). Ils partagent trois bibliothèques d'énigmes, à charger avant eux : `evasion-enigmes.js`
-(interrupteurs, code, carte, réglages liés, déductions, ordre, câbles, dalles, miroirs, balance, onde),
-`evasion-enigmes2.js` (tuyaux, labyrinthe, signal en morse, mélodie, motif, triage, formule) et `evasion-enigmes3.js`
-(palais des glaces, lasers, mélanges, montage, écluses). Les vignettes de la fiche sont dans `evasion-vignettes.js`,
-une par lieu ; un lieu gagné y porte une coche. Tout jeu peut avoir les siennes : champ `modeArt(clé)` du contrat, qui
-rend un dessin SVG de 96 × 64. Pour ajouter un lieu : un fichier `jeux/evasion-<lieu>.js` qui appelle `ESC.add(...)`
-(format décrit dans `evasion.js`) et sa vignette, à déclarer dans les deux `index.html`, `sw.js` et `essais.html`.
 
 **iPhone** (`iphone.js`) : sur l'icône de l'écran d'accueil, iOS peut décaler les appuis de la hauteur de la barre
 d'état. Le fichier recale la page, mesure le décalage restant par deux cibles et corrige les appuis pour tous les
@@ -179,9 +127,9 @@ sous la clé `casse-tete.phoenix` du `localStorage`.
    (par exemple `casse-tete`). Il doit être **public** avec un compte gratuit
    (un dépôt privé n'a GitHub Pages qu'avec un abonnement payant).
 3. **Fichiers** : « Add file », puis « Upload files ». Glisser `index.html`, `app.css`,
-   `app.js`, `arcade.js`, `iphone.js`, `manifest.webmanifest`, `sw.js`, les trois PNG
-   **et les dossiers `jeux` et `sons` entiers** (le glisser-déposer d'un dossier garde son
-   arborescence), puis « Commit changes ».
+   `app.js`, `manifest.webmanifest`, `sw.js`, les trois PNG **et le dossier `jeux`
+   entier** (le glisser-déposer d'un dossier garde son arborescence), puis
+   « Commit changes ».
 4. **Pages** : Settings, puis Pages. Dans « Build and deployment », choisir la source
    « Deploy from a branch », la branche `main` et le dossier `/ (root)`, puis Save.
    L'adresse s'affiche après une à deux minutes :
@@ -212,12 +160,15 @@ sous la clé `casse-tete.phoenix` du `localStorage`.
 
 - `Personnel/index.html` : page publiée sur claude.ai
   (https://claude.ai/artifact/6SJsL2kSJzuazyVYXxSnQ7). Contenu seul, sans en-tête
-  HTML ; `app.css`, `app.js`, `arcade.js`, `jeux/*.js` et `sons/cohue.mp3` sont publiés avec
-  elle, depuis ce dossier. `iphone.js` n'y est pas chargé : il ne corrige que l'icône de l'écran
-  d'accueil de la version GitHub Pages.
+  HTML ; `app.css`, `app.js` et `jeux/*.js` sont publiés avec elle, depuis ce dossier.
 - `Personnel/github-pages/index.html` : document complet. Il ajoute les marges de
   sécurité haut et bas de l'iPhone, le manifeste, les icônes statiques et le service
   worker.
 
 Le code des jeux n'existe qu'une fois, dans ce dossier : les deux pages se limitent à
-leur en-tête et à la liste des fichiers à charger (même liste, même ordre, `iphone.js` excepté).
+leur en-tête et à la liste des fichiers à charger (même liste, même ordre).
+
+**Billard** (`jeux/billard.js`) : huit modes (8-Ball, 9-Ball, Blackball, Snooker, Carambole, Contre la montre, Défis,
+Entraînement), seul, à deux ou contre l'ordinateur. Toutes les constantes physiques sont dans `PHY` et les dimensions des
+tables dans `TABLES`, avec leurs sources en tête du fichier. Les règles sont dans `GAMES`, les défis dans `DEFIS`, les
+niveaux de l'adversaire dans `LEVELS`. Parties, réglages et records sous la clé `casse-tete.billard`. WebGL 2 requis.
