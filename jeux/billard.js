@@ -777,9 +777,9 @@ const SND={ /* fonctions pures : rendent des tableaux d'échantillons */
     const o=new Float32Array(SR*(net?.8:1.75)|0);SND.hiss(o,0,.010,160,1900,.95,R,.001);SND.body(o,.0005,[[74,.24,.05],[112,.34,.045],[168,.4,.036],[255,.38,.026],[400,.32,.017],[640,.22,.01],[1020,.1,.006]],1,R,.0014);
     const t1=.085+R()*.03;SND.hiss(o,t1,.008,160,1500,.42,R,.001);SND.body(o,t1,[[96,.14,.04],[150,.18,.034],[240,.18,.022],[420,.13,.012]],1,R,.0015);
     if(net){SND.add(o,SND.low(SND.ball(.6,R),2600),.16+R()*.05,.22);SND.hiss(o,.2,.03,300,2200,.07,R,.01);return SND.norm(o,.9)}
-    const t0=.2,t2=1.12+R()*.16,n=(t2-t0)*SR|0,k=t0*SR|0;let x=0,y=0,z=0,ph=0;const ph0=R()*6;for(let i=0;i<n;i++){const u=i/n,f=420+380*u,a=1-Math.exp(-TAU2*f/SR);x+=a*(R()*2-1-x);y+=a*(x-y);z+=.012*(y-z);ph+=TAU2*(6+7*u)/SR;o[i+k]+=(y-z)*(.62+.38*Math.sin(ph+ph0))*1.05*Math.min(1,u*9)*Math.min(1,(1-u)*14)}
-    for(let t=t0+.05;t<t2-.04;t+=.05+R()*.13)SND.body(o,t,[[300,.03,.008],[520,.035,.006],[910,.025,.004]],.5+R(),R,.0006);
-    SND.add(o,SND.low(SND.ball(.9,R),2300),t2,.42);SND.body(o,t2,[[130,.14,.035],[230,.16,.028],[390,.12,.016]],1,R,.001);SND.add(o,SND.low(SND.ball(.3,R),2000),t2+.06+R()*.03,.13);return SND.norm(o,.9);
+    const t0=.2,t2=1.12+R()*.16,n=(t2-t0)*SR|0,k=t0*SR|0;let x=0,y=0,z=0,ph=0;const ph0=R()*6;for(let i=0;i<n;i++){const u=i/n,f=420+380*u,a=1-Math.exp(-TAU2*f/SR);x+=a*(R()*2-1-x);y+=a*(x-y);z+=.012*(y-z);ph+=TAU2*(6+7*u)/SR;o[i+k]+=(y-z)*(.62+.38*Math.sin(ph+ph0))*.22*Math.min(1,u*9)*Math.min(1,(1-u)*14)}
+    for(let t=t0+.05;t<t2-.04;t+=.05+R()*.13)SND.body(o,t,[[300,.03,.008],[520,.035,.006],[910,.025,.004]],.2+.3*R(),R,.0006);
+    SND.add(o,SND.low(SND.ball(.9,R),2300),t2,.22);SND.body(o,t2,[[130,.14,.035],[230,.16,.028],[390,.12,.016]],.5,R,.001);SND.add(o,SND.low(SND.ball(.3,R),2000),t2+.06+R()*.03,.13);return SND.norm(o,.9);
   },
   off(R){const o=new Float32Array(SR*1.9|0);let t=.0,d=.44,g=1;while(d>.035){const q=new Float32Array(SR*.2|0);SND.add(q,SND.norm(SND.puls(.0004,.0286,[[.0003,1]],.02)),0,.4);SND.body(q,.0003,[[92,.25,.04],[148,.38,.034],[232,.42,.026],[365,.4,.018],[590,.34,.012],[960,.22,.007]],1,R,.0006);SND.add(o,q,t,g);t+=d;d*=.7;g*=.66}SND.hiss(o,t,.14,120,700,.1,R,.05);return SND.norm(o,.95)},
   knock(R){const o=new Float32Array(SR*.5|0);for(const [t,g] of [[0,1],[.17,.8]]){SND.hiss(o,t,.002,250,2600,.6*g,R);SND.body(o,t,[[128,.2,.028],[205,.34,.024],[330,.42,.017],[520,.36,.011],[840,.24,.007]],g,R,.0007)}return SND.norm(o,.95)},
@@ -828,7 +828,7 @@ function snd(k,v,o){ /* o : {d retard, p place, n distance} */
 function rollSnd(v){
   if(!ac||ac.state!=='running'||!pref.vol)return;
   if(!roll){if(v<.05)return;const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=bufOf(ready().roll);s.loop=true;f.type='lowpass';f.frequency.value=300;f.Q.value=.3;g.gain.value=0;s.connect(f);f.connect(g);g.connect(bus);s.start();roll={f,g}}
-  const u=Math.min(7,v);roll.g.gain.setTargetAtTime(u<.03?0:.013*Math.pow(u,.8),ac.currentTime,.07);roll.f.frequency.setTargetAtTime(260+u*190,ac.currentTime,.1);
+  const u=Math.min(7,v);roll.g.gain.setTargetAtTime(u<.03?0:.004*Math.pow(u,.8),ac.currentTime,.07);roll.f.frequency.setTargetAtTime(260+u*190,ac.currentTime,.1);
 }
 
 /* ==================== 6. déroulement ==================== */
