@@ -308,7 +308,17 @@ function fit(){
 }
 const ro=new ResizeObserver(()=>fit());ro.observe(stage);
 /* dans un jeu plein cadre, un glissement hors des listes ne doit pas entraîner la page */
-document.addEventListener('touchmove',e=>{if(view==='game'&&S&&GAMES[S.g].still&&e.cancelable&&!e.target.closest('.sheet,.cub-scr,input'))e.preventDefault()},{passive:false});
+/* image couchée par un quart de tour (jeu en paysage sur un téléphone tenu droit) : les curseurs du navigateur s'y perdent.
+   Le doigt est suivi ici : dans la longueur il règle le curseur, en travers il fait défiler l'écran. */
+let cur=null;const couche=e=>{if(!e||e.type!=='range'||view!=='game')return null;const r=e.getBoundingClientRect();return r.height>r.width*1.5?r:null};
+document.addEventListener('touchstart',e=>{if(e.cancelable&&couche(e.target))e.preventDefault()},{passive:false});
+document.addEventListener('pointerdown',e=>{const r=couche(e.target);if(!r)return;e.preventDefault();let s=e.target.parentNode;while(s&&s!==document.body&&!(s.scrollHeight>s.clientHeight+1&&/auto|scroll/.test(getComputedStyle(s).overflowY)))s=s.parentNode;cur={e:e.target,id:e.pointerId,x:e.clientX,y:e.clientY,r,s:s===document.body?null:s,t:s&&s.scrollTop,k:0};try{e.target.setPointerCapture(e.pointerId)}catch(_){}},{passive:false});
+const regle=y=>{const i=cur.e,a=+i.min||0,b=i.max===''?100:+i.max,p=+i.step||1,v=Math.min(b,Math.max(a,a+Math.round((y-cur.r.top)/cur.r.height*(b-a)/p)*p));if(+i.value!==v){i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}))}};
+document.addEventListener('pointermove',e=>{if(!cur||e.pointerId!==cur.id)return;const dx=e.clientX-cur.x,dy=e.clientY-cur.y;if(!cur.k&&Math.hypot(dx,dy)>7)cur.k=Math.abs(dy)>=Math.abs(dx)?1:2;if(cur.k===1)regle(e.clientY);else if(cur.k===2&&cur.s)cur.s.scrollTop=cur.t+dx});
+for(const t of ['pointerup','pointercancel'])document.addEventListener(t,e=>{if(!cur||e.pointerId!==cur.id)return;if(t==='pointerup'&&!cur.k)regle(e.clientY);if(cur.k!==2)cur.e.dispatchEvent(new Event('change',{bubbles:true}));cur=null});
+/* un jeu « still » ne laisse pas la page bouger sous le doigt, sauf dans un écran qui a vraiment de quoi défiler */
+const glisse=e=>{for(let n=e;n&&n!==document.body&&n.nodeType===1;n=n.parentNode)if(n.scrollHeight>n.clientHeight+1&&/auto|scroll/.test(getComputedStyle(n).overflowY))return true;return false};
+document.addEventListener('touchmove',e=>{if(view==='game'&&S&&GAMES[S.g].still&&e.cancelable&&!e.target.closest('.sheet,input')&&!glisse(e.target))e.preventDefault()},{passive:false});
 function render(){
   if(!S)return;const G=GAMES[S.g];
   try{G.render(S)}catch(e){console.error(e)}
