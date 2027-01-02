@@ -19,7 +19,7 @@ Projet personnel, sans lien avec MesDim ni avec les données de l'entreprise.
 | `essais.html` | Page d'essais : joue chaque jeu avec ses indices et relève les erreurs | non |
 | `LISEZMOI.md` | Ce document | non |
 
-Les 69 jeux :
+Les 70 jeux :
 
 - **grilles logiques** (26) : Camping, Tectonic, Sudoku, Binairo, Bataille d'étoiles, Bataille
   navale, Nonogramme, Calcudoku, Futoshiki, Hitori, Akari, Nurikabe, Relier les paires, Hashi,
@@ -32,8 +32,8 @@ Les 69 jeux :
   Pousse-caisses, Tri de couleurs, Tuyaux, Tours de Hanoï ;
 - **jeux de lettres** (2) : Mots mêlés, Mot mystère (listes de mots dans leurs fichiers) ;
 - **aventure** (2) : Évasion (un fichier par lieu, `evasion-<lieu>.js`), Les Profondeurs ;
-- **arcade** (17) : Phoenix Platinum, Casse-briques, Serpent, La Cohue, Cube Racer, Billard, Fusion, La Tour,
-  Survivant, Rebonds, Blocs à poser, Bulles, Ascension, Hélice, Orbite, Flipper, Le Dernier Phare.
+- **arcade** (18) : Phoenix Platinum, Casse-briques, Serpent, La Cohue, Cube Racer, Billard, Fusion, La Tour,
+  Survivant, Rebonds, Blocs à poser, Bulles, Ascension, Hélice, Orbite, Flipper, Le Dernier Phare, Aurore Zéro.
 
 **Modes de Phoenix** (décembre 2026), choisis sur la fiche du jeu :
 
@@ -75,6 +75,11 @@ Commandes : côtés, glisser ou inclinaison (gyroscope ; réglages dans `TILT`).
 mouvements au premier appui sur Inclinaison et exige une page en https. Le bouton Paysage couche l'image sans dépendre de la rotation de l'écran.
 Deux mondes : `PATTERNS` pour le couloir, `WILD` pour le monde ouvert (grille sans fin, un sentier libre par
 case). `TUNE.ramp` règle la durée de l'accélération, `TUNE.day` celle du cycle jour et nuit, `HOURS` ses couleurs.
+
+**Aurore Zéro** (`jeux/aurore.js`, janvier 2027) : shoot'em up en 3D, jeu original. Campagne de six secteurs avec boss à plusieurs phases, trois
+difficultés et étoiles, Odyssée sans fin (modules à choisir, fusions, sauvegarde), Titans, Pluie d'étoiles, Défi du jour ; cinq vaisseaux, hangar
+d'améliorations. Portrait et paysage, trois finesses d'image (ajustée seule si le téléphone peine), musique générée, un volume par famille de sons.
+Demande WebGL 2 (iOS 15 ou plus récent). Progression dans `casse-tete.aurore`.
 
 **Le Dernier Phare** (`jeux/brume.js`, janvier 2027) : défense de tours en 3D, jeu original. Douze îles, trois difficultés, sans fin et
 défi du jour. Réglages en tête du fichier : `TOWERS` (tours et spécialisations), `FOES` (créatures), `MAPS` (îles et chemins), `HPM`

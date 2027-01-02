@@ -1,13 +1,13 @@
 // Service worker de Casse-tête : réseau d'abord, cache en secours (jeu jouable hors ligne).
 // Une mise à jour publiée sur GitHub Pages est prise dès que le téléphone a du réseau.
-const CACHE = 'casse-tete-v25';
+const CACHE = 'casse-tete-v26';
 const JEUX = [
   'grilles', 'nonogramme', 'calcudoku', 'futoshiki', 'hitori', 'akari', 'nurikabe', 'paires', 'hashi',
   'slitherlink', 'masyu', 'rails', 'shikaku', 'galaxies', 'gratteciel', 'kakuro', 'killer', 'irregulier', 'hidato',
   'heyawake', 'aquarium', 'klondike', 'freecell', 'mahjong', 'spider', 'pyramide', 'golf', 'reversi', 'puissance4',
   'dames', 'awale', 'gomoku', 'moulin', 'morpion', 'demineur', 'billes', 'allume', 'taquin', 'code', 'caisses',
   'tubes', 'tuyaux', 'hanoi', 'motsmeles', 'motmystere', 'phoenix', 'briques', 'serpent', 'cohue', 'cube',
-  'billard', 'brume', 'ascension', 'blocs', 'bulles', 'evasion', 'evasion-aeroport', 'evasion-alchimie', 'evasion-banque',
+  'billard', 'brume', 'aurore', 'ascension', 'blocs', 'bulles', 'evasion', 'evasion-aeroport', 'evasion-alchimie', 'evasion-banque',
   'evasion-casino', 'evasion-centrale', 'evasion-chateau', 'evasion-chocolat', 'evasion-cinema', 'evasion-cirque',
   'evasion-cite', 'evasion-cuisine', 'evasion-detective', 'evasion-dirigeable', 'evasion-echecs', 'evasion-ecole',
   'evasion-enigmes', 'evasion-enigmes10', 'evasion-enigmes2', 'evasion-enigmes3', 'evasion-enigmes4',
