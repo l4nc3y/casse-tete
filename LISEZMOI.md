@@ -181,4 +181,4 @@ leur en-tête et à la liste des fichiers à charger (même liste, même ordre).
 Entraînement), seul, à deux ou contre l'ordinateur. Toutes les constantes physiques sont dans `PHY` et les dimensions des
 tables dans `TABLES`, avec leurs sources en tête du fichier. Les règles sont dans `GAMES`, les défis dans `DEFIS`, les
 niveaux de l'adversaire dans `LEVELS`. Les sons sont calculés
-d'après la physique des chocs (`SND`, sans enregistrement) puis passent par l'acoustique d'une salle. Parties, réglages et records sous la clé `casse-tete.billard`. WebGL 2 requis.
+d'après la physique des chocs (`SND`, sans enregistrement) puis passent par l'acoustique d'une salle. Volumes par famille : `MIX`. Parties, réglages et records sous la clé `casse-tete.billard`. WebGL 2 requis.
