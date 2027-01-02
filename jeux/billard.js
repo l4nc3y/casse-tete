@@ -774,12 +774,17 @@ const SND={ /* fonctions pures : rendent des tableaux d'échantillons */
   low(a,f){const o=new Float32Array(a.length),k=1-Math.exp(-TAU2*f/SR);let x=0,y=0;for(let i=0;i<a.length;i++){x+=k*(a[i]-x);y+=k*(x-y);o[i]=y}return o},
   /* poche : fond de cuir, rebond, puis filet (snooker) ou retour de bille par la gouttière */
   pot(net,R){
-    const o=new Float32Array(SR*(net?.8:1.75)|0);SND.hiss(o,0,.010,160,1900,.95,R,.001);SND.body(o,.0005,[[74,.24,.05],[112,.34,.045],[168,.4,.036],[255,.38,.026],[400,.32,.017],[640,.22,.01],[1020,.1,.006]],1,R,.0014);
+    const o=new Float32Array(SR*(net?.8:.5)|0);SND.hiss(o,0,.010,160,1900,.95,R,.001);SND.body(o,.0005,[[74,.24,.05],[112,.34,.045],[168,.4,.036],[255,.38,.026],[400,.32,.017],[640,.22,.01],[1020,.1,.006]],1,R,.0014);
     const t1=.085+R()*.03;SND.hiss(o,t1,.008,160,1500,.42,R,.001);SND.body(o,t1,[[96,.14,.04],[150,.18,.034],[240,.18,.022],[420,.13,.012]],1,R,.0015);
     if(net){SND.add(o,SND.low(SND.ball(.6,R),2600),.16+R()*.05,.22);SND.hiss(o,.2,.03,300,2200,.07,R,.01);return SND.norm(o,.9)}
-    const t0=.2,t2=1.12+R()*.16,n=(t2-t0)*SR|0,k=t0*SR|0;let x=0,y=0,z=0,ph=0;const ph0=R()*6;for(let i=0;i<n;i++){const u=i/n,f=420+380*u,a=1-Math.exp(-TAU2*f/SR);x+=a*(R()*2-1-x);y+=a*(x-y);z+=.012*(y-z);ph+=TAU2*(6+7*u)/SR;o[i+k]+=(y-z)*(.62+.38*Math.sin(ph+ph0))*.22*Math.min(1,u*9)*Math.min(1,(1-u)*14)}
+    return SND.norm(o,.9);
+  },
+  /* retour de la bille empochée par la gouttière : son à part, réglé avec le roulement */
+  gut(R){
+    const o=new Float32Array(SR*1.55|0);
+    const t0=0,t2=.92+R()*.16,n=(t2-t0)*SR|0,k=t0*SR|0;let x=0,y=0,z=0,ph=0;const ph0=R()*6;for(let i=0;i<n;i++){const u=i/n,f=420+380*u,a=1-Math.exp(-TAU2*f/SR);x+=a*(R()*2-1-x);y+=a*(x-y);z+=.012*(y-z);ph+=TAU2*(6+7*u)/SR;o[i+k]+=(y-z)*(.62+.38*Math.sin(ph+ph0))*.22*Math.min(1,u*9)*Math.min(1,(1-u)*14)}
     for(let t=t0+.05;t<t2-.04;t+=.05+R()*.13)SND.body(o,t,[[300,.03,.008],[520,.035,.006],[910,.025,.004]],.2+.3*R(),R,.0006);
-    SND.add(o,SND.low(SND.ball(.9,R),2300),t2,.22);SND.body(o,t2,[[130,.14,.035],[230,.16,.028],[390,.12,.016]],.5,R,.001);SND.add(o,SND.low(SND.ball(.3,R),2000),t2+.06+R()*.03,.13);return SND.norm(o,.9);
+    SND.add(o,SND.low(SND.ball(.9,R),2300),t2,.22);SND.body(o,t2,[[130,.14,.035],[230,.16,.028],[390,.12,.016]],.5,R,.001);SND.add(o,SND.low(SND.ball(.3,R),2000),t2+.06+R()*.03,.13);return o;
   },
   off(R){const o=new Float32Array(SR*1.9|0);let t=.0,d=.44,g=1;while(d>.035){const q=new Float32Array(SR*.2|0);SND.add(q,SND.norm(SND.puls(.0004,.0286,[[.0003,1]],.02)),0,.4);SND.body(q,.0003,[[92,.25,.04],[148,.38,.034],[232,.42,.026],[365,.4,.018],[590,.34,.012],[960,.22,.007]],1,R,.0006);SND.add(o,q,t,g);t+=d;d*=.7;g*=.66}SND.hiss(o,t,.14,120,700,.1,R,.05);return SND.norm(o,.95)},
   knock(R){const o=new Float32Array(SR*.5|0);for(const [t,g] of [[0,1],[.17,.8]]){SND.hiss(o,t,.002,250,2600,.6*g,R);SND.body(o,t,[[128,.2,.028],[205,.34,.024],[330,.42,.017],[520,.36,.011],[840,.24,.007]],g,R,.0007)}return SND.norm(o,.95)},
@@ -795,20 +800,24 @@ const SND={ /* fonctions pures : rendent des tableaux d'échantillons */
 const TAU2=PI*2;
 /* banque de sons : plusieurs forces et plusieurs tirages, pour qu'aucun choc ne se répète à l'identique */
 const LAY=[.15,.5,1.4,3.2,7];
-function bank(){const R=mkN(20270102),B={bb:LAY.map(v=>[0,1,2,3].map(()=>SND.ball(v,R)))};for(const [k,f,V] of [['cue','cue',[.6,3]],['rail','rail',[.5,1.6,4]],['leather','jaw',[1]],['bump','slate',[1]]])B[k]=V.map(v=>[0,1,2].map(()=>SND[f](v,R)));B.pot=[[0,1,2].map(()=>SND.pot(0,R))];B.net=[[0,1].map(()=>SND.pot(1,R))];B.off=[[SND.off(R)]];B.foul=[[SND.knock(R)]];B.click=[[0,1].map(()=>SND.tick(R))];B.win=[[SND.clap(R)]];B.roll=SND.roll(R);return B}
+function bank(){const R=mkN(20270102),B={bb:LAY.map(v=>[0,1,2,3].map(()=>SND.ball(v,R)))};for(const [k,f,V] of [['cue','cue',[.6,3]],['rail','rail',[.5,1.6,4]],['leather','jaw',[1]],['bump','slate',[1]]])B[k]=V.map(v=>[0,1,2].map(()=>SND[f](v,R)));B.pot=[[0,1,2].map(()=>SND.pot(0,R))];B.net=[[0,1].map(()=>SND.pot(1,R))];B.gut=[[0,1].map(()=>SND.gut(R))];B.off=[[SND.off(R)]];B.foul=[[SND.knock(R)]];B.click=[[0,1].map(()=>SND.tick(R))];B.win=[[SND.clap(R)]];B.roll=SND.roll(R);return B}
 const PREF='casse-tete.billard';
-let pref={vol:.7,sens:1,q:'haute',aim:'normale',cloth:'auto',ls:0,st:{},best:{},def:{},cam:'vis',lv:'moyen',seen:0,pitch:.3,dist:1},SAVE=null;
+let pref={vol:.7,sens:1,q:'haute',aim:'normale',cloth:'auto',ls:0,st:{},best:{},def:{},cam:'vis',lv:'moyen',seen:0,pitch:.3,dist:1,mx:{}},SAVE=null;
 try{const o=JSON.parse(localStorage.getItem(PREF)||'{}');Object.assign(pref,o.pref||{});SAVE=o.save||null}catch(e){}
 const savePref=()=>{try{localStorage.setItem(PREF,JSON.stringify({pref,save:SAVE}))}catch(e){}};
-let ac=null,bus=null,outG=null,BK=null,roll=null;const BUF=new Map(),lastV={};
+/* volumes séparés, de 0 à 2 (5 pour le roulement) : 1 est le réglage d'origine */
+const MIX=[['bb','Chocs des billes'],['cue','Coup de queue'],['rail','Bandes'],['pot','Poches'],['roll','Roulement'],['room','Écho de la salle'],['end','Fautes et applaudissements'],['ui','Boutons']];
+const mix=k=>{const v=pref.mx&&pref.mx[k];return v===undefined?1:Math.pow(v,1.6)};
+const FAM={bb:'bb',cue:'cue',bump:'bb',rail:'rail',leather:'rail',pot:'pot',off:'pot',click:'ui',foul:'end',win:'end'};
+let ac=null,bus=null,outG=null,wetG=null,BK=null;const BUF=new Map(),lastV={};
 const ready=()=>BK||(BK=bank());
 function audio(){
   if(!pref.vol&&!ac)return;
   try{if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;ac=new C();ready();
       bus=ac.createGain();outG=ac.createGain();/* écrêtage doux : les chocs violents saturent un peu, sans étouffer la salle qui suit */const lim=ac.createWaveShaper(),cu=new Float32Array(2049),pre=ac.createGain();for(let i=0;i<2049;i++)cu[i]=Math.tanh((i/1024-1)*4*1.5);lim.curve=cu;pre.gain.value=.25;pre.connect(lim);
       const rm=SND.room(ac.sampleRate,mkN(77)),ir=ac.createBuffer(2,rm[0].length,ac.sampleRate);rm.forEach((d,i)=>ir.getChannelData(i).set(d));const cv2=ac.createConvolver();cv2.normalize=false;cv2.buffer=ir;
-      bus.connect(pre);bus.connect(cv2);cv2.connect(pre);lim.connect(outG);outG.connect(ac.destination)}
-    outG.gain.value=pref.vol*1.35;if(ac.state!=='running')ac.resume().catch(()=>{})}catch(e){}
+      wetG=ac.createGain();bus.connect(pre);bus.connect(cv2);cv2.connect(wetG);wetG.connect(pre);lim.connect(outG);outG.connect(ac.destination)}
+    outG.gain.value=pref.vol*1.35;wetG.gain.value=mix('room');if(ac.state!=='running')ac.resume().catch(()=>{})}catch(e){}
 }
 function bufOf(a){let b=BUF.get(a);if(!b){const L=Array.isArray(a)?a:[a];b=ac.createBuffer(L.length,L[0].length,SR);L.forEach((d,i)=>b.getChannelData(i).set(d));BUF.set(a,b)}return b}
 /* joue un son : gain, retard en s, hauteur, place à l'écran de -1 à 1 */
@@ -819,17 +828,24 @@ function pickS(L,k){let i=Math.random()*L.length|0;if(L.length>1&&lastV[k]===i)i
 /* force d'un son selon la vitesse : [vitesse de référence, exposant, gain, seuil] */
 const LOUD={bb:[5.5,.6,1,.012],rail:[4,.95,.5,.05],cue:[6,.6,.62,0],leather:[3,.8,.6,.2],bump:[2.2,.8,.6,.3]};
 function snd(k,v,o){ /* o : {d retard, p place, n distance} */
-  if(!ac||!pref.vol||ac.state!=='running')return;const B=ready();o=o||{};const R0=P?TT(P).R:.0286,near=1/(.72+.28*(o.n||1)),j=1+(Math.random()-.5)*.03;
-  const l=LOUD[k];if(l){if(v<l[3])return;const g=Math.min(1.15,Math.pow(v/l[0],l[1]))*l[2]*near,L=B[k],ref=k==='bb'?LAY:k==='rail'?[.5,1.6,4]:k==='cue'?[.6,3]:[1];let i=0;while(i<ref.length-1&&v>Math.sqrt(ref[i]*ref[i+1]))i++;play(pickS(L[i],k+i),g,o.d,j*(k==='bb'||k==='cue'?.0286/R0:1),o.p);return}
-  if(k==='pot'){const net=P&&P.g==='sn';play(pickS(B[net?'net':'pot'][0],k),.62*near,o.d,j,o.p)}
-  else if(k==='off')play(B.off[0][0],.8,o.d,1,o.p);else if(k==='click')play(pickS(B.click[0],k),.14);else if(k==='foul')play(B.foul[0][0],.4);else if(k==='win')play(B.win[0][0],.5,.25);
+  if(!ac||!pref.vol||ac.state!=='running')return;const B=ready(),M=mix(FAM[k]||'bb');if(M<=0&&k!=='pot')return;o=o||{};const R0=P?TT(P).R:.0286,near=1/(.72+.28*(o.n||1)),j=1+(Math.random()-.5)*.03;
+  const l=LOUD[k];if(l){if(v<l[3])return;const g=Math.min(1.15,Math.pow(v/l[0],l[1]))*l[2]*near,L=B[k],ref=k==='bb'?LAY:k==='rail'?[.5,1.6,4]:k==='cue'?[.6,3]:[1];let i=0;while(i<ref.length-1&&v>Math.sqrt(ref[i]*ref[i+1]))i++;play(pickS(L[i],k+i),g*M,o.d,j*(k==='bb'||k==='cue'?.0286/R0:1),o.p);return}
+  if(k==='pot'){const net=P&&P.g==='sn';if(M>0)play(pickS(B[net?'net':'pot'][0],k),.62*M*near,o.d,j,o.p);const q=mix('roll');if(!net&&q>0)play(pickS(B.gut[0],'gut'),.3*q,(o.d||0)+.2,j,o.p)}
+  else if(k==='off')play(B.off[0][0],.8*M,o.d,1,o.p);else if(k==='click')play(pickS(B.click[0],k),.14*M);else if(k==='foul')play(B.foul[0][0],.4*M);else if(k==='win')play(B.win[0][0],.5*M,.25);
 }
-/* roulement : le volume et la clarté suivent la vitesse des billes */
-function rollSnd(v){
-  if(!ac||ac.state!=='running'||!pref.vol)return;
-  if(!roll){if(v<.05)return;const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=bufOf(ready().roll);s.loop=true;f.type='lowpass';f.frequency.value=300;f.Q.value=.3;g.gain.value=0;s.connect(f);f.connect(g);g.connect(bus);s.start();roll={f,g}}
-  const u=Math.min(7,v);roll.g.gain.setTargetAtTime(u<.03?0:.004*Math.pow(u,.8),ac.currentTime,.07);roll.f.frequency.setTargetAtTime(260+u*190,ac.currentTime,.1);
+/* roulement : une voix par bille, avec son timbre, sa place et sa vitesse ; les dix plus rapides suffisent à l'oreille */
+const RV=new Map();
+function rollSnd(w){
+  if(!ac)return;const T=ac.currentTime,M=pref.vol&&ac.state==='running'?mix('roll'):0,L=w&&M>0?w.b.filter(b=>b.on&&b.mv&&b.z<.004&&hyp(b.vx,b.vy)>.04).sort((a,b)=>hyp(b.vx,b.vy)-hyp(a.vx,a.vy)).slice(0,10):[],on=new Set();
+  for(const b of L){const u=Math.min(7,hyp(b.vx,b.vy));on.add(b.n);let v=RV.get(b.n);
+    if(!v){const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),p=ac.createStereoPanner?ac.createStereoPanner():null;s.buffer=bufOf(ready().roll);s.loop=true;f.type='lowpass';f.Q.value=.3;f.frequency.value=260+u*170;g.gain.value=0;s.connect(f);f.connect(g);if(p){g.connect(p);p.connect(bus)}else g.connect(bus);s.start(T,Math.random()*2.9);v={s,f,g,p,k:.82+(b.n*.618%1)*.36};RV.set(b.n,v)}
+    v.off=0;const q=toScreen([b.x,b.y,b.R]);v.g.gain.setTargetAtTime(.0015*M*Math.pow(u,.9)*(q?1/(.72+.28*q[2]):1),T,.05);v.f.frequency.setTargetAtTime((240+u*170)*v.k,T,.08);v.s.playbackRate.setTargetAtTime(v.k*(.72+.1*u),T,.08);if(v.p&&q)v.p.pan.setTargetAtTime(clamp(q[0]/VW*2-1,-1,1)*.8,T,.06)}
+  for(const [n,v] of RV)if(!on.has(n)){if(!v.off){v.off=T+.3;v.g.gain.setTargetAtTime(0,T,.05)}else if(T>v.off){try{v.s.stop()}catch(e){}(v.p||v.g).disconnect();RV.delete(n)}}
 }
+/* essai d'un volume, depuis les réglages */
+let tryT=0;
+function trySnd(k){audio();if(!ac)return;if(k==='roll'){const t0=++tryT,w={b:[0,1,2].map(i=>({n:90+i,on:1,mv:1,x:0,y:0,z:0,R:.0286,vx:1.1+i*.7,vy:0}))};let n=0;const f=()=>{if(t0!==tryT)return;if(n++>24||!alive()){rollSnd(null);setTimeout(()=>rollSnd(null),400);return}for(const b of w.b)b.vx*=.965;rollSnd(w);setTimeout(f,60)};f();return}
+  if(k==='pot'){const M=mix('pot');if(M>0)play(ready().pot[0][0],.62*M)}else snd({bb:'bb',cue:'cue',rail:'rail',room:'bb',end:'foul',ui:'click'}[k],{bb:2.5,cue:3,rail:2,room:4}[k])}
 
 /* ==================== 6. déroulement ==================== */
 let root=null,scr=null,hud=null,phase='title',P=null,W=null,evi=0,tl=0;
@@ -873,7 +889,7 @@ function shoot(v,s){
   W=new World(TT(P),P.b);W.turn=true;if(P.g==='de')W.trk=[];W.strike(cueOf(P),Math.cos(q.a),Math.sin(q.a),v,q.x,q.y,q.el);evi=0;tl=0;setPhase('roll');aim.f=0;track=null;hudUp();note('');
 }
 function rolled(){ /* tout est arrêté : règles */
-  const who=P.turn,w=W;W=null;rollSnd(0);const r=settle(P,w);if(P.g==='ch')P.time=Math.round(P.time*10)/10;
+  const who=P.turn,w=W;W=null;rollSnd(null);const r=settle(P,w);if(P.g==='ch')P.time=Math.round(P.time*10)/10;
   if(P.redo){const t=P.try,say=P.say;toast(say[0],say[1]);snd('foul');const o=JSON.parse(last0.P);P=o;P.try=t;wait=1.5;setPhase('wait');hudUp();return}
   if(P.say&&(P.say[0]||P.say[1])){toast(P.say[0]&&P.foul?`Faute${P.np>1?' : '+pname(P,who):''}`:P.say[0],P.say[1]);if(P.foul)snd('foul')}
   wait=P.say?1.25:.45;setPhase('wait');hudUp();
@@ -961,19 +977,19 @@ function kick(){if(!raf){lastT=performance.now();raf=requestAnimationFrame(frame
 function sounds(w,i,t0,k){for(;i<w.ev.length;i++){const e=w.ev[i];if(e.k==='pot'&&!replaying){const c=e.i===cueOf(P)&&P.g!=='ca';if(!c)pulse=1}const b=e.k==='cue'?w.b[e.i]:w.b.find(q=>q.n===e.i),s=b&&toScreen([b.x,b.y,b.R]),o={d:clamp((e.t-t0)/(k||1),0,.06)};if(s){o.p=s[0]/VW*2-1;o.n=s[2]}snd(e.k,e.v,o)}return i}
 let pulse=0;
 function frame(now){
-  raf=0;if(!alive()){wake(false);rollSnd(0);fsLeave();return}raf=requestAnimationFrame(frame);
+  raf=0;if(!alive()){wake(false);rollSnd(null);fsLeave();return}raf=requestAnimationFrame(frame);
   const dt=Math.min(.05,Math.max(0,(now-lastT)/1000));lastT=now;if(document.hidden||!P)return;clock+=dt;
   if(++seen>50){slow=slow?slow*.98+dt*.02:dt;if(seen>170&&slow>.0225&&cap>.45){cap*=.8;seen=0;slow=0;size()}}
   if(phase==='roll'){
-    let d=dt*(fast?3.5:1);tl+=dt;const tw=W.t,go=W.run(d);evi=sounds(W,evi,tw,fast?3.5:1);let v=0;for(const b of W.b)if(b.on&&b.mv)v+=hyp(b.vx,b.vy);rollSnd(v);if(P.g==='ch')P.time+=dt;if(!go||W.t>90)rolled();else if(tl>2.2&&!fast)$('.bil-fast').hidden=false;if(P.g==='ch')timeUp();
+    let d=dt*(fast?3.5:1);tl+=dt;const tw=W.t,go=W.run(d);evi=sounds(W,evi,tw,fast?3.5:1);rollSnd(W);if(P.g==='ch')P.time+=dt;if(!go||W.t>90)rolled();else if(tl>2.2&&!fast)$('.bil-fast').hidden=false;if(P.g==='ch')timeUp();
   }else if(phase==='fire'){aim.g-=dt*aim.gv;if(aim.g<=0)shoot(aim.v,{a:aim.a,x:aim.x,y:aim.y,el:aim.el0})}
   else if(phase==='wait'){wait-=dt;if(wait<=0){if(P.g==='de'&&!P.over&&P.try)next();else next()}}
   else if(phase==='think')thinkStep(dt);
   else if(phase==='aim'&&P.g==='ch'){P.time+=dt;timeUp()}
-  else if(phase==='replay'){const r=replaying;r.t+=dt;if(r.t>=0){if(!r.hit){r.hit=true;const s=replay.s;r.W.strike(replay.c,Math.cos(s.a),Math.sin(s.a),s.v,s.x,s.y,s.el)}const tw=r.W.t,go=r.W.run(dt*.6);r.ev=sounds(r.W,r.ev,tw,.6);if(!go||r.W.t>20){r.end=(r.end||0)+dt;if(r.end>.9)stopReplay()}}}
+  else if(phase==='replay'){const r=replaying;r.t+=dt;if(r.t>=0){if(!r.hit){r.hit=true;const s=replay.s;r.W.strike(replay.c,Math.cos(s.a),Math.sin(s.a),s.v,s.x,s.y,s.el)}const tw=r.W.t,go=r.W.run(dt*.6);r.ev=sounds(r.W,r.ev,tw,.6);rollSnd(r.W);if(!go||r.W.t>20){r.end=(r.end||0)+dt;if(r.end>.9)stopReplay()}}}
   camStep(dt);draw(scene());
 }
-function stopReplay(){if(!replaying)return;const b=replaying.back;replaying=null;rollSnd(0);setPhase(b);if(b==='over')show('over');else if(b==='aim')hudUp();camS=0}
+function stopReplay(){if(!replaying)return;const b=replaying.back;replaying=null;rollSnd(null);setPhase(b);if(b==='over')show('over');else if(b==='aim')hudUp();camS=0}
 function thinkStep(dt){
   ai.t+=dt;
   if(!ai.s){const t0=performance.now();let r;do r=ai.gen.next();while(!r.done&&performance.now()-t0<9);if(r.done){ai.s=r.value;ai.k=0;ai.a0=aim.a;ai.pull=0;const c=ai.P.b[cueOf(P)],q=P.b[cueOf(P)];q.x=c.x;q.y=c.y;q.on=1;q.z=0}return}
@@ -1060,9 +1076,13 @@ const SCREENS={
     ${s&&duel&&(s.w||s.l)?`<p class="bil-k">Contre l’ordinateur : ${s.w} gagnée${s.w>1?'s':''}, ${s.l} perdue${s.l>1?'s':''}</p>`:''}${g==='ch'&&pref.best.ch?`<p class="bil-k">Record : ${fmtT(pref.best.ch)}</p>`:''}
     ${btn('start','Jouer','pri')}</div>`},
   defis:()=>`${back}<div class="bil-card"><h3>Défis</h3><div class="bil-dl">${DEFIS.map((d,i)=>{const k=pref.def[i];return`<button data-act="g" data-x="defi-${i}"><em>${i+1}</em><b>${d.n}</b><small>${k?k===1?'Du premier coup':`En ${k} essais`:''}</small></button>`}).join('')}</div></div>`,
+  sons:()=>`${back}<div class="bil-card bil-so"><h3>Sons</h3><label class="bil-f">Volume général <output>${Math.round(pref.vol*100)} %</output><input type="range" min="0" max="100" value="${Math.round(pref.vol*100)}" data-bs="vol"></label><p class="bil-k">Relâchez un curseur pour entendre le son.</p>
+    ${MIX.map(([k,n])=>{const v=Math.round((pref.mx[k]===undefined?1:pref.mx[k])*100);return`<label class="bil-f">${n} <output>${v?v+' %':'Coupé'}</output><input type="range" min="0" max="${k==='roll'?500:200}" step="5" value="${v}" data-bs="mx-${k}"></label>`}).join('')}
+    ${btn('sons0','Remettre les volumes d’origine','lt')}</div>`,
   settings:()=>`${back}<div class="bil-card"><h3>Réglages</h3>
     <div class="bil-f">Aide à la visée${seg('aim',[['aucune','Aucune'],['normale','Normale'],['complete','Complète']])}</div>
     <label class="bil-f">Volume <output>${Math.round(pref.vol*100)} %</output><input type="range" min="0" max="100" value="${Math.round(pref.vol*100)}" data-bs="vol"></label>
+    ${btn('sons','Volume de chaque son','lt')}
     <label class="bil-f">Sensibilité de la visée <output>${Math.round(pref.sens*100)} %</output><input type="range" min="40" max="200" step="10" value="${Math.round(pref.sens*100)}" data-bs="sens"></label>
     <div class="bil-f">Tapis${seg('cloth',[['auto','Origine'],['bleu','Bleu'],['anglais','Vert'],['rouge','Rouge'],['gris','Gris']])}</div>
     <div class="bil-f">Qualité de l’image${seg('q',[['basse','Basse'],['moyenne','Moyenne'],['haute','Haute']])}</div>
@@ -1085,13 +1105,14 @@ function title(){if(!P||P.over||phase!=='title'){const g=P?P.g:'b8';P=newGame('b
 function launch(){const o={ai:'',np:GAMES[pick.g].np};if(o.np>1){if(pick.opp==='ia')o.ai=pref.lv;else if(pick.opp==='1'){o.np=1;o.maxin=20}}begin(pick.g,pick.v,o)}
 function press(x,b){
   audio();if(x!=='spin0')snd('click');let m;
-  if(x==='title'){if(from.s&&(shown==='settings'||shown==='help')){const s=from.s;from.s='';if(s==='pause'){show('pause');return}title();return}if(shown==='over'&&P.g==='de'){title();show('defis');return}title()}
+  if(x==='title'){if(shown==='sons'){show('settings');return}if(from.s&&(shown==='settings'||shown==='help')){const s=from.s;from.s='';if(s==='pause'){show('pause');return}title();return}if(shown==='over'&&P.g==='de'){title();show('defis');return}title()}
   else if((m=/^mode-(\w+)$/.exec(x))){const g=m[1];pick.g=g;pick.v=VARS[g]?VARS[g][0][0]:'';if(pick.opp==='1'&&g!=='ca')pick.opp='ia';show(g==='de'?'defis':'setup')}
   else if((m=/^defi-(\d+)$/.exec(x))){if(pref.ls)fsEnter();begin('de',+m[1],{})}
   else if(x==='start'){if(pref.ls)fsEnter();launch()}
   else if(x==='resume-save'){if(SAVE){if(pref.ls)fsEnter();P=SAVE;const s=P.say;for(const q of P.b)if(!q.q)q.q=[0,0,0,1];replay=null;last0=null;root.dataset.g=P.g;next();P.say=s}}
   else if(x==='settings'||x==='help'){from.s=shown;show(x)}
-  else if(x==='pause'){if(phase==='replay')return stopReplay();if(shown==='rules'||shown==='settings')return show('pause');show('pause')}
+  else if(x==='sons')show('sons');else if(x==='sons0'){pref.mx={};savePref();audio();const y=scr.scrollTop;show('sons');scr.scrollTop=y}
+  else if(x==='pause'){if(phase==='replay')return stopReplay();if(shown==='rules'||shown==='settings'||shown==='sons')return show('pause');show('pause')}
   else if(x==='resume'){show('');hudUp()}
   else if(x==='rules')show('rules');
   else if(x==='restart'){const q=P;begin(q.g,q.v,{ai:q.ai,np:q.np,maxin:q.maxin})}
@@ -1232,9 +1253,9 @@ const spec={
 .bil-ls .bil-scr{padding-top:var(--pt)}.bil-ls .bil-card{width:min(560px,calc(100% - 120px))}.bil-ls .bil-card.mid{width:min(480px,100%);padding:14px 18px;gap:8px}.bil-ls .bil-card.mid .bil-col{grid-template-columns:1fr 1fr}.bil-ls .bil-dl{grid-template-columns:1fr 1fr}
 .bil-ls .bil-toast{top:20%}.bil-ls .bil-sheet{margin:0}
 @media(prefers-reduced-motion:reduce){.bil-toast.on{animation-name:bilr}@keyframes bilr{0%,80%{opacity:1}100%{opacity:0}}}`);
-    document.addEventListener('visibilitychange',()=>{if(document.hidden&&root){rollSnd(0);drag=null;T2.clear()}});
-    document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.bs;if(!k||!alive())return;const v=+e.target.value;if(k==='el'){aim.el=v*PI/180;trackKey='';spinUp();return}pref[k]=v/100;e.target.parentNode.querySelector('output').textContent=v+' %';savePref();if(k==='vol')audio()});
-    document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.bs==='vol'&&alive()){audio();snd('bb',2)}});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden&&root){rollSnd(null);drag=null;T2.clear()}});
+    document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.bs;if(!k||!alive())return;const v=+e.target.value;if(k==='el'){aim.el=v*PI/180;trackKey='';spinUp();return}if(k.startsWith('mx-')){pref.mx[k.slice(3)]=v/100;e.target.parentNode.querySelector('output').textContent=v?v+' %':'Coupé';savePref();if(wetG)wetG.gain.value=mix('room');return}pref[k]=v/100;e.target.parentNode.querySelector('output').textContent=v+' %';savePref();if(k==='vol')audio()});
+    document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.bs==='vol'&&alive()){audio();snd('bb',2)}else if(e.target.dataset&&/^mx-/.test(e.target.dataset.bs||'')&&alive())trySnd(e.target.dataset.bs.slice(3))});
   },
   gen:()=>({}),init:()=>({st:{}}),score:()=>total(),
   render(S){if(!root)buildDom();if(root.parentNode!==CT.board){CT.board.className='';CT.board.replaceChildren(root)}if(alive())kick()},
