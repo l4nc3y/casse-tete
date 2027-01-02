@@ -803,12 +803,12 @@ const LAY=[.15,.5,1.4,3.2,7];
 function bank(){const R=mkN(20270102),B={bb:LAY.map(v=>[0,1,2,3].map(()=>SND.ball(v,R)))};for(const [k,f,V] of [['cue','cue',[.6,3]],['rail','rail',[.5,1.6,4]],['leather','jaw',[1]],['bump','slate',[1]]])B[k]=V.map(v=>[0,1,2].map(()=>SND[f](v,R)));B.pot=[[0,1,2].map(()=>SND.pot(0,R))];B.net=[[0,1].map(()=>SND.pot(1,R))];B.gut=[[0,1].map(()=>SND.gut(R))];B.off=[[SND.off(R)]];B.foul=[[SND.knock(R)]];B.click=[[0,1].map(()=>SND.tick(R))];B.win=[[SND.clap(R)]];B.roll=SND.roll(R);return B}
 const PREF='casse-tete.billard';
 let pref={vol:.7,sens:1,q:'haute',aim:'normale',cloth:'auto',ls:0,st:{},best:{},def:{},cam:'vis',lv:'moyen',seen:0,pitch:.3,dist:1,mx:{}},SAVE=null;
-try{const o=JSON.parse(localStorage.getItem(PREF)||'{}');Object.assign(pref,o.pref||{});SAVE=o.save||null}catch(e){}
+try{const o=JSON.parse(localStorage.getItem(PREF)||'{}');Object.assign(pref,o.pref||{});SAVE=o.save||null;const x=pref.mx;if(x.roll!==undefined&&x.gut===undefined)x.gut=Math.min(1,x.roll)}catch(e){}
 const savePref=()=>{try{localStorage.setItem(PREF,JSON.stringify({pref,save:SAVE}))}catch(e){}};
 /* volumes séparés, de 0 à 2 (5 pour le roulement) : 1 est le réglage d'origine */
-const MIX=[['bb','Chocs des billes'],['cue','Coup de queue'],['rail','Bandes'],['pot','Poches'],['roll','Roulement'],['room','Écho de la salle'],['end','Fautes et applaudissements'],['ui','Boutons']];
+const MIX=[['bb','Chocs des billes'],['cue','Coup de queue'],['rail','Bandes'],['pot','Chute dans la poche'],['gut','Bille qui tourne dans la poche'],['roll','Roulement sur le tapis'],['room','Écho de la salle'],['end','Fautes et applaudissements'],['ui','Boutons']];
 const mix=k=>{const v=pref.mx&&pref.mx[k];return v===undefined?1:Math.pow(v,1.6)};
-const FAM={bb:'bb',cue:'cue',bump:'bb',rail:'rail',leather:'rail',pot:'pot',off:'pot',click:'ui',foul:'end',win:'end'};
+const FAM={bb:'bb',cue:'cue',bump:'bb',rail:'rail',leather:'gut',pot:'pot',off:'pot',click:'ui',foul:'end',win:'end'};
 let ac=null,bus=null,outG=null,wetG=null,BK=null;const BUF=new Map(),lastV={};
 const ready=()=>BK||(BK=bank());
 function audio(){
@@ -830,7 +830,7 @@ const LOUD={bb:[5.5,.6,1,.012],rail:[4,.95,.5,.05],cue:[6,.6,.62,0],leather:[3,.
 function snd(k,v,o){ /* o : {d retard, p place, n distance} */
   if(!ac||!pref.vol||ac.state!=='running')return;const B=ready(),M=mix(FAM[k]||'bb');if(M<=0&&k!=='pot')return;o=o||{};const R0=P?TT(P).R:.0286,near=1/(.72+.28*(o.n||1)),j=1+(Math.random()-.5)*.03;
   const l=LOUD[k];if(l){if(v<l[3])return;const g=Math.min(1.15,Math.pow(v/l[0],l[1]))*l[2]*near,L=B[k],ref=k==='bb'?LAY:k==='rail'?[.5,1.6,4]:k==='cue'?[.6,3]:[1];let i=0;while(i<ref.length-1&&v>Math.sqrt(ref[i]*ref[i+1]))i++;play(pickS(L[i],k+i),g*M,o.d,j*(k==='bb'||k==='cue'?.0286/R0:1),o.p);return}
-  if(k==='pot'){const net=P&&P.g==='sn';if(M>0)play(pickS(B[net?'net':'pot'][0],k),.62*M*near,o.d,j,o.p);const q=mix('roll');if(!net&&q>0)play(pickS(B.gut[0],'gut'),.3*q,(o.d||0)+.2,j,o.p)}
+  if(k==='pot'){const net=P&&P.g==='sn';if(M>0)play(pickS(B[net?'net':'pot'][0],k),.62*M*near,o.d,j,o.p);const q=mix('gut');if(!net&&q>0)play(pickS(B.gut[0],'gut'),.3*q,(o.d||0)+.2,j,o.p)}
   else if(k==='off')play(B.off[0][0],.8*M,o.d,1,o.p);else if(k==='click')play(pickS(B.click[0],k),.14*M);else if(k==='foul')play(B.foul[0][0],.4*M);else if(k==='win')play(B.win[0][0],.5*M,.25);
 }
 /* roulement : une voix par bille, avec son timbre, sa place et sa vitesse ; les dix plus rapides suffisent à l'oreille */
@@ -845,6 +845,7 @@ function rollSnd(w){
 /* essai d'un volume, depuis les réglages */
 let tryT=0;
 function trySnd(k){audio();if(!ac)return;if(k==='roll'){const t0=++tryT,w={b:[0,1,2].map(i=>({n:90+i,on:1,mv:1,x:0,y:0,z:0,R:.0286,vx:1.1+i*.7,vy:0}))};let n=0;const f=()=>{if(t0!==tryT)return;if(n++>24||!alive()){rollSnd(null);setTimeout(()=>rollSnd(null),400);return}for(const b of w.b)b.vx*=.965;rollSnd(w);setTimeout(f,60)};f();return}
+  if(k==='gut'){const q=mix('gut');if(q>0){[2.6,1.5,.8].forEach((v,i)=>snd('leather',v,{d:i*.11}));play(ready().gut[0][0],.3*q,.4)}return}
   if(k==='pot'){const M=mix('pot');if(M>0)play(ready().pot[0][0],.62*M)}else snd({bb:'bb',cue:'cue',rail:'rail',room:'bb',end:'foul',ui:'click'}[k],{bb:2.5,cue:3,rail:2,room:4}[k])}
 
 /* ==================== 6. déroulement ==================== */
@@ -1241,7 +1242,7 @@ const spec={
 .bil-card{width:min(440px,100%);background:rgba(24,19,16,.95);border-radius:24px;padding:20px;display:grid;gap:15px}.bil-card.mid{width:min(340px,100%);text-align:center}
 .bil-card h3{margin:0;font-size:29px;font-weight:600;line-height:1.1}.bil-card h3.ok{color:var(--ac)}.bil-card p{margin:0;font-size:16px;line-height:1.42;color:#e0d7c8}.bil-k{font-size:15px!important}
 .bil-card ul{margin:0;padding:0;list-style:none;display:grid;gap:11px;font-size:16px;line-height:1.4;color:#e0d7c8}.bil-card ul b{color:#fff}
-.bil-f{display:grid;grid-template-columns:1fr auto;gap:7px;font-size:16px;font-weight:500}.bil-f output{color:#cfc6b8;font-variant-numeric:tabular-nums}.bil-f input{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--ac);touch-action:pan-x}
+.bil-f{display:grid;grid-template-columns:1fr auto;gap:7px;font-size:16px;font-weight:500}.bil-f output{color:#cfc6b8;font-variant-numeric:tabular-nums}.bil-f input{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--ac);touch-action:pan-y}
 .bil-seg{grid-column:1/-1;display:flex;background:rgba(255,255,255,.1);border-radius:14px;padding:4px;gap:2px}.bil-seg button{flex:1 1 auto;min-height:42px;border-radius:11px;font-size:14.500px;font-weight:500;padding:0 5px;color:#f4efe6}.bil-seg button[aria-pressed=true]{background:#f4efe6;color:#1c1408;font-weight:600}
 .bil-dl{display:grid;gap:6px}.bil-dl button{min-height:48px;border-radius:13px;background:rgba(255,255,255,.08);display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:6px;padding:0 13px;text-align:left;color:#f4efe6}.bil-dl em{font-style:normal;color:#cfc6b8}.bil-dl b{font-weight:600;font-size:16px}.bil-dl small{font-size:14px;color:var(--ac)}
 /* image couchée : la gauche de l'image est en haut de l'écran */
